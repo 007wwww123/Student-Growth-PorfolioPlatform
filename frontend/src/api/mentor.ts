@@ -53,3 +53,20 @@ export function submitMentorFeedback(
     data: payload,
   })
 }
+
+/**
+ * 归档后追加更正记录（仅本班辅导员，且板块已归档）。
+ *
+ * <p>BR-S07 要求档案只增不改：更正不是修改原文，而是新增一条指向原记录的记录，
+ * 原文与学生的既有反馈都保持不变，时间线上仍能看到改过什么。</p>
+ */
+export function correctMentorNote(
+  studentId: number,
+  payload: { noteId: number; academicYear: string; reason: string; advice: string },
+): Promise<MentorNoteVO> {
+  return request<MentorNoteVO>({
+    url: `/sections/mentor/${studentId}/corrections`,
+    method: 'POST',
+    data: payload,
+  })
+}

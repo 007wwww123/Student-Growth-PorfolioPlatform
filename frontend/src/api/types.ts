@@ -146,6 +146,10 @@ export interface SectionVO {
  */
 export interface MentorNoteVO {
   id: number
+  /** 更正记录指向的原记录 ID；普通记录为 null/缺省 */
+  correctsNoteId?: number | null
+  /** 更正原因（仅更正记录有值） */
+  correctionReason?: string | null
   talkDate: string
   topic: string
   topicLabel: string

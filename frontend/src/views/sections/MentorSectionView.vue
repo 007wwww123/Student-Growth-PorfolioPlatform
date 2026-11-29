@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import { computed, reactive, ref, watch } from 'vue'
 import { isApiError, type ApiError } from '@/api/http'
-import { appendMentorNote, fetchMentorSection, submitMentorFeedback } from '@/api/mentor'
+import { appendMentorNote, correctMentorNote, fetchMentorSection, submitMentorFeedback } from '@/api/mentor'
 import { submitSection, withdrawSection } from '@/api/sections'
 import type { MentorNoteVO, MentorSectionVO } from '@/api/types'
 import { getUser } from '@/auth/session'
@@ -57,6 +57,11 @@ const draft = reactive({
 })
 const feedbackDrafts = reactive<Record<number, string>>({})
 
+/** 归档后更正：同一时刻只展开一条，避免多条表单同时编辑。 */
+const correctingId = ref<number | null>(null)
+const correcting = ref(false)
+const correctionDraft = reactive({ reason: '', advice: '' })
+
 /** 主题选项以后端 fieldMeta 为准，接口未下发时才用兜底，避免前端再存一份字典。 */
 const topicOptions = computed(() => {
   const meta = section.value?.fieldMeta?.find((item) => item.key === 'topic')
@@ -76,6 +81,9 @@ const completenessText = computed(
 )
 const canWithdraw = computed(() => isStudent.value && section.value?.status === 'SUBMITTED')
 const withdrawUsed = computed(() => (section.value?.withdrawCount ?? 0) >= 1)
+/** 归档后追加入口关闭，只剩「更正」通道（BR-S07 / AC-027 的 MENTOR 侧）。 */
+const isLocked = computed(() => section.value?.status === 'LOCKED')
+const canCorrect = computed(() => isCounselor.value && isLocked.value)
 const canSubmit = computed(
   () => isStudent.value && (section.value?.status === 'DRAFT' || section.value?.status === 'RETURNED'),
 )
@@ -174,6 +182,67 @@ async function onFeedback(note: MentorNoteVO): Promise<void> {
     error.value = isApiError(e) ? e : null
   } finally {
     feedbacking.value = null
+  }
+}
+
+/**
+ * 打开某条记录的更正表单。原因预填「更正时间线第 N 条」，内容留空由辅导员填写，
+ * 因为更正内容必须是对原记录的补充说明，不能默认复制原文。
+ */
+function openCorrection(note: MentorNoteVO, index: number): void {
+  correctingId.value = note.id
+  correctionDraft.reason = `更正时间线第 ${index + 1} 条（${note.talkDate}）的记录`
+  correctionDraft.advice = ''
+  notice.value = ''
+}
+
+function cancelCorrection(): void {
+  correctingId.value = null
+  correctionDraft.reason = ''
+  correctionDraft.advice = ''
+}
+
+/** 原记录在时间线里的序号（1 起）；找不到时返回 0，模板里退化显示「—」。 */
+function noteIndex(id: number | null | undefined): number {
+  if (!id) {
+    return 0
+  }
+  return (section.value?.notes ?? []).findIndex((item) => item.id === id) + 1
+}
+
+/** 归档后追加更正：只新增记录，原记录与学生既有反馈都不动（BR-S07）。 */
+async function onCorrect(note: MentorNoteVO): Promise<void> {
+  const targetId = requireStudentId()
+  if (targetId == null) {
+    return
+  }
+  const reason = correctionDraft.reason.trim()
+  const advice = correctionDraft.advice.trim()
+  if (reason.length < 5) {
+    notice.value = '更正原因至少 5 个字'
+    return
+  }
+  if (!advice) {
+    notice.value = '请填写更正内容'
+    return
+  }
+  error.value = null
+  notice.value = ''
+  correcting.value = true
+  try {
+    await correctMentorNote(targetId, {
+      noteId: note.id,
+      academicYear: academicYear.value,
+      reason,
+      advice,
+    })
+    notice.value = '更正记录已追加，原记录未改动。'
+    cancelCorrection()
+    await load()
+  } catch (e) {
+    error.value = isApiError(e) ? e : null
+  } finally {
+    correcting.value = false
   }
 }
 
@@ -302,12 +371,16 @@ load()
         </form>
 
         <h2 class="mentor__subtitle">谈话时间线（{{ section.notes.length }} 条）</h2>
+        <p v-if="canCorrect" class="mentor__hint">
+          板块已归档：追加入口已关闭。如发现记录有误，请在对应记录上使用「追加更正」，
+          更正会新增一条指向原记录的说明，原文与学生已提交的反馈都不会被覆盖。
+        </p>
         <p v-if="section.notes.length === 0" class="mentor__empty">
           暂无谈话记录。{{ isCounselor ? '可在上方追加第一条。' : '辅导员追加后会显示在这里。' }}
         </p>
 
         <ol class="mentor__timeline">
-          <li v-for="note in section.notes" :key="note.id" class="mentor__card">
+          <li v-for="(note, index) in section.notes" :key="note.id" class="mentor__card">
             <div class="mentor__card-head">
               <strong class="mentor__date">{{ note.talkDate }}</strong>
               <span class="mentor__topic">{{ note.topicLabel }}</span>
@@ -316,10 +389,50 @@ load()
             </div>
             <p class="mentor__advice">{{ note.advice }}</p>
 
+            <!-- 更正记录：标明它针对哪一条，原文仍然保留在时间线里 -->
+            <p v-if="note.correctsNoteId" class="mentor__correction-tag">
+              更正记录 · 针对第 {{ noteIndex(note.correctsNoteId) || '—' }} 条<template v-if="note.correctionReason">
+                ：{{ note.correctionReason }}</template>
+            </p>
+
             <!-- 内部备注：学生端响应体里没有这个键，辅导员端才渲染 -->
             <p v-if="note.internalRemark" class="mentor__internal">
               内部备注：{{ note.internalRemark }}
             </p>
+
+            <!-- 归档后更正：仅本班辅导员可见，只增不改 -->
+            <div v-if="canCorrect" class="mentor__correction">
+              <button
+                v-if="correctingId !== note.id"
+                class="mentor__btn mentor__btn--ghost"
+                type="button"
+                @click="openCorrection(note, index)"
+              >
+                追加更正
+              </button>
+              <form
+                v-else
+                class="mentor__correction-form"
+                @submit.prevent="onCorrect(note)"
+              >
+                <label class="mentor__field">
+                  <span>更正原因 <em>*</em>（5–255 字，写入审计）</span>
+                  <input v-model="correctionDraft.reason" type="text" minlength="5" maxlength="255" required />
+                </label>
+                <label class="mentor__field">
+                  <span>更正内容 <em>*</em>（≤1000 字，学生可见）</span>
+                  <textarea v-model="correctionDraft.advice" rows="3" maxlength="1000" required />
+                </label>
+                <div class="mentor__correction-actions">
+                  <button class="mentor__btn mentor__btn--primary" type="submit" :disabled="correcting">
+                    {{ correcting ? '提交中…' : '提交更正' }}
+                  </button>
+                  <button class="mentor__btn" type="button" :disabled="correcting" @click="cancelCorrection">
+                    取消
+                  </button>
+                </div>
+              </form>
+            </div>
 
             <div v-if="note.feedback" class="mentor__feedback">
               <strong>学生反馈与承诺</strong>
@@ -422,6 +535,17 @@ load()
   margin: 10px 0 0; padding: 8px 10px; border-radius: 6px;
   background: #fffbeb; color: #92400e; font-size: 12px;
 }
+.mentor__correction-tag {
+  margin: 10px 0 0; padding: 6px 10px; border-radius: 6px;
+  background: #eef2ff; color: #4338ca; font-size: 12px;
+}
+.mentor__correction { margin-top: 12px; }
+.mentor__correction-form {
+  display: flex; flex-direction: column; gap: 8px;
+  margin-top: 10px; padding: 12px; border: 1px dashed var(--border, #d1d5db);
+  border-radius: 8px; background: #f9fafb;
+}
+.mentor__correction-actions { display: flex; gap: 10px; }
 .mentor__feedback { margin-top: 12px; padding: 10px 12px; border-radius: 6px; background: #f9fafb; font-size: 12px; }
 .mentor__feedback p { margin: 6px 0; font-size: 13px; line-height: 1.7; }
 .mentor__feedback small { color: var(--text-muted, #6b7280); }

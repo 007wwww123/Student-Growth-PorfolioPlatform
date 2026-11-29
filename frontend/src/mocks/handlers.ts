@@ -4,6 +4,7 @@ import type { FieldErrorDetail, SectionCode } from '../api/types'
 import {
   MockError,
   appendMentorNote,
+  correctMentorNote,
   approveSection,
   archiveStudents,
   authenticate,
@@ -413,6 +414,26 @@ export const handlers = [
       }
       return withAuth(request, (who) =>
         ok(submitMentorFeedback(studentId, noteId, body, who.role)),
+      )
+    },
+  ),
+
+  // 归档后更正：只追加，不覆盖原文（BR-S07）
+  http.post(
+    `${API_BASE_PATH}/sections/mentor/:studentId/corrections`,
+    async ({ params, request }) => {
+      const studentId = parseId(params.studentId as string)
+      if (!studentId) {
+        return fail('EC-40003', '学生 ID 必须为正整数', 400)
+      }
+      let body: Record<string, unknown>
+      try {
+        body = (await request.json()) as Record<string, unknown>
+      } catch {
+        return fail('EC-40001', '请求格式不正确，请刷新页面重试', 400)
+      }
+      return withAuth(request, (who) =>
+        ok(correctMentorNote(studentId, body, who.role, who.userId)),
       )
     },
   ),

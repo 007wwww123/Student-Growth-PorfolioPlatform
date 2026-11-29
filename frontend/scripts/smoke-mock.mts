@@ -954,6 +954,23 @@ check(
   `${stuAppend.body.code},${otherCouAppend.body.code}`,
 )
 
+// 归档后更正：学生、非本班、未归档三种情况都不该放开
+const corrStu = await call('/sections/mentor/1001/corrections', json('POST', STU_1001, {
+  academicYear: YEAR, noteId: ms.notes?.[0]?.id, reason: '原文日期记录有误，需要更正', advice: '更正内容',
+}))
+const corrOtherCou = await call('/sections/mentor/1001/corrections', json('POST', COU_9002, {
+  academicYear: YEAR, noteId: ms.notes?.[0]?.id, reason: '原文日期记录有误，需要更正', advice: '更正内容',
+}))
+const corrNotLocked = await call('/sections/mentor/1001/corrections', json('POST', COU_9001, {
+  academicYear: YEAR, noteId: ms.notes?.[0]?.id, reason: '原文日期记录有误，需要更正', advice: '更正内容',
+}))
+check(
+  '导师寄语：更正仅限本班辅导员且仅归档后，学生 EC-40303 / 他班 EC-40302 / 未归档 EC-40902',
+  corrStu.body.code === 'EC-40303' && corrOtherCou.body.code === 'EC-40302' &&
+    corrNotLocked.body.code === 'EC-40902',
+  `${corrStu.body.code},${corrOtherCou.body.code},${corrNotLocked.body.code}`,
+)
+
 const FIRST_NOTE = ms.notes?.[1]?.id
 const feedback = `/sections/mentor/1001/notes/${FIRST_NOTE}/feedback`
 const fb1 = await call(feedback, json('POST', STU_1001, { academicYear: YEAR, feedback: '已报名校赛，每周刷题 20 道' }))
