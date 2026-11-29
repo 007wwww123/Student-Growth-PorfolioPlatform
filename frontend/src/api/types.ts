@@ -223,6 +223,20 @@ export interface ReviewDecision {
 }
 
 /**
+ * 辅导员端可选学生，对应后端 StudentOptionVO。
+ *
+ * 只含导航所需字段：板块详情的路径参数就是这里的 {@code studentId}。
+ * 不含任何档案内容，选择器不是数据视图。
+ */
+export interface StudentOption {
+  studentId: number
+  studentName?: string
+  studentNo?: string
+  classCode?: string
+  className?: string
+}
+
+/**
  * 可建档班级行，对应后端 ClassEnrollVO。
  *
  * 「已建档」的口径是六个板块实例都存在，不要求已填写或已通过。

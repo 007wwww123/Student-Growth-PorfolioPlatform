@@ -12,10 +12,13 @@ import org.slf4j.LoggerFactory;
 import org.springframework.http.ResponseEntity;
 import org.springframework.http.converter.HttpMessageNotReadableException;
 import org.springframework.validation.FieldError;
+import org.springframework.web.HttpRequestMethodNotSupportedException;
 import org.springframework.web.bind.MethodArgumentNotValidException;
 import org.springframework.web.bind.MissingServletRequestParameterException;
 import org.springframework.web.bind.annotation.ExceptionHandler;
 import org.springframework.web.bind.annotation.RestControllerAdvice;
+import org.springframework.web.servlet.NoHandlerFoundException;
+import org.springframework.web.servlet.resource.NoResourceFoundException;
 
 /**
  * 全局异常处理。
@@ -72,6 +75,32 @@ public class GlobalExceptionHandler {
     public ResponseEntity<Result<Void>> handleMissingParameter(MissingServletRequestParameterException ex) {
         return ResponseEntity.status(ResultCode.PARAM_MISSING.getHttpStatus())
                 .body(Result.failure(ResultCode.PARAM_MISSING, "缺少必要参数：" + ex.getParameterName()));
+    }
+
+    /**
+     * 路径不存在 / 请求方法不匹配。
+     *
+     * <p>Spring 6.1 起，无映射的请求不再静默 404，而是抛 {@link NoResourceFoundException}；
+     * 若落进 {@link #handleUnexpected(Exception)} 兜底，会被报成 500「系统繁忙」（EC-50001），
+     * 把「前端调了后端没有的接口」误诊为服务故障。这里单独按 404 处理，只记一行 WARN、不打堆栈：
+     * 这类问题靠路径就能定位，堆栈没有信息量，反而会淹没真正的 5xx。</p>
+     */
+    @ExceptionHandler({NoResourceFoundException.class, NoHandlerFoundException.class})
+    public ResponseEntity<Result<Void>> handleNotFound(Exception ex) {
+        String path = ex instanceof NoResourceFoundException noResource
+                ? noResource.getResourcePath()
+                : ex.getMessage();
+        log.warn("请求的资源不存在 path={}", path);
+        return ResponseEntity.status(ResultCode.NOT_FOUND.getHttpStatus())
+                .body(Result.failure(ResultCode.NOT_FOUND));
+    }
+
+    /** 请求方法不匹配（如把 GET 接口按 POST 调用）：调用方问题，同样不能报 500。 */
+    @ExceptionHandler(HttpRequestMethodNotSupportedException.class)
+    public ResponseEntity<Result<Void>> handleMethodNotAllowed(HttpRequestMethodNotSupportedException ex) {
+        log.warn("请求方法不支持: {}", ex.getMessage());
+        return ResponseEntity.status(ResultCode.METHOD_NOT_ALLOWED.getHttpStatus())
+                .body(Result.failure(ResultCode.METHOD_NOT_ALLOWED));
     }
 
     /** 兜底：未捕获异常统一返回 EC-50001，并记录堆栈供按 traceId 排查。 */

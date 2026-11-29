@@ -82,7 +82,8 @@ info:
     | `EC-40301` | 403 | 字段由学校维护，不可修改 | 置灰该字段 |
     | `EC-40302` | 403 | 无权访问该学生档案 | 提示无权限 |
     | `EC-40303` | 403 | 当前角色无权执行该操作（如非管理员配置权限、管理员编辑档案内容） | 提示无权限 |
-    | `EC-40303` | 403 | 当前角色无权执行该操作（如非管理员配置权限、管理员编辑档案内容） | 提示无权限 |
+    | `EC-40401` | 404 | 请求的资源不存在（多为前端调用了后端尚未发布的接口） | 先核对前后端版本，不要按「服务故障」重试 |
+    | `EC-40501` | 405 | 请求方法不被支持 | 检查请求方法 |
     | `EC-40902` | 409 | 当前状态不允许该操作 | 刷新详情后重试 |
     | `EC-40903` | 409 | 撤回次数已用完 | 提示不可撤回 |
     | `EC-40907` | 409 | 内容已被他人修改（乐观锁冲突） | 提示刷新后重试 |
@@ -164,6 +165,8 @@ tags:
     description: 管理员模式：按板块配置字段编辑权限；只配置权限，不修改档案内容
   - name: 台账
     description: 班级台账与状态筛选（F-07）；辅导员仅本班，管理员需持临时授权
+  - name: 学生
+    description: 辅导员端「选择学生档案」；只返回导航字段（ID/姓名/学号/班级），不返回档案内容
 
 security:
   - bearerAuth: []
@@ -1086,6 +1089,64 @@ paths:
                     properties:
                       data:
                         $ref: '#/components/schemas/LedgerRowPage'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '500':
+          $ref: '#/components/responses/InternalError'
+
+  /students/options:
+    get:
+      tags: [学生]
+      operationId: listStudentOptions
+      summary: 辅导员端可选学生清单
+      description: |
+        六大板块详情的路径参数是 `studentId`，而辅导员登录后只有 `userId`。
+        页面需要先拿到「我班上有哪些学生」才能确定查看谁的档案，本接口只解决这一步，
+        **不返回任何档案内容**（无身份证、联系方式等敏感字段）。
+
+        数据范围由服务端按登录身份收口，前端不传「看谁的数据」：
+
+        - 辅导员：只返回 `org_class.counselor_user_id = 当前用户` 的班级学生；
+        - 管理员：必须持临时只读授权，否则返回 `EC-40302`；
+        - 学生：只返回本人（页面侧学生不需要选择器）。
+
+        指定 `classCode` 时：班级不存在返回 `EC-40003`，存在但不在数据范围返回 `EC-40302`
+        —— 两种提示不能混，否则辅导员会以为班级被删了。
+
+        单次最多返回 500 条，按班级、学号排序；选择器不做分页。
+      parameters:
+        - name: classCode
+          in: query
+          required: false
+          description: 班级编码；不传表示数据范围内的全部班级
+          schema:
+            type: string
+            example: RJ2401
+        - name: keyword
+          in: query
+          required: false
+          description: 姓名或学号模糊匹配，前后空格会被去掉
+          schema:
+            type: string
+            example: 李明
+      responses:
+        '200':
+          description: 查询成功
+          content:
+            application/json:
+              schema:
+                allOf:
+                  - $ref: '#/components/schemas/Result'
+                  - type: object
+                    properties:
+                      data:
+                        type: array
+                        items:
+                          $ref: '#/components/schemas/StudentOptionVO'
         '400':
           $ref: '#/components/responses/BadRequest'
         '401':
@@ -4125,6 +4186,30 @@ components:
           type: integer
           format: int64
           example: 20
+
+    StudentOptionVO:
+      type: object
+      description: 辅导员端可选学生（对应后端 StudentOptionVO）；只含导航字段
+      required: [studentId, studentName, studentNo]
+      properties:
+        studentId:
+          type: integer
+          format: int64
+          description: 学生 ID，直接用作板块详情路径参数
+          example: 1001
+        studentName:
+          type: string
+          example: 李明
+        studentNo:
+          type: string
+          example: 2024010101
+        classCode:
+          type: string
+          example: RJ2401
+        className:
+          type: string
+          description: 班级名称；班级主数据缺失时回落为班级编码
+          example: 软件2401
 
     LedgerClassVO:
       type: object

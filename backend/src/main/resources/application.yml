@@ -92,6 +92,8 @@ growth:
 logging:
   level:
     root: info
-    com.college.growth: ${LOG_LEVEL_APP:debug}
+    # 业务包默认 info：debug 会把每次请求的 SQL 与参数全量打出来，生产环境日志量过大，
+    # 既拖慢排查（噪声淹没真正的异常），也把参数写进日志。需要时用 LOG_LEVEL_APP=debug 临时打开。
+    com.college.growth: ${LOG_LEVEL_APP:info}
   pattern:
     console: "%d{yyyy-MM-dd HH:mm:ss.SSS} %-5level [%X{traceId:-}] %logger{36} - %msg%n"

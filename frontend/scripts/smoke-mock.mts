@@ -988,6 +988,39 @@ check(
   `${mSubmit.body.code},${mWithdraw.body.code}`,
 )
 
+// 辅导员端「选择学生档案」：清单只含导航字段，数据范围按角色收口
+const optionsCou = await call('/students/options', { headers: COU_9001 })
+check(
+  '学生清单：辅导员只拿到带班学生，且只含导航字段',
+  optionsCou.body.code === '0' && optionsCou.body.data.length === 3 &&
+    optionsCou.body.data.every((item: any) => item.classCode !== 'DZ2401') &&
+    Object.keys(optionsCou.body.data[0]).sort().join(',') ===
+      'classCode,className,studentId,studentName,studentNo',
+  `count=${optionsCou.body.data?.length} keys=${Object.keys(optionsCou.body.data?.[0] ?? {}).join(',')}`,
+)
+
+const optionsForeign = await call('/students/options?classCode=DZ2401', { headers: COU_9001 })
+check(
+  '学生清单：辅导员传非本班编码返回 EC-40302',
+  optionsForeign.status === 403 && optionsForeign.body.code === 'EC-40302',
+  `status=${optionsForeign.status} code=${optionsForeign.body.code}`,
+)
+
+const optionsKeyword = await call('/students/options?keyword=李明', { headers: COU_9001 })
+check(
+  '学生清单：关键字按姓名/学号筛选',
+  optionsKeyword.body.code === '0' && optionsKeyword.body.data.length === 1 &&
+    optionsKeyword.body.data[0].studentId === 1001,
+  `count=${optionsKeyword.body.data?.length}`,
+)
+
+const optionsNoGrant = await call('/students/options', { headers: ADMIN })
+check(
+  '学生清单：无临时授权的管理员默认无业务数据权限',
+  optionsNoGrant.status === 403 && optionsNoGrant.body.code === 'EC-40302',
+  `status=${optionsNoGrant.status} code=${optionsNoGrant.body.code}`,
+)
+
 console.log(results.join('\n'))
 const failed = results.filter((line) => line.startsWith('FAIL')).length
 console.log(`\n合计 ${results.length} 项，失败 ${failed} 项`)

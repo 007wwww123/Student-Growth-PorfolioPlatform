@@ -214,6 +214,12 @@ DRAFT（草稿） → SUBMITTED（已提交） → APPROVED（已通过） → L
 | GET | `/api/completion/students/{studentId}?academicYear=` | 读取六板块完成标记与逐板块状态（固定六项，缺块为「未建档」） |
 | POST | `/api/completion/refresh?studentId=&academicYear=` | 手动重算；省略 `studentId` 即整学年（仅持授权管理员），幂等，写 `COMPLETION` 审计 |
 
+辅导员查看学生板块前需要先确定「看谁的档案」，学生清单是导航接口，路径独立：
+
+| 方法 | 路径 | 说明 |
+|---|---|---|
+| GET | `/api/students/options?classCode=&keyword=` | 数据范围内可选学生（ID/姓名/学号/班级）：辅导员只看带班、管理员需持临时授权、学生只回本人；单次上限 500 条 |
+
 首页看板是一个只读聚合接口，路径独立：
 
 | 方法 | 路径 | 说明 |

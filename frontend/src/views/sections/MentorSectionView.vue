@@ -1,10 +1,13 @@
 <script setup lang="ts">
-import { computed, reactive, ref } from 'vue'
+import { computed, reactive, ref, watch } from 'vue'
 import { isApiError, type ApiError } from '@/api/http'
 import { appendMentorNote, fetchMentorSection, submitMentorFeedback } from '@/api/mentor'
 import { submitSection, withdrawSection } from '@/api/sections'
 import type { MentorNoteVO, MentorSectionVO } from '@/api/types'
 import { getUser } from '@/auth/session'
+import { useStudentScope } from '@/auth/studentScope'
+import StudentScopeBar from '@/components/StudentScopeBar.vue'
+import StudentScopeEmpty from '@/components/StudentScopeEmpty.vue'
 import { DEMO_ACADEMIC_YEAR, DEMO_STUDENT_ID, STATUS_LABELS } from '@/sectionMeta'
 
 /**
@@ -16,9 +19,20 @@ import { DEMO_ACADEMIC_YEAR, DEMO_STUDENT_ID, STATUS_LABELS } from '@/sectionMet
  *
  * <p>权限不在前端判定：canAppend / canFeedback 由服务端按角色与状态给出，
  * 这里只决定展示，后端仍会二次校验（越权追加 EC-40303 / EC-40302）。</p>
+ *
+ * <p>「看谁的时间线」与其他五板块同一口径：学生看自己；辅导员/管理员先选学生，
+ * 未选择时不发请求。切换学生时清空旧数据并按请求序号丢弃过期响应。</p>
  */
 const user = getUser()
-const studentId = computed(() => user?.studentId ?? DEMO_STUDENT_ID)
+const { isStaff, selected: scopedStudent } = useStudentScope()
+/**
+ * 当前学生：教师/管理员取显式选择，没有选择就是 null（不回落到演示学生，
+ * 否则会一直显示同一个人，切换学生看起来「没生效」）。
+ */
+const studentId = computed<number | null>(() =>
+  isStaff.value ? scopedStudent.value?.studentId ?? null : user?.studentId ?? DEMO_STUDENT_ID,
+)
+const ready = computed(() => studentId.value != null)
 const academicYear = ref(DEMO_ACADEMIC_YEAR)
 const isStudent = computed(() => user?.role === 'STU')
 const isCounselor = computed(() => user?.role === 'COU')
@@ -66,24 +80,59 @@ const canSubmit = computed(
   () => isStudent.value && (section.value?.status === 'DRAFT' || section.value?.status === 'RETURNED'),
 )
 
+/** 每次加载的序号：切换学生后，慢响应不能覆盖当前学生的时间线。 */
+let loadSeq = 0
+
 async function load(): Promise<void> {
-  loading.value = true
+  const seq = ++loadSeq
+  const targetId = studentId.value
   error.value = null
+  if (targetId == null) {
+    section.value = null
+    loading.value = false
+    return
+  }
+  loading.value = true
+  // 先清空：切换学生时不能把上一位学生的谈话记录留在页面上
+  section.value = null
   try {
-    section.value = await fetchMentorSection(studentId.value, academicYear.value)
+    const data = await fetchMentorSection(targetId, academicYear.value)
+    if (seq !== loadSeq) {
+      return
+    }
+    section.value = data
   } catch (e) {
+    if (seq !== loadSeq) {
+      return
+    }
+    section.value = null
     error.value = isApiError(e) ? e : null
   } finally {
-    loading.value = false
+    if (seq === loadSeq) {
+      loading.value = false
+    }
   }
 }
 
+/** 写操作都必须有明确的学生；未选择时提示而不发请求。 */
+function requireStudentId(): number | null {
+  if (studentId.value == null) {
+    notice.value = '请先选择学生档案'
+    return null
+  }
+  return studentId.value
+}
+
 async function onAppend(): Promise<void> {
+  const targetId = requireStudentId()
+  if (targetId == null) {
+    return
+  }
   error.value = null
   notice.value = ''
   appending.value = true
   try {
-    await appendMentorNote(studentId.value, {
+    await appendMentorNote(targetId, {
       academicYear: academicYear.value,
       talkDate: draft.talkDate,
       topic: draft.topic,
@@ -106,11 +155,15 @@ async function onAppend(): Promise<void> {
 }
 
 async function onFeedback(note: MentorNoteVO): Promise<void> {
+  const targetId = requireStudentId()
+  if (targetId == null) {
+    return
+  }
   error.value = null
   notice.value = ''
   feedbacking.value = note.id
   try {
-    await submitMentorFeedback(studentId.value, note.id, {
+    await submitMentorFeedback(targetId, note.id, {
       academicYear: academicYear.value,
       feedback: feedbackDrafts[note.id] ?? '',
     })
@@ -125,11 +178,15 @@ async function onFeedback(note: MentorNoteVO): Promise<void> {
 }
 
 async function onSubmit(): Promise<void> {
+  const targetId = requireStudentId()
+  if (targetId == null) {
+    return
+  }
   error.value = null
   notice.value = ''
   submitting.value = true
   try {
-    await submitSection('mentor', studentId.value, academicYear.value)
+    await submitSection('mentor', targetId, academicYear.value)
     notice.value = '已提交，等待辅导员审核'
     await load()
   } catch (e) {
@@ -140,11 +197,15 @@ async function onSubmit(): Promise<void> {
 }
 
 async function onWithdraw(): Promise<void> {
+  const targetId = requireStudentId()
+  if (targetId == null) {
+    return
+  }
   error.value = null
   notice.value = ''
   withdrawing.value = true
   try {
-    await withdrawSection('mentor', studentId.value, academicYear.value)
+    await withdrawSection('mentor', targetId, academicYear.value)
     notice.value = '已撤回，可继续补充后重新提交'
     await load()
   } catch (e) {
@@ -158,11 +219,22 @@ function stars(level: number): string {
   return level > 0 ? '★'.repeat(level) : '—'
 }
 
+/** 学生切换（辅导员端选择器）即重新拉取；未选择时 load 内部只清空，不发请求。 */
+watch(studentId, () => {
+  notice.value = ''
+  void load()
+})
+
 load()
 </script>
 
 <template>
   <section class="mentor">
+    <!-- 辅导员/管理员：先选学生，再看谈话时间线 -->
+    <div v-if="isStaff" class="mentor__scope">
+      <StudentScopeBar />
+    </div>
+
     <header class="mentor__head">
       <div>
         <h1 class="mentor__title">导师寄语</h1>
@@ -176,127 +248,132 @@ load()
       </div>
     </header>
 
-    <p v-if="notice" class="mentor__alert mentor__alert--success">{{ notice }}</p>
-    <div v-if="error" class="mentor__alert mentor__alert--danger">
-      <strong>{{ error.code }}</strong> {{ error.message }}
-      <span v-if="error.traceId" class="mentor__trace">traceId：{{ error.traceId }}</span>
-    </div>
+    <StudentScopeEmpty v-if="!ready" section-name="导师寄语" />
 
-    <p v-if="loading" class="mentor__loading">加载中…</p>
-
-    <template v-else-if="section">
-      <!-- 辅导员追加：只追加，不提供编辑/删除入口（BR-S07） -->
-      <form v-if="section.canAppend" class="mentor__form" @submit.prevent="onAppend">
-        <h2 class="mentor__subtitle">追加谈话记录</h2>
-        <p class="mentor__hint">
-          一行一次谈话，提交后不可修改或删除；发现有误时追加一条更正记录并注明「更正第 N 条」。
-        </p>
-        <div class="mentor__grid">
-          <label class="mentor__field">
-            <span>谈话日期 <em>*</em></span>
-            <input v-model="draft.talkDate" type="date" :max="today" required />
-          </label>
-          <label class="mentor__field">
-            <span>谈话主题 <em>*</em></span>
-            <select v-model="draft.topic" required>
-              <option v-for="option in topicOptions" :key="option.value" :value="option.value">
-                {{ option.label }}
-              </option>
-            </select>
-          </label>
-          <label class="mentor__field mentor__field--wide">
-            <span>建议与寄语 <em>*</em>（20–1000 字，学生可见）</span>
-            <textarea v-model="draft.advice" rows="3" minlength="20" maxlength="1000" required />
-          </label>
-          <label class="mentor__field">
-            <span>重要标记</span>
-            <select v-model.number="draft.starLevel">
-              <option :value="0">无</option>
-              <option :value="1">★</option>
-              <option :value="2">★★</option>
-            </select>
-          </label>
-          <label class="mentor__field">
-            <span>内部备注（仅辅导员，≤500 字）</span>
-            <textarea v-model="draft.internalRemark" rows="2" maxlength="500" />
-          </label>
-        </div>
-        <button class="mentor__btn mentor__btn--primary" type="submit" :disabled="appending">
-          {{ appending ? '追加中…' : '追加记录' }}
-        </button>
-      </form>
-
-      <h2 class="mentor__subtitle">谈话时间线（{{ section.notes.length }} 条）</h2>
-      <p v-if="section.notes.length === 0" class="mentor__empty">
-        暂无谈话记录。{{ isCounselor ? '可在上方追加第一条。' : '辅导员追加后会显示在这里。' }}
-      </p>
-
-      <ol class="mentor__timeline">
-        <li v-for="note in section.notes" :key="note.id" class="mentor__card">
-          <div class="mentor__card-head">
-            <strong class="mentor__date">{{ note.talkDate }}</strong>
-            <span class="mentor__topic">{{ note.topicLabel }}</span>
-            <span class="mentor__stars">{{ stars(note.starLevel) }}</span>
-            <span class="mentor__author">{{ note.authorLabel }}</span>
-          </div>
-          <p class="mentor__advice">{{ note.advice }}</p>
-
-          <!-- 内部备注：学生端响应体里没有这个键，辅导员端才渲染 -->
-          <p v-if="note.internalRemark" class="mentor__internal">
-            内部备注：{{ note.internalRemark }}
-          </p>
-
-          <div v-if="note.feedback" class="mentor__feedback">
-            <strong>学生反馈与承诺</strong>
-            <p>{{ note.feedback }}</p>
-            <small v-if="note.feedbackAt">提交于 {{ note.feedbackAt }}</small>
-          </div>
-          <form
-            v-else-if="isStudent && note.canFeedback"
-            class="mentor__feedback-form"
-            @submit.prevent="onFeedback(note)"
-          >
-            <label>
-              <span>我的反馈与承诺（≤500 字，提交后不可修改）</span>
-              <textarea v-model="feedbackDrafts[note.id]" rows="2" maxlength="500" required />
-            </label>
-            <button class="mentor__btn" type="submit" :disabled="feedbacking === note.id">
-              {{ feedbacking === note.id ? '提交中…' : '提交反馈' }}
-            </button>
-          </form>
-          <p v-else-if="isStudent" class="mentor__locked">该条谈话已完成反馈</p>
-        </li>
-      </ol>
-
-      <!-- 状态操作：与其余五板块同一套 submit / withdraw 端点 -->
-      <div class="mentor__actions">
-        <button
-          v-if="canSubmit"
-          class="mentor__btn mentor__btn--primary"
-          type="button"
-          :disabled="submitting"
-          @click="onSubmit"
-        >
-          {{ submitting ? '提交中…' : '提交板块' }}
-        </button>
-        <button
-          v-if="canWithdraw"
-          class="mentor__btn"
-          type="button"
-          :disabled="withdrawing || withdrawUsed"
-          @click="onWithdraw"
-        >
-          {{ withdrawing ? '撤回中…' : '撤回提交' }}
-        </button>
-        <span v-if="withdrawUsed" class="mentor__hint">撤回机会已用完（每板块一次）</span>
-        <button class="mentor__btn mentor__btn--ghost" type="button" @click="load">重新加载</button>
+    <template v-else>
+      <p v-if="notice" class="mentor__alert mentor__alert--success">{{ notice }}</p>
+      <div v-if="error" class="mentor__alert mentor__alert--danger">
+        <strong>{{ error.code }}</strong> {{ error.message }}
+        <span v-if="error.traceId" class="mentor__trace">traceId：{{ error.traceId }}</span>
       </div>
+
+      <p v-if="loading" class="mentor__loading">加载中…</p>
+
+      <template v-else-if="section">
+        <!-- 辅导员追加：只追加，不提供编辑/删除入口（BR-S07） -->
+        <form v-if="section.canAppend" class="mentor__form" @submit.prevent="onAppend">
+          <h2 class="mentor__subtitle">追加谈话记录</h2>
+          <p class="mentor__hint">
+            一行一次谈话，提交后不可修改或删除；发现有误时追加一条更正记录并注明「更正第 N 条」。
+          </p>
+          <div class="mentor__grid">
+            <label class="mentor__field">
+              <span>谈话日期 <em>*</em></span>
+              <input v-model="draft.talkDate" type="date" :max="today" required />
+            </label>
+            <label class="mentor__field">
+              <span>谈话主题 <em>*</em></span>
+              <select v-model="draft.topic" required>
+                <option v-for="option in topicOptions" :key="option.value" :value="option.value">
+                  {{ option.label }}
+                </option>
+              </select>
+            </label>
+            <label class="mentor__field mentor__field--wide">
+              <span>建议与寄语 <em>*</em>（20–1000 字，学生可见）</span>
+              <textarea v-model="draft.advice" rows="3" minlength="20" maxlength="1000" required />
+            </label>
+            <label class="mentor__field">
+              <span>重要标记</span>
+              <select v-model.number="draft.starLevel">
+                <option :value="0">无</option>
+                <option :value="1">★</option>
+                <option :value="2">★★</option>
+              </select>
+            </label>
+            <label class="mentor__field">
+              <span>内部备注（仅辅导员，≤500 字）</span>
+              <textarea v-model="draft.internalRemark" rows="2" maxlength="500" />
+            </label>
+          </div>
+          <button class="mentor__btn mentor__btn--primary" type="submit" :disabled="appending">
+            {{ appending ? '追加中…' : '追加记录' }}
+          </button>
+        </form>
+
+        <h2 class="mentor__subtitle">谈话时间线（{{ section.notes.length }} 条）</h2>
+        <p v-if="section.notes.length === 0" class="mentor__empty">
+          暂无谈话记录。{{ isCounselor ? '可在上方追加第一条。' : '辅导员追加后会显示在这里。' }}
+        </p>
+
+        <ol class="mentor__timeline">
+          <li v-for="note in section.notes" :key="note.id" class="mentor__card">
+            <div class="mentor__card-head">
+              <strong class="mentor__date">{{ note.talkDate }}</strong>
+              <span class="mentor__topic">{{ note.topicLabel }}</span>
+              <span class="mentor__stars">{{ stars(note.starLevel) }}</span>
+              <span class="mentor__author">{{ note.authorLabel }}</span>
+            </div>
+            <p class="mentor__advice">{{ note.advice }}</p>
+
+            <!-- 内部备注：学生端响应体里没有这个键，辅导员端才渲染 -->
+            <p v-if="note.internalRemark" class="mentor__internal">
+              内部备注：{{ note.internalRemark }}
+            </p>
+
+            <div v-if="note.feedback" class="mentor__feedback">
+              <strong>学生反馈与承诺</strong>
+              <p>{{ note.feedback }}</p>
+              <small v-if="note.feedbackAt">提交于 {{ note.feedbackAt }}</small>
+            </div>
+            <form
+              v-else-if="isStudent && note.canFeedback"
+              class="mentor__feedback-form"
+              @submit.prevent="onFeedback(note)"
+            >
+              <label>
+                <span>我的反馈与承诺（≤500 字，提交后不可修改）</span>
+                <textarea v-model="feedbackDrafts[note.id]" rows="2" maxlength="500" required />
+              </label>
+              <button class="mentor__btn" type="submit" :disabled="feedbacking === note.id">
+                {{ feedbacking === note.id ? '提交中…' : '提交反馈' }}
+              </button>
+            </form>
+            <p v-else-if="isStudent" class="mentor__locked">该条谈话已完成反馈</p>
+          </li>
+        </ol>
+
+        <!-- 状态操作：与其余五板块同一套 submit / withdraw 端点 -->
+        <div class="mentor__actions">
+          <button
+            v-if="canSubmit"
+            class="mentor__btn mentor__btn--primary"
+            type="button"
+            :disabled="submitting"
+            @click="onSubmit"
+          >
+            {{ submitting ? '提交中…' : '提交板块' }}
+          </button>
+          <button
+            v-if="canWithdraw"
+            class="mentor__btn"
+            type="button"
+            :disabled="withdrawing || withdrawUsed"
+            @click="onWithdraw"
+          >
+            {{ withdrawing ? '撤回中…' : '撤回提交' }}
+          </button>
+          <span v-if="withdrawUsed" class="mentor__hint">撤回机会已用完（每板块一次）</span>
+          <button class="mentor__btn mentor__btn--ghost" type="button" @click="load">重新加载</button>
+        </div>
+      </template>
     </template>
   </section>
 </template>
 
 <style scoped>
 .mentor { max-width: 920px; margin: 0 auto; padding: 24px 20px 48px; }
+.mentor__scope { margin-bottom: 16px; }
 .mentor__head {
   display: flex; justify-content: space-between; align-items: flex-start; gap: 16px;
   padding-bottom: 16px; border-bottom: 1px solid var(--border, #e5e7eb);

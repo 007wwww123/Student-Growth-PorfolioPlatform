@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { onMounted, reactive, ref } from 'vue'
+import { computed, onMounted, reactive, ref, watch } from 'vue'
 import {
   createCertificate,
   createEvent,
@@ -13,6 +13,7 @@ import {
 import { downloadExcel, type ImportResult } from '@/api/import'
 import { isApiError, type ApiError } from '@/api/http'
 import { getUser } from '@/auth/session'
+import { useStudentScope } from '@/auth/studentScope'
 import { DEMO_STUDENT_ID } from '@/sectionMeta'
 
 /**
@@ -22,7 +23,14 @@ import { DEMO_STUDENT_ID } from '@/sectionMeta'
  * 认定通过的条目才计入成果数量。成绩轨迹由教务导入，页面只读。</p>
  */
 const user = getUser()
-const studentId = user?.studentId ?? DEMO_STUDENT_ID
+const { isStaff, selected: scopedStudent } = useStudentScope()
+/**
+ * 当前学生：教师/管理员取板块页顶部的显式选择，未选择时不请求。
+ * 学业成果是「某个学生」的子表数据，跟着板块页的学生走，不能回落到演示学生。
+ */
+const studentId = computed<number | null>(() =>
+  isStaff.value ? scopedStudent.value?.studentId ?? null : user?.studentId ?? DEMO_STUDENT_ID,
+)
 const isStudent = user?.role === 'STU'
 const isCounselor = user?.role === 'COU'
 
@@ -51,15 +59,27 @@ const eventForm = reactive({
 })
 
 async function load(): Promise<void> {
+  const targetId = studentId.value
+  if (targetId == null) {
+    data.value = null
+    loading.value = false
+    return
+  }
   loading.value = true
   error.value = null
   try {
-    data.value = await fetchAcademicRecords(studentId)
+    data.value = await fetchAcademicRecords(targetId)
   } catch (e) {
+    data.value = null
     error.value = isApiError(e) ? e : null
   } finally {
     loading.value = false
   }
+}
+
+/** 写操作必须有明确的学生；未选择时直接返回，避免请求到错误的档案上。 */
+function requireStudentId(): number | null {
+  return studentId.value
 }
 
 function flash(text: string): void {
@@ -70,9 +90,10 @@ function flash(text: string): void {
 }
 
 async function submitCert(): Promise<void> {
-  if (!certForm.certName.trim() || !certForm.obtainDate) return
+  const targetId = requireStudentId()
+  if (targetId == null || !certForm.certName.trim() || !certForm.obtainDate) return
   try {
-    await createCertificate(studentId, {
+    await createCertificate(targetId, {
       certType: certForm.certType,
       certName: certForm.certName.trim(),
       score: certForm.score.trim() || undefined,
@@ -90,9 +111,10 @@ async function submitCert(): Promise<void> {
 }
 
 async function submitEvent(): Promise<void> {
-  if (!eventForm.title.trim() || !eventForm.startDate) return
+  const targetId = requireStudentId()
+  if (targetId == null || !eventForm.title.trim() || !eventForm.startDate) return
   try {
-    await createEvent(studentId, {
+    await createEvent(targetId, {
       eventType: eventForm.eventType,
       title: eventForm.title.trim(),
       roleName: eventForm.roleName.trim() || undefined,
@@ -114,9 +136,11 @@ async function submitEvent(): Promise<void> {
 }
 
 async function pass(type: 'cert' | 'event', id: number): Promise<void> {
+  const targetId = requireStudentId()
+  if (targetId == null) return
   try {
-    if (type === 'cert') await verifyCertificate(studentId, id, 'PASSED')
-    else await verifyEvent(studentId, id, 'PASSED')
+    if (type === 'cert') await verifyCertificate(targetId, id, 'PASSED')
+    else await verifyEvent(targetId, id, 'PASSED')
     flash('已认定通过')
     await load()
   } catch (e) {
@@ -129,12 +153,13 @@ function openReject(type: 'cert' | 'event', id: number): void {
 }
 
 async function submitReject(): Promise<void> {
-  if (!verify.value || !verify.value.remark.trim()) return
+  const targetId = requireStudentId()
+  if (targetId == null || !verify.value || !verify.value.remark.trim()) return
   try {
     if (verify.value.type === 'cert') {
-      await verifyCertificate(studentId, verify.value.id, 'REJECTED', verify.value.remark.trim())
+      await verifyCertificate(targetId, verify.value.id, 'REJECTED', verify.value.remark.trim())
     } else {
-      await verifyEvent(studentId, verify.value.id, 'REJECTED', verify.value.remark.trim())
+      await verifyEvent(targetId, verify.value.id, 'REJECTED', verify.value.remark.trim())
     }
     verify.value = null
     flash('已退回')
@@ -203,6 +228,11 @@ function levelText(level: string): string {
   }
   return map[level] ?? level
 }
+
+/** 切换学生时重新拉取该生的成绩、证书与竞赛。 */
+watch(studentId, () => {
+  void load()
+})
 
 onMounted(load)
 </script>
