@@ -356,7 +356,7 @@ class BasicSectionServiceTest {
     }
 
     @Test
-    @DisplayName("详情：已退回时带回退回理由与时间（BR-S04 理由对学生可见）")
+    @DisplayName("详情：已退回时带回退回理由与时间（理由对学生可见）")
     void detailReturnsReviewReason() {
         when(fieldDefService.listActive(BasicConstants.SECTION_CODE)).thenReturn(List.of(nameDef()));
         when(profileMapper.selectOne(any())).thenReturn(profile(ProfileStatusEnum.RETURNED));

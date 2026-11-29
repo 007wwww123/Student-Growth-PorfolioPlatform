@@ -18,8 +18,7 @@ import org.springframework.web.bind.annotation.RestController;
 /**
  * 板块三 兴趣特长（INTEREST）接口入口。
  *
- * <p>对应需求文档 4.4 字段清单与 2.2 主流程 S-1。当前仅提供路由与返回结构，
- * 具体渲染、校验、状态流转在 Service 层实现。</p>
+ * <p>具体渲染、校验、状态流转在 Service 层实现。</p>
  */
 @RestController
 @RequestMapping(InterestConstants.API_BASE_PATH)
@@ -31,14 +30,14 @@ public class InterestSectionController {
         this.interestSectionService = interestSectionService;
     }
 
-    /** 查询板块详情（S-1-03）：按 arc_field_def 渲染表单，逐字段计算可见与可编辑。 */
+    /** 查询板块详情：按 arc_field_def 渲染表单，逐字段计算可见与可编辑。 */
     @GetMapping("/{studentId}")
     public Result<InterestSectionVO> detail(@PathVariable Long studentId,
                                             @RequestParam(required = false) String academicYear) {
         return Result.success(interestSectionService.detail(studentId, academicYear));
     }
 
-    /** 保存草稿（S-1-04）：逐字段校验后写入，DRAFT / RETURNED 之外的状态拒绝写入。 */
+    /** 保存草稿：逐字段校验后写入，DRAFT / RETURNED 之外的状态拒绝写入。 */
     @PutMapping("/{studentId}")
     public Result<Void> save(@PathVariable Long studentId,
                              @Valid @RequestBody InterestSectionSaveDTO dto) {
@@ -46,7 +45,7 @@ public class InterestSectionController {
         return Result.success();
     }
 
-    /** 提交板块（S-1-05）：校验必填齐全后由 DRAFT / RETURNED 转为 SUBMITTED。 */
+    /** 提交板块：校验必填齐全后由 DRAFT / RETURNED 转为 SUBMITTED。 */
     @PostMapping("/{studentId}/submit")
     public Result<Void> submit(@PathVariable Long studentId,
                                @RequestParam String academicYear) {

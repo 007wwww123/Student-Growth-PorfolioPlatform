@@ -18,7 +18,7 @@ import { formatValue, formFromFields, renderFieldsOf, type PendingItem } from '@
 import { DEMO_ACADEMIC_YEAR, SECTION_MAP, STATUS_LABELS } from '@/sectionMeta'
 
 /**
- * 审核详情（S-1-06 详情 / S-1-07 结论）。
+ * 审核详情（详情 结论）。
  *
  * <p>页面本身不复制一套字段渲染：字段清单与权限位仍由板块详情接口下发，
  * 这里只把控件设为只读，并补上审核动作与待确认值处理。</p>
@@ -42,7 +42,7 @@ const actionError = ref('')
 const notice = ref('')
 const processing = ref<string | null>(null)
 
-/** 完成标记（BR-S10）：服务端派生值，页面只读展示，通过审核后自动跟随刷新。 */
+/** 完成标记：服务端派生值，页面只读展示，通过审核后自动跟随刷新。 */
 const completion = ref<CompletionStatus | null>(null)
 const completionError = ref('')
 

@@ -13,8 +13,8 @@ import org.slf4j.MDC;
 /**
  * 统一响应体。
  *
- * <p>结构固定为 {@code code / message / traceId / timestamp / data / details}
- * （需求文档 6.1「错误响应体固定结构」），所有接口一律返回该包装，
+ * <p>结构固定为 {@code code / message / traceId / timestamp / data / details}，
+ * 所有接口一律返回该包装，
  * 前端只需按 {@code code} 分支即可。</p>
  *
  * @param <T> 业务数据类型
@@ -34,7 +34,7 @@ public class Result<T> implements Serializable {
     /** 链路追踪号，同一请求的日志可据此串联。 */
     private String traceId;
 
-    /** 服务端时间，带时区偏移，格式与需求文档 6.1 示例一致。 */
+    /** 服务端时间，带时区偏移，格式为 ISO-8601。 */
     @JsonFormat(pattern = "yyyy-MM-dd'T'HH:mm:ssXXX")
     private OffsetDateTime timestamp;
 

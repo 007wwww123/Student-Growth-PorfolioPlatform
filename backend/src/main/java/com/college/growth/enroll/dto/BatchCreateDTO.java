@@ -6,7 +6,7 @@ import java.util.List;
 import lombok.Data;
 
 /**
- * 批量建档入参（S-1-01）。
+ * 批量建档入参。
  *
  * <p>输入只要「学年 + 班级」，学生清单由服务端按学生主数据 {@code stu_student} 取，
  * 不在请求体里传学生 ID：辅导员手上只有班级名单，传 ID 等于要求前端先查一遍，

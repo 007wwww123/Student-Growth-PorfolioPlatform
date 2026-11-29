@@ -24,8 +24,8 @@ CREATE TABLE IF NOT EXISTS arc_profile
     status         VARCHAR(16)  NOT NULL DEFAULT 'DRAFT' COMMENT '五状态，见 ProfileStatusEnum',
     completed      TINYINT      NOT NULL DEFAULT 0 COMMENT '是否计入整体完成度（六板块均 APPROVED 时置 1）',
     completeness   DECIMAL(5, 2) NOT NULL DEFAULT 0.00 COMMENT '完成度百分比 0–100，只统计必填且启用字段',
-    submit_count   INT          NOT NULL DEFAULT 0 COMMENT '提交次数（BR-S05）',
-    withdraw_count SMALLINT     NOT NULL DEFAULT 0 COMMENT '撤回次数，全生命周期上限 1（BR-S06）',
+    submit_count   INT          NOT NULL DEFAULT 0 COMMENT '提交次数',
+    withdraw_count SMALLINT     NOT NULL DEFAULT 0 COMMENT '撤回次数，全生命周期上限 1',
     reviewer_id    BIGINT       NULL COMMENT '最近一次审核人',
     reviewed_at    DATETIME     NULL COMMENT '最近一次审核时间',
     submitted_at   DATETIME     NULL COMMENT '最近一次提交时间',
@@ -40,7 +40,7 @@ CREATE TABLE IF NOT EXISTS arc_profile
   COLLATE = utf8mb4_0900_ai_ci COMMENT ='档案板块实例（六板块共用）';
 
 -- ---------------------------------------------------------------------
--- 字段定义：表单渲染、校验、权限、必填统计的唯一来源（BR-F01/F02/F03）
+-- 字段定义：表单渲染、校验、权限、必填统计的唯一来源
 -- ---------------------------------------------------------------------
 CREATE TABLE IF NOT EXISTS arc_field_def
 (
@@ -54,13 +54,13 @@ CREATE TABLE IF NOT EXISTS arc_field_def
     source_field  VARCHAR(64)  NULL COMMENT 'SIS 同步来源：stu_student 的列名，为空表示不同步',
     visible_roles VARCHAR(64)  NOT NULL COMMENT '可见角色，逗号分隔，如 STU,COU；不含管理员（管理员默认无业务数据权限）',
     editable_roles VARCHAR(64) NOT NULL DEFAULT '' COMMENT '可编辑角色，逗号分隔；空表示任何角色均不可直接填写',
-    validator     VARCHAR(32)  NOT NULL COMMENT '校验器标识，由代码注册表按标识执行（BR-F02）',
+    validator     VARCHAR(32)  NOT NULL COMMENT '校验器标识，由代码注册表按标识执行',
     rule_json     TEXT         NULL COMMENT '校验器参数，如 {"minLen":2,"maxLen":32}',
     options_json  TEXT         NULL COMMENT '枚举选项，[{"value":"M","label":"男"}]',
     -- 注意：SENSITIVE 自 MySQL 9.0 起为保留字，故列名用 sensitive_level，勿改回
     sensitive_level TINYINT    NOT NULL DEFAULT 0 COMMENT '敏感级别：0 普通 / 1 脱敏展示 / 2 仅辅导员明文（需二次查看并审计）',
     sort_no       INT          NOT NULL DEFAULT 0 COMMENT '表单顺序',
-    status        TINYINT      NOT NULL DEFAULT 1 COMMENT '1 启用 / 0 停用；停用字段不渲染、不计必填（BR-F03）',
+    status        TINYINT      NOT NULL DEFAULT 1 COMMENT '1 启用 / 0 停用；停用字段不渲染、不计必填',
     remark        VARCHAR(255) NULL COMMENT '口径备注，供实施与验收比对',
     created_at    DATETIME     NOT NULL DEFAULT CURRENT_TIMESTAMP,
     updated_at    DATETIME     NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
@@ -73,7 +73,7 @@ CREATE TABLE IF NOT EXISTS arc_field_def
 
 -- ---------------------------------------------------------------------
 -- 字段值：一行一个字段，TEXT 类落 value_text，JSON 类落 value_json
--- STU_CFM 字段的修改先进 pending_*，辅导员确认后替换（BR-F06）
+-- STU_CFM 字段的修改先进 pending_*，辅导员确认后替换
 -- ---------------------------------------------------------------------
 CREATE TABLE IF NOT EXISTS arc_profile_item
 (
@@ -98,7 +98,7 @@ CREATE TABLE IF NOT EXISTS arc_profile_item
   COLLATE = utf8mb4_0900_ai_ci COMMENT ='字段值（含待确认区）';
 
 -- ---------------------------------------------------------------------
--- 变更日志：每次字段修改与状态流转都写一条，与业务同事务（BR-S11）
+-- 变更日志：每次字段修改与状态流转都写一条，与业务同事务
 -- ---------------------------------------------------------------------
 CREATE TABLE IF NOT EXISTS arc_change_log
 (

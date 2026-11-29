@@ -15,7 +15,7 @@ import { isApiError, type ApiError } from '@/api/http'
 import { SECTIONS } from '@/sectionMeta'
 
 /**
- * 字段定义配置（F-04 / AC-007）。
+ * 字段定义配置。
  *
  * <p>维护 arc_field_def：字段增改、必填开关、类型/校验器/选项、可见与可编辑角色、
  * 敏感级别、排序与启停。保存即生效；已有数据的字段不能改类型，系统字段不能停用。</p>

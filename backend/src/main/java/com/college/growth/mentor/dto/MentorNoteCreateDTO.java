@@ -5,15 +5,15 @@ import jakarta.validation.constraints.Size;
 import lombok.Data;
 
 /**
- * 追加谈话记录入参（F-11 / {@code archive:mentor:append}）。
+ * 追加谈话记录入参（{@code archive:mentor:append}）。
  *
- * <p>每次追加一条记录，不提供「修改 / 删除」字段：需求 4.7 明确记录只可追加（BR-S07）。</p>
+ * <p>每次追加一条记录，不提供「修改 / 删除」字段：记录只可追加。</p>
  *
  * <p><b>这里刻意不写字段级校验注解</b>：必填、长度、枚举、日期区间全部由
  * {@code arc_field_def} 的校验器与板块规则执行，统一返回 {@code EC-42201 /
  * EC-42202}。若 DTO 上再写一份 {@code @Size}，超长值会先被 Bean Validation
  * 拦成 400 {@code EC-40001}，同一个字段在两条链路上出现两种错误码，
- * 也会让「字段定义是唯一来源」（BR-F02）失效。</p>
+ * 也会让「字段定义是唯一来源」失效。</p>
  */
 @Data
 public class MentorNoteCreateDTO {

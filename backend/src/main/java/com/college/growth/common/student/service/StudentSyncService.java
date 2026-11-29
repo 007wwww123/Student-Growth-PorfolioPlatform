@@ -175,7 +175,7 @@ public class StudentSyncService {
         return true;
     }
 
-    /** 日志值：敏感字段只写脱敏值，与手工修改的口径保持一致（BR-S11）。 */
+    /** 日志值：敏感字段只写脱敏值，与手工修改的口径保持一致。 */
     private String describe(ArcFieldDef def, Object value) {
         if (FieldValues.isEmpty(value)) {
             return null;

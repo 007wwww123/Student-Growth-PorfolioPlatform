@@ -40,7 +40,7 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 /**
- * 批量建档实现（S-1-01）。
+ * 批量建档实现。
  *
  * <p>建档只写 {@code arc_profile}，六个板块各一条 DRAFT 记录；字段值区分文不动，
  * 因此这里不需要字段定义、不需要校验器，也不会触碰 {@code arc_profile_item}。</p>
@@ -129,7 +129,7 @@ public class ProfileEnrollServiceImpl implements ProfileEnrollService {
         if (!missing.isEmpty()) {
             throw new BusinessException(ResultCode.PARAM_MISSING, "班级不存在或已停用：" + String.join("、", missing));
         }
-        // BR-S03：辅导员的写权限按班级判定，跨班建档与跨班审核同样拒绝。
+        // 辅导员的写权限按班级判定，跨班建档与跨班审核同样拒绝。
         for (String code : classCodes) {
             if (!Objects.equals(classByCode.get(code).getCounselorUserId(), user.userId())) {
                 throw new BusinessException(ResultCode.DATA_SCOPE_DENIED,
@@ -280,7 +280,7 @@ public class ProfileEnrollServiceImpl implements ProfileEnrollService {
         return List.copyOf(codes);
     }
 
-    /** 仅辅导员可建档；管理员是「只读授权」，不能写业务数据（BR-S03）。 */
+    /** 仅辅导员可建档；管理员是「只读授权」，不能写业务数据。 */
     private CurrentUser requireCounselor() {
         CurrentUser user = UserContext.get();
         if (!user.isCounselor() || user.userId() == null || user.userId() <= 0) {

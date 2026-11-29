@@ -17,7 +17,7 @@ import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
 
 /**
- * 数据字典接口（F-15 / AC-008）。
+ * 数据字典接口。
  *
  * <p>读接口所有登录角色可用（表单需要）；管理接口仅 {@code config:dict:manage}。
  * 停用项保留返回，前端按 disabled 处理。</p>

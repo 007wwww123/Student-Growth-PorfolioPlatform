@@ -20,7 +20,7 @@ import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
 
 /**
- * 字段定义配置接口（F-04 / AC-007）。
+ * 字段定义配置接口。
  *
  * <p>只维护 {@code arc_field_def}，不接触学生档案值；保存后下一次表单请求即生效。</p>
  */

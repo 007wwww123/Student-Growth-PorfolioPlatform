@@ -30,14 +30,14 @@ public class AcademicSectionController {
         this.academicSectionService = academicSectionService;
     }
 
-    /** 查询板块详情（S-1-03）：按 arc_field_def 渲染表单，逐字段计算可见与可编辑。 */
+    /** 查询板块详情：按 arc_field_def 渲染表单，逐字段计算可见与可编辑。 */
     @GetMapping("/{studentId}")
     public Result<AcademicSectionVO> detail(@PathVariable Long studentId,
                                             @RequestParam(required = false) String academicYear) {
         return Result.success(academicSectionService.detail(studentId, academicYear));
     }
 
-    /** 保存草稿（S-1-04）：逐字段校验后写入，DRAFT / RETURNED 之外的状态拒绝写入。 */
+    /** 保存草稿：逐字段校验后写入，DRAFT / RETURNED 之外的状态拒绝写入。 */
     @PutMapping("/{studentId}")
     public Result<Void> save(@PathVariable Long studentId,
                              @Valid @RequestBody AcademicSectionSaveDTO dto) {
@@ -45,7 +45,7 @@ public class AcademicSectionController {
         return Result.success();
     }
 
-    /** 提交板块（S-1-05）：校验必填齐全后由 DRAFT / RETURNED 转为 SUBMITTED。 */
+    /** 提交板块：校验必填齐全后由 DRAFT / RETURNED 转为 SUBMITTED。 */
     @PostMapping("/{studentId}/submit")
     public Result<Void> submit(@PathVariable Long studentId,
                                @RequestParam(required = false) String academicYear) {

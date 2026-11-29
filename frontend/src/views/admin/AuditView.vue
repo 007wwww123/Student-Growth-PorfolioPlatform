@@ -4,7 +4,7 @@ import { fetchAuditLogs, fetchLoginLogs, type AuditLog, type LoginLog } from '@/
 import { isApiError, type ApiError } from '@/api/http'
 
 /**
- * 审计日志 / 登录日志（F-14 / AC-050–052）。
+ * 审计日志 / 登录日志。
  *
  * <p>管理员可查全部；辅导员与学生只能查本人操作的审计记录（服务端强制）。
  * 登录日志仅管理员可见。</p>

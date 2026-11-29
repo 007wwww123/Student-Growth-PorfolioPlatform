@@ -21,13 +21,13 @@ import org.slf4j.LoggerFactory;
 import org.springframework.stereotype.Service;
 
 /**
- * 权限点判定（需求 7.2 / IT-1-04）。
+ * 权限点判定。
  *
  * <p>权限点与数据范围分两层：本服务只回答「这个角色有没有这个动作」，
  * 「本班 / 本人」的范围仍由各业务 Service 用 {@code StudentClassService} 判定。
  * 这样权限表可以集中维护，数据范围逻辑不会散落到权限码里。</p>
  *
- * <p>管理员临时授权（BR-S03）不写入角色权限表，而是在判定时叠加一条只读权限，
+ * <p>管理员临时授权不写入角色权限表，而是在判定时叠加一条只读权限，
  * 授权到期只需把 {@code temp_grant} 置 0，不需要改权限配置。</p>
  */
 @Service

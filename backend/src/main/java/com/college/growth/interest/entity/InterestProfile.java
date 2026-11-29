@@ -36,10 +36,10 @@ public class InterestProfile {
     /** 是否计入整体完成度（六板块均 APPROVED 时档案整体完成）。 */
     private Boolean completed;
 
-    /** 提交次数（BR-S05）。 */
+    /** 提交次数。 */
     private Integer submitCount;
 
-    /** 撤回次数，全生命周期上限为 1（BR-S06）。 */
+    /** 撤回次数，全生命周期上限为 1。 */
     private Integer withdrawCount;
 
     /** 最近一次审核人。 */

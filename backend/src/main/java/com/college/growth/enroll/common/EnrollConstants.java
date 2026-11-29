@@ -1,7 +1,7 @@
 package com.college.growth.enroll.common;
 
 /**
- * 批量建档（S-1-01）模块常量。
+ * 批量建档模块常量。
  *
  * <p>建档是跨板块能力：一名学生一次生成六条板块实例，因此接口不挂在
  * {@code /sections/{code}} 之下，而是收在 {@code /profiles} 前缀里，

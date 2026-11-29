@@ -1,7 +1,7 @@
 -- =====================================================================
 -- 脚本 30：阶段 C schema 补齐（30 表口径 + 主表 51 字段）
 --
--- 补齐设计文档 7.3 中缺失的表：sys_role / sys_user_role / sys_role_data_scope /
+-- 补齐缺失的表：sys_role / sys_user_role / sys_role_data_scope /
 -- stu_class_history / stu_counselor_scope / arc_section / sys_config；
 -- 并补 ACADEMIC 三个入口字段（rankMatrix / certificates / events，隐藏只读，
 -- 明细仍落子表），使主表字段数达到 51。

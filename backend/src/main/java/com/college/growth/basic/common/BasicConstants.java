@@ -5,11 +5,11 @@ import com.college.growth.common.field.validation.validator.DerivedFieldValidato
 /**
  * 基本信息板块常量。
  *
- * <p>板块编码、字段前缀、接口路径三者必须与需求文档保持一致，其他位置不得硬编码字符串。</p>
+ * <p>板块编码、字段前缀、接口路径三者必须保持一致，其他位置不得硬编码字符串。</p>
  */
 public final class BasicConstants {
 
-    /** 板块编码，取自需求文档 4.2，写入 arc_profile.section_code。 */
+    /** 板块编码，写入 arc_profile.section_code。 */
     public static final String SECTION_CODE = "BASIC";
 
     /** 板块中文名称。 */
@@ -24,7 +24,7 @@ public final class BasicConstants {
     /** 本板块涉及的物理表。 */
     public static final String TABLE_PROFILE = "arc_profile";
 
-    /** 单次保存的字段数上限（BR-F07）。 */
+    /** 单次保存的字段数上限。 */
     public static final int MAX_FIELDS_PER_SAVE = 60;
 
     /** 系统推导字段的校验器标识：不落库、不接受提交、不计必填。取值与校验器保持一致，避免两处各写一份。 */

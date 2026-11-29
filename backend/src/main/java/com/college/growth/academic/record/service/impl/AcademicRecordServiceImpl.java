@@ -34,7 +34,7 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 /**
- * 学业成果实现（F-10 / 4.8 / 4.9）。
+ * 学业成果实现。
  *
  * <p>成绩轨迹只读（由教务 Excel 导入）；证书/竞赛由学生本人新增与修改，
  * COU 只能做认定（PASSED/REJECTED），认定后学生不可再改。只有 PASSED 计入成果统计。</p>

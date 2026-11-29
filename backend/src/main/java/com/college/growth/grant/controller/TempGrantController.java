@@ -16,7 +16,7 @@ import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RestController;
 
 /**
- * 临时授权接口（F-17 / AC-053）。
+ * 临时授权接口。
  *
  * <p>管理员申请 → 另一管理员审批 → 1–4 小时只读；审批人不能是申请人；
  * 申请人/审批人可撤销；到期由服务端懒清理并写审计。</p>

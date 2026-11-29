@@ -13,7 +13,7 @@ import { isApiError, type ApiError } from '@/api/http'
 import { getUser } from '@/auth/session'
 
 /**
- * 变更记录与申诉（F-18 / AC-070）。
+ * 变更记录与申诉。
  *
  * <p>学生看本人、辅导员看本班、管理员看全部。学生对某条变更发起申诉，
  * 辅导员在「申诉工单」中处理；变更前后值本身已在写入时脱敏。</p>

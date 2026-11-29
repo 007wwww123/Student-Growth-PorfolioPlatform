@@ -1,6 +1,6 @@
 import http, { request } from './http'
 
-/** 学生批量导入（F-09）接口与视图类型。 */
+/** 学生批量导入接口与视图类型。 */
 
 export interface ImportRow {
   rowNo: number

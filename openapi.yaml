@@ -45,7 +45,7 @@ info:
     }
     ```
 
-    这样后端可按 `arc_field_def` 动态下发字段（需求文档 4.1），前端表单跟着 `fields` 渲染，
+    这样后端可按 `arc_field_def` 动态下发字段，前端表单跟着 `fields` 渲染，
     新增字段不需要改动页面结构。**不要**把板块字段平铺到信封外层，也**不要**再套一层
     `{ basic: {...}, academic: {...} }`。
 
@@ -139,8 +139,8 @@ info:
     | 撤回 | `POST /sections/{code}/{studentId}/withdraw` | 学生本人 | `SUBMITTED → DRAFT` |
 
     审核权按 `org_class.counselor_user_id` 判定，非本班一律 `EC-40302`；
-    通过/退回/撤回都会同时写 `arc_change_log` 与 `sys_audit_log`，并与业务同一事务（BR-S11）。
-    六板块全部 `APPROVED` 时，`arc_profile.completed` 由审核流程置真（BR-S10）。
+    通过/退回/撤回都会同时写 `arc_change_log` 与 `sys_audit_log`，并与业务同一事务。
+    六板块全部 `APPROVED` 时，`arc_profile.completed` 由审核流程置真。
 
 servers:
   - url: http://localhost:8080/api
@@ -164,7 +164,7 @@ tags:
   - name: 管理员
     description: 管理员模式：按板块配置字段编辑权限；只配置权限，不修改档案内容
   - name: 台账
-    description: 班级台账与状态筛选（F-07）；辅导员仅本班，管理员需持临时授权
+    description: 班级台账与状态筛选；辅导员仅本班，管理员需持临时授权
   - name: 学生
     description: 辅导员端「选择学生档案」；只返回导航字段（ID/姓名/学号/班级），不返回档案内容
 
@@ -301,7 +301,7 @@ paths:
 
         六个板块共用本接口，路径中的 `code` 决定板块。
 
-        `code=mentor` 时返回结构仍是同一信封，但 `fields` 恒为空 Map：需求 4.7 规定本板块
+        `code=mentor` 时返回结构仍是同一信封，但 `fields` 恒为空 Map：本板块
         没有主表字段值，全部内容在 `arc_mentor_note` 子表。详情额外带 `notes`（按 `talkDate`
         倒序）与 `canAppend`；学生端的每条 `notes` 不含 `internalRemark` 与 `counselorId`。
       parameters:
@@ -404,7 +404,7 @@ paths:
 
         未出现的字段按「不修改」处理，传 `null` 表示清空（必填项清空后无法提交）。
         学生首填、修改或清空 `STU_CFM` 字段均进入待确认区。fields 始终返回正式值；首填确认前为空。
-        使用 fieldMeta.pendingConfirm 区分无申请与申请清空；清空申请的候选值为空（BR-F06）。
+        使用 fieldMeta.pendingConfirm 区分无申请与申请清空；清空申请的候选值为空。
 
         `code=mentor` 例外：本板块没有主表字段值，`fields` 只允许为空对象；
         传非空字段返回 `EC-40003`，请改用 `POST /sections/mentor/{studentId}/notes`。
@@ -555,8 +555,8 @@ paths:
       summary: 追加一条谈话记录
       description: |
         仅该班现任辅导员可调用（`archive:mentor:append`），学生与管理员返回 `EC-40303` / `EC-40302`。
-        需求 4.7：本板块没有主表字段值，全部内容在 `arc_mentor_note` 子表，一行一次谈话；
-        **只可追加，不可编辑、不可删除**（BR-S07），发现记录有误时追加一条更正记录并注明「更正第 N 条」。
+        本板块没有主表字段值，全部内容在 `arc_mentor_note` 子表，一行一次谈话；
+        **只可追加，不可编辑、不可删除**，发现记录有误时追加一条更正记录并注明「更正第 N 条」。
 
         板块实例（`arc_profile` 中的 MENTOR 行）不存在时自动创建为 DRAFT；`LOCKED` 状态拒绝追加。
         必填、长度、枚举、日期区间由 `arc_field_def` 与板块规则执行，错误码 `EC-42201` / `EC-42202`。
@@ -885,7 +885,7 @@ paths:
       operationId: approveSection
       summary: 审核通过
       description: |
-        仅该班现任辅导员可操作（BR-S03），管理员与学生均返回 `EC-40302`。
+        仅该班现任辅导员可操作，管理员与学生均返回 `EC-40302`。
         `SUBMITTED` 转 `APPROVED`，记录审核人与审核时间；状态不是 `SUBMITTED` 返回 `EC-40902`。
         启用字段有待确认申请时返回 EC-40902。非推导必填字段缺少正式值时返回 EC-42202。
         两种失败均保持 SUBMITTED，审核意见可空。
@@ -981,7 +981,7 @@ paths:
       operationId: listLedgerClasses
       summary: 班级完成度汇总
       description: |
-        班级台账顶部的完成度汇总（F-07）。每个班一行：在册学生数、已建档/未建档人数、
+        班级台账顶部的完成度汇总。每个班一行：在册学生数、已建档/未建档人数、
         六板块全部完成人数、整班完成率，以及待审/退回/草稿板块数。
 
         口径：
@@ -989,7 +989,7 @@ paths:
           未建档学生也计入分母——否则全员未建档的班会显示 0/0，台账就看不到缺口；
         - 班级取值与首页看板一致：`stu_student.class_code` → `basic.classId` → `未分班`；
         - 完成数读 `arc_profile.completed`，不在查询时重算六板块规则；
-        - 没有学生的启用班级也会返回，各项为 0（AC-005：绑定辅导员后可见该班台账）。
+        - 没有学生的启用班级也会返回，各项为 0（绑定辅导员后可见该班台账）。
 
         数据范围由服务端收口：辅导员只看 `org_class.counselor_user_id = 当前用户` 的班；
         管理员需持临时授权才能看全部；学生与无授权管理员返回 `EC-40302`。
@@ -1022,12 +1022,12 @@ paths:
       operationId: listLedgerTasks
       summary: 台账明细与状态筛选
       description: |
-        班级台账明细（F-07 / AC-020）。一行 = 一个学生 × 一个板块档案；
+        班级台账明细。一行 = 一个学生 × 一个板块档案；
         本学年没有任何板块档案的学生补一行虚拟行：
         `profileId` / `sectionCode` 为空、`status = UNARCHIVED`、`statusLabel = 未建档`，每个学生一行。
 
         **计数一致性**：`total` 与 `records` 由两条手写 SQL 产生（UNION ALL 含未建档行），
-        共用同一段过滤条件；筛选「待审核」时若本班有 5 份待审，`total` 与当页行数合计即为 5（AC-020）。
+        共用同一段过滤条件；筛选「待审核」时若本班有 5 份待审，`total` 与当页行数合计即为 5。
 
         数据范围：辅导员只看所带班级，管理员需持临时授权。
         班级编码越权返回 `EC-40302`；班级不存在返回 `EC-40003`；非法状态返回 `EC-40003`。
@@ -1162,7 +1162,7 @@ paths:
       operationId: listEnrollClasses
       summary: 可建档班级与建档进度
       description: |
-        批量建档页（S-1-01）的班级清单。只返回当前登录辅导员带班的班级
+        批量建档页的班级清单。只返回当前登录辅导员带班的班级
         （按 `org_class.counselor_user_id` 判定），学生与管理员返回 `EC-40302`。
 
         “已建档”的口径是**六板块实例都已存在**，不要求已填写或已审核通过；
@@ -1195,9 +1195,9 @@ paths:
       summary: 批量生成六板块空档案
       description: |
         按 `student_id × section_code × academic_year` 为所选班级的在读学生创建板块实例，
-        状态为 `DRAFT`，每名学生六条（S-1-01）。
+        状态为 `DRAFT`，每名学生六条。
 
-        - **幂等**：已存在的板块逐条跳过、不覆盖任何已填内容（EX-01），重复调用返回
+        - **幂等**：已存在的板块逐条跳过、不覆盖任何已填内容，重复调用返回
           `createdProfiles = 0`，而不是报错；
         - **数据范围**：仅辅导员可调用，且只能处理本人带班班级；管理员为只读授权、
           学生不涉及，均返回 `EC-40302`；
@@ -1234,7 +1234,7 @@ paths:
       operationId: listArchiveCandidates
       summary: 归档候选人与六板块完成情况
       description: |
-        毕业归档页（S-1-11）的名单。辅导员只看到本班学生，管理员需持临时授权；
+        毕业归档页的名单。辅导员只看到本班学生，管理员需持临时授权；
         其他角色返回 `EC-40302`。
 
         判定口径：六板块齐全且每块为 `APPROVED` 或 `LOCKED` 才 `archivable=true`；
@@ -1276,7 +1276,7 @@ paths:
       description: |
         六板块全部通过后整体转 `LOCKED`（终态，仅 ADMIN 可解冻），并逐块写 `ARCHIVE` 变更日志。
 
-        - **整批语义（EX-12）**：名单内只要有一名学生存在未完成板块，整批不执行，
+        - **整批语义**：名单内只要有一名学生存在未完成板块，整批不执行，
           `rejected = true`，`students` 返回未完成清单，`archivedStudents = 0`；
         - 结果用 200 返回而不是 409：拒绝原因是一份清单，压成错误字符串会丢结构，
           错误码只用于真正的非法请求（400/403/409 乐观锁）；
@@ -1315,7 +1315,7 @@ paths:
       operationId: getCompletionStatus
       summary: 读取学生六板块完成标记
       description: |
-        完成标记（BR-S10）是「学生 × 学年」级别的派生结论：六个板块全部处于 `APPROVED`
+        完成标记是「学生 × 学年」级别的派生结论：六个板块全部处于 `APPROVED`
         或 `LOCKED` 时为 `true`，由服务端写入 `arc_profile.completed`，客户端不得自行统计。
 
         已归档（`LOCKED`）也算完成——归档是完成之后的终态，不能因为归档把标记算回未完成。
@@ -1395,7 +1395,7 @@ paths:
         平均审核时长（含样本量）、六板块状态分布与班级进度。前端不要再用分项自己推导总数，否则两端口径会漂。
 
         口径为「本学年已建档」：未建档学生没有 `arc_profile` 记录，不计入分母。
-        「完成」读 `arc_profile.completed`（由 S-1-10 维护），不在查询时重算六板块规则。
+        「完成」读 `arc_profile.completed`（由审核流程与定时任务维护），不在查询时重算六板块规则。
         退回率 = 当前 RETURNED 板块数 / 已提交板块数（SUBMITTED+APPROVED+RETURNED+LOCKED），
         平均审核时长只统计 reviewed_at 与 submitted_at 均非空的板块，按秒数加权（不再对班级均值平均）。
 
@@ -2860,7 +2860,7 @@ paths:
     put:
       tags: [系统管理]
       operationId: updateFieldDefRequired
-      summary: 必填开关（AC-007，保存即生效）
+      summary: 必填开关（保存即生效）
       parameters:
         - { name: id, in: path, required: true, schema: { type: integer, format: int64 } }
       requestBody:
@@ -3542,7 +3542,7 @@ components:
           $ref: '#/components/schemas/UserVO'
         mustChangePassword:
           type: boolean
-          description: 是否必须先改密（BR-A04）；为 `true` 时除改密接口外一律 `EC-40305`
+          description: 是否必须先改密；为 `true` 时除改密接口外一律 `EC-40305`
           example: false
 
     ChangePasswordDTO:
@@ -3559,7 +3559,7 @@ components:
           type: string
           minLength: 8
           maxLength: 20
-          description: 新密码，需包含大写、小写、数字、符号中的至少三类（BR-A02）
+          description: 新密码，需包含大写、小写、数字、符号中的至少三类
           example: NewPassw0rd!
 
     UserVO:
@@ -3601,7 +3601,7 @@ components:
           example: false
         mustChangePassword:
           type: boolean
-          description: 首次登录未改密时为 `true`，前端应把用户锁在改密页（BR-A04）
+          description: 首次登录未改密时为 `true`，前端应把用户锁在改密页
           example: false
 
     LoginDTO:
@@ -3702,7 +3702,7 @@ components:
         reviewReason:
           type: string
           description: |
-            最近一次退回理由（BR-S04：理由对学生可见）。
+            最近一次退回理由（理由对学生可见）。
             仅当 status 为 RETURNED 时返回；重新提交后不再返回，避免旧意见被当成当前结论。
           example: 紧急联系人关系未注明，请补充与本人关系后重新提交
         reviewedAt:
@@ -3753,7 +3753,7 @@ components:
           description: 本次返回的值是否已脱敏
         pendingConfirm:
           type: boolean
-          description: 是否存在待辅导员确认的值（BR-F06）
+          description: 是否存在待辅导员确认的值
         pendingValue:
           description: 待确认值，已按角色脱敏。pendingConfirm 为 true 且无候选值时表示申请清空。
           nullable: true
@@ -3930,7 +3930,7 @@ components:
       type: object
       description: |
         导师寄语保存请求，对应 `MentorSectionSaveDTO`。与其余五个板块共用「信封 + fields」契约，
-        但本板块**没有主表字段值**（需求 4.7），谈话内容在 `arc_mentor_note` 子表，
+        但本板块**没有主表字段值**，谈话内容在 `arc_mentor_note` 子表，
         通过 `POST /sections/mentor/{studentId}/notes` 追加。
         因此 `fields` 只允许为空；传非空字段返回 `EC-40003` 并提示改用追加接口。
         保留该端点是为了六板块 GET/PUT/submit/withdraw 结构一致。
@@ -3952,7 +3952,7 @@ components:
       type: object
       description: |
         追加一条谈话记录（仅本班辅导员，`archive:mentor:append`）。
-        只追加、不提供修改/删除（BR-S07）。必填与长度由 `arc_field_def` 的
+        只追加、不提供修改/删除。必填与长度由 `arc_field_def` 的
         `mentor.talkDate` / `mentor.topic` / `mentor.advice` 等字段定义执行，
         错误码统一为 `EC-42201` / `EC-42202`。
       required: [academicYear, talkDate, topic, advice]
@@ -4901,7 +4901,7 @@ components:
 
     PermissionMatrixVO:
       type: object
-      description: 六大板块的字段权限矩阵，顺序与需求文档 4.2–4.7 一致
+      description: 六大板块的字段权限矩阵，顺序固定为六板块
       properties:
         sections:
           type: array

@@ -11,7 +11,7 @@ import java.time.LocalDate;
 /**
  * 导师寄语板块工具方法。
  *
- * <p>单字段的长度、枚举命中仍由 {@code arc_field_def.validator} 的校验器执行（BR-F02），
+ * <p>单字段的长度、枚举命中仍由 {@code arc_field_def.validator} 的校验器执行，
  * 这里只处理子表结构带来的额外口径：谈话日期区间、必填完整性、按角色裁剪视图。</p>
  */
 public final class MentorSectionUtils {
@@ -22,7 +22,7 @@ public final class MentorSectionUtils {
     /**
      * 生成板块实例唯一键：板块编码 + 学生 + 学年。
      *
-     * <p>建档时用于判重（S-1-01：已存在则跳过，不重复创建）。</p>
+     * <p>建档时用于判重（已存在则跳过，不重复创建）。</p>
      */
     public static String buildSectionKey(Long studentId, String academicYear) {
         return MentorConstants.SECTION_CODE + ":" + studentId + ":" + academicYear;
@@ -111,7 +111,7 @@ public final class MentorSectionUtils {
      * 追加日志里的新值摘要。
      *
      * <p>只写学生可见的字段，内部备注不进变更日志：日志对所有有查看权的人可见，
-     * 写进去等于绕过需求 4.7 的可见性约束。</p>
+     * 写进去等于绕过可见性约束。</p>
      */
     public static String noteSummary(ArcMentorNote note) {
         return "谈话日期=" + note.getTalkDate() + "，主题=" + note.getTopic()

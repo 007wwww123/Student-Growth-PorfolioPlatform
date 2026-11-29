@@ -42,12 +42,12 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 /**
- * 批量归档实现（S-1-11）。
+ * 批量归档实现。
  *
  * <p>判断口径只有一条：六板块齐全，且每块都是 {@code APPROVED} 或 {@code LOCKED}。
  * 已归档计入「完成」，否则同一批名单重复提交时会永远被判为未完成。</p>
  *
- * <p>整批语义：先全量校验、再统一写库。校验阶段发现任一未完成即整批返回未完成清单（EX-12），
+ * <p>整批语义：先全量校验、再统一写库。校验阶段发现任一未完成即整批返回未完成清单，
  * 不做「先归档能归档的」——毕业归档是一次性动作，混入部分成功会让名单与实物材料对不上。</p>
  */
 @Service
@@ -157,7 +157,7 @@ public class ArchiveServiceImpl implements ArchiveService {
                 .sorted(Comparator.comparing(StuStudent::getStudentNo, Comparator.nullsLast(String::compareTo)))
                 .toList();
 
-        // BR-S03：归档同样是本班写操作，先逐人确认班级归属，再判断板块状态。
+        // 归档同样是本班写操作，先逐人确认班级归属，再判断板块状态。
         List<OrgClass> classes = scopedClasses(null, true);
         Map<String, String> classNames = classes.stream()
                 .collect(Collectors.toMap(OrgClass::getClassCode, OrgClass::getClassName, (left, right) -> left));
@@ -209,7 +209,7 @@ public class ArchiveServiceImpl implements ArchiveService {
         result.setAcademicYear(year);
         result.setRequestedStudents(ordered.size());
 
-        // EX-12：名单里只要有一个人没完成，整批不动，返回未完成清单。
+        // 名单里只要有一个人没完成，整批不动，返回未完成清单。
         if (!incomplete.isEmpty()) {
             result.setRejected(true);
             result.setArchivedStudents(0);
@@ -223,7 +223,7 @@ public class ArchiveServiceImpl implements ArchiveService {
         for (ArcProfile profile : toLock) {
             String from = profile.getStatus();
             profile.setStatus(ProfileStatusEnum.LOCKED.name());
-            // 归档后完成标记保持为真：否则「全部通过」的结论会在归档当天被清掉（BR-S10）。
+            // 归档后完成标记保持为真：否则「全部通过」的结论会在归档当天被清掉。
             profile.setCompleted(true);
             int rows = profileMapper.updateById(profile);
             if (rows == 0) {

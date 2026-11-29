@@ -20,7 +20,7 @@ import {
 import { isApiError, type ApiError } from '@/api/http'
 
 /**
- * 组织架构（F-02 / AC-005）。
+ * 组织架构。
  *
  * <p>学院 → 专业 → 班级三级维护；停用受服务端保护（有下级时拒绝），
  * 班级绑定辅导员后立即决定该班的审核权。</p>

@@ -4,9 +4,9 @@ import java.util.List;
 import lombok.Data;
 
 /**
- * 批量建档结果汇总（S-1-01）。
+ * 批量建档结果汇总。
  *
- * <p>重复执行必须是安全的：已存在的板块一律跳过、不覆盖（EX-01），
+ * <p>重复执行必须是安全的：已存在的板块一律跳过、不覆盖，
  * 因此同一个班级点第二遍会得到 {@code createdProfiles = 0}、{@code skippedStudents = 总人数}。
  * 前端据此提示「已建档，无需重复操作」，而不是报错。</p>
  */

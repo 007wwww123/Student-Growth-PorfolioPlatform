@@ -16,10 +16,10 @@ import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
 
 /**
- * 毕业归档接口（S-1-11）。
+ * 毕业归档接口。
  *
  * <p>两个接口：一个看「谁能归档」（六板块完成情况），一个提交名单执行归档。
- * 名单由辅导员勾选后提交，整批要么全归档、要么整体拒绝并返回未完成清单（EX-12）。</p>
+ * 名单由辅导员勾选后提交，整批要么全归档、要么整体拒绝并返回未完成清单。</p>
  */
 @RestController
 @RequestMapping(ArchiveConstants.API_BASE_PATH)
@@ -39,7 +39,7 @@ public class ArchiveController {
         return Result.success(archiveService.listCandidates(academicYear, classCode));
     }
 
-    /** 批量归档：六板块全部通过才执行，任一未完成整批拒绝（EX-12）。 */
+    /** 批量归档：六板块全部通过才执行，任一未完成整批拒绝。 */
     @PostMapping("/batch")
     public Result<ArchiveResultVO> batch(@Valid @RequestBody ArchiveBatchDTO dto) {
         return Result.success(archiveService.archive(dto));

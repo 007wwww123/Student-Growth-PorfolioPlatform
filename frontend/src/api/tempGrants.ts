@@ -1,6 +1,6 @@
 import { request } from './http'
 
-/** 临时授权（F-17）。 */
+/** 临时授权。 */
 
 export interface TempGrant {
   id: number

@@ -37,7 +37,7 @@ import org.springframework.web.filter.OncePerRequestFilter;
  * <p>401 的两种原因必须区分：令牌过期返回 {@code EC-40102}，其余（缺失、伪造、已登出、
  * 版本失效）返回 {@code EC-40101}；前端据此决定是重新登录还是静默处理。</p>
  *
- * <p><b>为什么每个请求都要读一次 sys_user：</b>BR-A06 要求权限变更「在下一次请求生效，
+ * <p><b>为什么每个请求都要读一次 sys_user：</b>权限变更必须「在下一次请求生效，
  * 不要求重新登录」。只信任令牌里的角色与授权位做不到这一点，所以令牌只负责证明「你是谁」，
  * 角色、停用、令牌版本、临时授权都以数据库当前值为准。代价是一次主键查询，
  * 换来的是停用/改密/改角色立即生效，这笔账在 200 并发下仍然划算。</p>
@@ -58,7 +58,7 @@ public class JwtAuthFilter extends OncePerRequestFilter {
     };
 
     /**
-     * 首次登录未改密时仍可访问的路径（BR-A04）。
+     * 首次登录未改密时仍可访问的路径。
      *
      * <p>必须放行改密、会话信息与登出：否则用户进不去改密页，也退不出来。
      * 其余业务接口一律 {@code EC-40305}。</p>
@@ -115,12 +115,12 @@ public class JwtAuthFilter extends OncePerRequestFilter {
 
             SysUser user = userMapper.selectById(claims.userId());
             if (user == null || user.getStatus() == null || user.getStatus() != 1) {
-                // BR-A07：停用账号的令牌立即失效，不等自然过期
+                // 停用账号的令牌立即失效，不等自然过期
                 writeError(response, ResultCode.UNAUTHORIZED, "账号已停用，请重新登录");
                 return;
             }
             if (versionOf(user) != claims.tokenVersion()) {
-                // BR-A06：改密、重置密码、调整角色后版本号递增，旧令牌下一次请求即失效
+                // 改密、重置密码、调整角色后版本号递增，旧令牌下一次请求即失效
                 log.debug("令牌版本已失效 userId={} tokenVer={} dbVer={}",
                         user.getId(), claims.tokenVersion(), versionOf(user));
                 writeError(response, ResultCode.UNAUTHORIZED, "账号权限已变更，请重新登录");

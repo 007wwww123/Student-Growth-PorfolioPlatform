@@ -13,7 +13,7 @@ import { isApiError, type ApiError } from '@/api/http'
 import { getUser } from '@/auth/session'
 
 /**
- * 临时授权（F-17 / AC-053）。
+ * 临时授权。
  *
  * <p>管理员申请 1–4 小时只读授权，由另一名管理员审批；审批通过后刷新页面
  * 或重新登录即可看到业务菜单。审批人不能是申请人本人。</p>

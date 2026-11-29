@@ -1,12 +1,11 @@
 -- =====================================================================
--- 脚本 15：权限点与角色授权（需求 7.2）
+-- 脚本 15：权限点与角色授权
 --
 -- 目的：把「角色硬编码」升级为可查询、可配置的权限点体系。
 --   sys_permission       权限点字典（code 形如 org:class:manage）
 --   sys_role_permission  角色 → 权限点 → 数据范围（ALL/CLASS/SELF）
 --
--- 说明：需求 7.2 文字写「34 条」，表内实列 36 条；以表为准入库。
---       未授给任何角色的权限点（export:sensitive:approve / grant:temp:*）
+-- 未授给任何角色的权限点（export:sensitive:approve / grant:temp:*）
 --       保留在字典中，供后续「学院领导」账号单独授权。
 -- 幂等：可重复执行。
 -- =====================================================================
@@ -84,7 +83,7 @@ ON DUPLICATE KEY UPDATE name        = VALUES(name),
                         description = VALUES(description),
                         status      = 1;
 
--- 角色授权：与需求 7.2 矩阵一致；COU 的「本班」与 STU 的「本人」用 scope 表达。
+-- 角色授权：COU 的「本班」与 STU 的「本人」用 scope 表达。
 INSERT INTO sys_role_permission (role, permission_code, scope)
 VALUES ('ADMIN', 'auth:login', 'ALL'),
        ('ADMIN', 'auth:password:self', 'ALL'),

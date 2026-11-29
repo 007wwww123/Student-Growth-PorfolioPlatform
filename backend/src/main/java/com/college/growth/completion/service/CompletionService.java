@@ -6,7 +6,7 @@ import com.college.growth.completion.vo.CompletionStatusVO;
 import java.util.List;
 
 /**
- * 完成标记判定与刷新（BR-S10：「六板块全部完成」才算档案完成）。
+ * 完成标记判定与刷新（「六板块全部完成」才算档案完成）。
  *
  * <p>这是全平台唯一一份完成判定实现。状态机在每次流转后调 {@link #refresh}，
  * 定时任务调 {@link #refreshAcademicYear}，管理端手动重算调 {@link #manualRefresh}，

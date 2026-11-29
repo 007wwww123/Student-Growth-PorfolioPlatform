@@ -3,11 +3,11 @@ package com.college.growth.mentor.common;
 /**
  * 导师寄语板块常量。
  *
- * <p>板块编码、字段前缀、接口路径三者必须与需求文档保持一致，其他位置不得硬编码字符串。</p>
+ * <p>板块编码、字段前缀、接口路径三者必须保持一致，其他位置不得硬编码字符串。</p>
  */
 public final class MentorConstants {
 
-    /** 板块编码，取自需求文档 4.7，写入 arc_profile.section_code。 */
+    /** 板块编码，写入 arc_profile.section_code。 */
     public static final String SECTION_CODE = "MENTOR";
 
     /** 板块中文名称。 */
@@ -22,7 +22,7 @@ public final class MentorConstants {
     /** 本板块涉及的物理表：板块实例仍落 arc_profile，承载状态机与完成度。 */
     public static final String TABLE_PROFILE = "arc_profile";
 
-    /** 谈话记录子表：一行一次谈话，只追加（BR-S07）。 */
+    /** 谈话记录子表：一行一次谈话，只追加。 */
     public static final String TABLE_NOTE = "arc_mentor_note";
 
     /** 追加/反馈日志里的逻辑字段编码：子表没有单字段编码，用一条记录级标识。 */
@@ -43,7 +43,7 @@ public final class MentorConstants {
     /**
      * 学生端作者显示名。
      *
-     * <p>需求 4.7：不展示 counselor_id 的姓名，只显示「辅导员」。学生端视图连
+     * <p>不展示 counselor_id 的姓名，只显示「辅导员」。学生端视图连
      * counselorId 列都不下发，避免「前端隐藏」被当成权限控制。</p>
      */
     public static final String AUTHOR_LABEL = "辅导员";

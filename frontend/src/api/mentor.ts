@@ -5,7 +5,7 @@ import type { MentorNoteVO, MentorSectionVO } from './types'
  * 板块六 导师寄语（MENTOR）接口封装。
  *
  * <p>与其余五板块共用 GET / PUT / submit / withdraw 四个端点（见 sections.ts），
- * 这里只封装需求 4.7 特有的子表能力：辅导员追加谈话、学生反馈一次。
+ * 这里只封装本板块特有的子表能力：辅导员追加谈话、学生反馈一次。
  * 详情返回的是 MentorSectionVO（统一信封 + notes 时间线），不是普通表单，
  * 所以单独走一个 fetch 而不是复用 fetchSection。</p>
  */

@@ -68,14 +68,14 @@
             <artifactId>flyway-mysql</artifactId>
         </dependency>
 
-        <!-- Excel 导入导出（F-09/F-10）：流式读写的底层实现，禁止全量加载大文件 -->
+        <!-- Excel 导入导出：流式读写的底层实现，禁止全量加载大文件 -->
         <dependency>
             <groupId>org.apache.poi</groupId>
             <artifactId>poi-ooxml</artifactId>
             <version>5.2.5</version>
         </dependency>
 
-        <!-- 单人档案 PDF（F-12）：PDFBox 直接绘制，避免引入完整 HTML 渲染引擎 -->
+        <!-- 单人档案 PDF：PDFBox 直接绘制，避免引入完整 HTML 渲染引擎 -->
         <dependency>
             <groupId>org.apache.pdfbox</groupId>
             <artifactId>pdfbox</artifactId>

@@ -23,7 +23,7 @@ import java.util.stream.Collectors;
 import org.springframework.stereotype.Service;
 
 /**
- * 审计与登录日志查询（F-14 / AC-050–052）。
+ * 审计与登录日志查询。
  *
  * <p>管理员可查全部；辅导员/学生只能查「本人操作」的审计记录（7.2 audit:log:read 的 SELF 范围）。
  * 登录日志只给管理员。</p>

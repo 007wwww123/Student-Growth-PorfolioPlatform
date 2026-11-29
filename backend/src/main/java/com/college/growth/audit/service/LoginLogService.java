@@ -10,7 +10,7 @@ import org.springframework.web.context.request.RequestContextHolder;
 import org.springframework.web.context.request.ServletRequestAttributes;
 
 /**
- * 登录日志写入（F-14 / 7.4 事件 1–3）。
+ * 登录日志写入。
  *
  * <p>登录失败时账号可能不存在，因此这个入口不依赖 UserContext；
  * 只记账号、结果、原因、IP 与 UA，绝不记录密码或令牌。</p>

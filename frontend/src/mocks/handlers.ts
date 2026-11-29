@@ -180,7 +180,7 @@ export const handlers = [
   http.post(`${API_BASE_PATH}/auth/logout`, ({ request }) => withAuth(request, () => ok())),
 
   /**
-   * 修改本人密码（F-01）。
+   * 修改本人密码。
    *
    * <p>mock 只校验强度与「原密码非空」，不保存新密码——重启后仍是演示口令。
    * 响应结构与后端一致：返回新 token 与 user，前端直接覆盖本地会话。</p>
@@ -297,7 +297,7 @@ export const handlers = [
     }
     const url = new URL(request.url)
     const academicYear = url.searchParams.get('academicYear') ?? DEFAULT_YEAR
-    // MENTOR 的详情是「统一信封 + 子表时间线」，不是普通表单（需求 4.7）。
+    // MENTOR 的详情是「统一信封 + 子表时间线」，不是普通表单。
     return withAuth(request, (who) => ok(
       code === 'mentor'
         ? getMentorSection(studentId, academicYear, who.role, who.userId)
@@ -380,7 +380,7 @@ export const handlers = [
     })
   }),
 
-  // 板块六 导师寄语：谈话记录子表（需求 4.7 / F-11）
+  // 板块六 导师寄语：谈话记录子表
   http.post(`${API_BASE_PATH}/sections/mentor/:studentId/notes`, async ({ params, request }) => {
     const studentId = parseId(params.studentId as string)
     if (!studentId) {

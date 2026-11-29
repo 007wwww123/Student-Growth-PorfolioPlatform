@@ -13,7 +13,7 @@ import { DEMO_ACADEMIC_YEAR, DEMO_STUDENT_ID, STATUS_LABELS } from '@/sectionMet
 /**
  * 板块六 导师寄语：独立谈话时间线页面。
  *
- * <p>本板块不使用 SectionShell：需求 4.7 明确「没有主表字段值，全部内容在子表，
+ * <p>本板块不使用 SectionShell：「没有主表字段值，全部内容在子表，
  * 一行一次谈话」，用「一张表单 + 一个字段网格」表达不了 N 次谈话，
  * 也没法表达「每条记录只能反馈一次」。页面直接消费后端下发的 notes 时间线。</p>
  *
@@ -260,7 +260,7 @@ load()
       <p v-if="loading" class="mentor__loading">加载中…</p>
 
       <template v-else-if="section">
-        <!-- 辅导员追加：只追加，不提供编辑/删除入口（BR-S07） -->
+        <!-- 辅导员追加：只追加，不提供编辑/删除入口 -->
         <form v-if="section.canAppend" class="mentor__form" @submit.prevent="onAppend">
           <h2 class="mentor__subtitle">追加谈话记录</h2>
           <p class="mentor__hint">

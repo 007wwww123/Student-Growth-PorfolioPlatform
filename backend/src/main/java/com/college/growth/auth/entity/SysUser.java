@@ -35,7 +35,7 @@ public class SysUser {
     /** 学生账号关联的 stu_student.id，其他角色为空。 */
     private Long studentId;
 
-    /** 1 表示管理员持临时只读授权（BR-S03）。 */
+    /** 1 表示管理员持临时只读授权。 */
     private Integer tempGrant;
 
     /** 临时授权到期时间；为空表示未设置（历史演示账号）。 */
@@ -44,17 +44,17 @@ public class SysUser {
     /** 1 启用 / 0 停用。 */
     private Integer status;
 
-    /** 1 表示首次登录必须改密（BR-A04）：新建账号、管理员重置密码后置 1，改密成功置 0。 */
+    /** 1 表示首次登录必须改密：新建账号、管理员重置密码后置 1，改密成功置 0。 */
     private Integer mustChangePassword;
 
-    /** 连续密码错误次数（BR-A03）：登录成功清零，达到 5 次写 {@code lockedUntil}。 */
+    /** 连续密码错误次数：登录成功清零，达到 5 次写 {@code lockedUntil}。 */
     private Integer failedLoginCount;
 
     /** 锁定到期时间；为空或已过表示未锁定，锁定期间密码正确同样拒绝。 */
     private LocalDateTime lockedUntil;
 
     /**
-     * 令牌版本号（BR-A06）。
+     * 令牌版本号。
      *
      * <p>签发令牌时写入 JWT 的 {@code ver}，每次请求与库中值比对；改密、重置密码、
      * 调整角色时递增，旧令牌在下一次请求即失效，不依赖自然过期。</p>

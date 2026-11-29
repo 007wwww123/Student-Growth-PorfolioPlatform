@@ -306,7 +306,7 @@ const cleared = await call(fixture + '/fields/basic.emergencyPhone/confirm' + re
 check('辅导员确认清空必填字段', cleared.status === 200 && cleared.body.code === '0', reviewYear)
 await checkBlockedApproval('正式必填值为空时禁止审核通过', 422, 'EC-42202')
 
-// 17. 批量建档（S-1-01）：仅辅导员、仅本班；重复执行不重复创建
+// 17. 批量建档：仅辅导员、仅本班；重复执行不重复创建
 const enrollAsStu = await call(`/profiles/classes?academicYear=${YEAR}`, { headers: STU_1001 })
 const enrollOwn = await call(`/profiles/classes?academicYear=${YEAR}`, { headers: COU_9001 })
 const enrollAdmin = await call(`/profiles/classes?academicYear=${YEAR}`, { headers: ADMIN_GRANT })
@@ -362,7 +362,7 @@ const noClass = await call(
   json('POST', COU_9001, { academicYear: YEAR, classCodes: [] }),
 )
 check('批量建档缺参数 400', noClass.status === 400, `status=${noClass.status} code=${noClass.body.code}`)
-// 18. 毕业归档（S-1-11）：权限、整批拒绝（EX-12）、归档终态与重复提交
+// 18. 毕业归档：权限、整批拒绝、归档终态与重复提交
 const arcAsStu = await call(`/archive/candidates?academicYear=${YEAR}`, { headers: STU_1001 })
 const arcAdminNoGrant = await call(`/archive/candidates?academicYear=${YEAR}`, { headers: ADMIN })
 const arcOwn = await call(`/archive/candidates?academicYear=${YEAR}`, { headers: COU_9001 })
@@ -385,7 +385,7 @@ const archiveRejected = await call(
   json('POST', COU_9001, { academicYear: YEAR, studentIds: [1001] }),
 )
 check(
-  '整批拒绝 + 未完成清单（EX-12）',
+  '整批拒绝 + 未完成清单',
   archiveRejected.status === 200 &&
     archiveRejected.body.data.rejected === true &&
     archiveRejected.body.data.archivedProfiles === 0 &&
@@ -437,7 +437,7 @@ const emptyArchive = await call(
 )
 check('归档空名单 400', emptyArchive.status === 400, `status=${emptyArchive.status}`)
 
-// 19. 完成标记（BR-S10）：六项固定、缺块「未建档」、权限与手动重算
+// 19. 完成标记：六项固定、缺块「未建档」、权限与手动重算
 const completion = await call(`/completion/students/1001?academicYear=${YEAR}`, { headers: STU_1001 })
 const completionData = completion.body.data ?? {}
 const sections: Array<Record<string, any>> = completionData.sections ?? []
@@ -516,7 +516,7 @@ check(
   `stu=${refreshByStudent.status} cou=${refreshByCou.status}/${refreshByCou.body.data?.checkedStudents} couYear=${refreshYearByCou.status} adminYear=${refreshYearByAdmin.status}/${refreshYearByAdmin.body.data?.checkedStudents}`,
 )
 
-// 20. 首页进度聚合（需求未编号）：范围收口、口径自洽、班级筛选
+// 20. 首页进度聚合：范围收口、口径自洽、班级筛选
 const overviewStu = await call(`/dashboard/overview?academicYear=${YEAR}`, { headers: STU_1001 })
 const overviewNoGrant = await call(`/dashboard/overview?academicYear=${YEAR}`, { headers: ADMIN })
 const overviewCou = await call(`/dashboard/overview?academicYear=${YEAR}`, { headers: COU_9001 })
@@ -875,7 +875,7 @@ check(
   `submit=${careerAfterSubmit.body.data?.status} withdraw=${careerAfterWithdraw.body.data?.status}`,
 )
 
-// ---- 板块六 导师寄语：子表时间线（需求 4.7 / AC-040） ----
+// ---- 板块六 导师寄语：子表时间线 ----
 const mentorStu = await call(`/sections/mentor/1001?academicYear=${YEAR}`, { headers: STU_1001 })
 const ms = mentorStu.body.data ?? {}
 check(
@@ -926,7 +926,7 @@ const NOTE3 = {
 const append3 = await call('/sections/mentor/1001/notes', json('POST', COU_9001, NOTE3))
 const afterAppend = await call(`/sections/mentor/1001?academicYear=${YEAR}`, { headers: STU_1001 })
 check(
-  '导师寄语：辅导员追加第 3 条，学生端见 3 条且仍不见内部备注（AC-040）',
+  '导师寄语：辅导员追加第 3 条，学生端见 3 条且仍不见内部备注',
   append3.status === 200 &&
     append3.body.code === '0' &&
     append3.body.data?.internalRemark === '家庭经济困难，需留意勤工助学名额' &&

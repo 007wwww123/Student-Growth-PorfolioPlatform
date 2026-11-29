@@ -8,7 +8,7 @@ import com.college.growth.common.result.ResultCode;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 
-/** 密码强度规则（BR-A02 / EC-42204）：长度、类别数、错误提示。 */
+/** 密码强度规则：长度、类别数、错误提示。 */
 class PasswordPolicyTest {
 
     @Test

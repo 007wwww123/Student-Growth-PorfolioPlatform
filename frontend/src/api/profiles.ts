@@ -2,7 +2,7 @@ import { request } from './http'
 import type { BatchCreateResult, EnrollClass } from './types'
 
 /**
- * 批量建档接口（S-1-01）。
+ * 批量建档接口。
  *
  * 与后端 {@code ProfileEnrollController} 一一对应：先查本班建档进度，再按班级生成六板块空档案。
  * 学生清单由服务端按学生主数据取，前端不传学生 ID。

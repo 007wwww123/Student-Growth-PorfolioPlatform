@@ -49,7 +49,7 @@ import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
 
 /**
- * 公共状态机单测（BR-S02 – BR-S06）。
+ * 公共状态机单测。
  *
  * <p>这是六板块共用的唯一状态机实现，因此把「谁能改、什么状态能改、日志写几条」
  * 全部压在这里验证；板块测试只验证「有没有委托过来」。</p>
@@ -209,7 +209,7 @@ class ProfileWorkflowServiceTest {
     }
 
     @Test
-    @DisplayName("审核：非本班辅导员返回 EC-40302（BR-S03）")
+    @DisplayName("审核：非本班辅导员返回 EC-40302")
     void approveRejectedForOtherClass() {
         UserContext.set(new CurrentUser(COUNSELOR_ID, UserRoleEnum.COU, false));
         when(studentClassService.isCounselorOf(STUDENT_ID, YEAR, COUNSELOR_ID)).thenReturn(false);
@@ -245,7 +245,7 @@ class ProfileWorkflowServiceTest {
     }
 
     @Test
-    @DisplayName("审核退回：理由不足 10 字返回 EC-42203 并带字段明细（BR-S04）")
+    @DisplayName("审核退回：理由不足 10 字返回 EC-42203 并带字段明细")
     void rejectRequiresReason() {
         UserContext.set(new CurrentUser(COUNSELOR_ID, UserRoleEnum.COU, false));
         when(studentClassService.isCounselorOf(STUDENT_ID, YEAR, COUNSELOR_ID)).thenReturn(true);

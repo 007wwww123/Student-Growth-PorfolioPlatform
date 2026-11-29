@@ -15,7 +15,7 @@ import org.springframework.context.annotation.Configuration;
  * JSON 序列化配置。
  *
  * <p>时间统一使用东八区；日期与日期时间以字符串输出，避免前端拿到时间戳后再做时区换算。
- * 响应体中的 {@code timestamp} 字段为带偏移量的 ISO-8601 格式（需求文档 6.1 示例）。</p>
+ * 响应体中的 {@code timestamp} 字段为带偏移量的 ISO-8601 格式。</p>
  */
 @Configuration(proxyBeanMethods = false)
 public class JacksonConfig {

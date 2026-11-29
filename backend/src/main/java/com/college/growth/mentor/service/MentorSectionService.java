@@ -20,7 +20,7 @@ public interface MentorSectionService {
 
     MentorNoteVO append(Long studentId, MentorNoteCreateDTO dto);
 
-    /** 归档后追加更正记录：不覆盖原文，只新增一条带原因的更正（BR-S07）。 */
+    /** 归档后追加更正记录：不覆盖原文，只新增一条带原因的更正。 */
     MentorNoteVO correct(Long studentId, MentorCorrectionDTO dto);
 
     MentorNoteVO feedback(Long studentId, Long noteId, MentorFeedbackDTO dto);

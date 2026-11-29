@@ -3,7 +3,7 @@ package com.college.growth.change.vo;
 import java.time.LocalDateTime;
 import lombok.Data;
 
-/** 变更记录视图（F-18）。 */
+/** 变更记录视图。 */
 @Data
 public class ChangeLogVO {
 

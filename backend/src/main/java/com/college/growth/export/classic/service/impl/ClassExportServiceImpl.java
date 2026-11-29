@@ -57,7 +57,7 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 /**
- * 班级汇总 Excel（F-13 / AC-044）。
+ * 班级汇总 Excel。
  *
  * <p>COU 只能导出本班；默认列不含敏感列。手机号/身份证号必须持有
  * {@code EXPORT_SENSITIVE} 审批（4 小时有效），否则返回 {@code EC-40304}。

@@ -30,11 +30,11 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 /**
- * 临时授权（F-17 / BR-S03）。
+ * 临时授权。
  *
  * <p>管理员申请 1–4 小时只读授权，必须由另一名管理员审批；通过后写
  * {@code sys_user.temp_grant_expire_at}，JWT 过滤器按数据库有效期实时判定，
- * 到期/撤销后旧令牌立即失效。审批单同时是 F-13/F-18 的通用基础。</p>
+ * 到期/撤销后旧令牌立即失效。审批单同时是 / 的通用基础。</p>
  */
 @Service
 public class TempGrantServiceImpl implements TempGrantService {

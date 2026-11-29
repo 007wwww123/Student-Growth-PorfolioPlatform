@@ -20,7 +20,7 @@ public interface CareerSectionService {
     CareerSectionVO detail(Long studentId, String academicYear);
 
     /**
-     * 保存草稿（S-1-04）。
+     * 保存草稿。
      *
      * @param studentId 学生 ID
      * @param dto       待保存的字段值
@@ -28,7 +28,7 @@ public interface CareerSectionService {
     void save(Long studentId, CareerSectionSaveDTO dto);
 
     /**
-     * 提交板块（S-1-05）。
+     * 提交板块。
      *
      * @param studentId    学生 ID
      * @param academicYear 学年
@@ -36,7 +36,7 @@ public interface CareerSectionService {
     void submit(Long studentId, String academicYear);
 
     /**
-     * 撤回提交（S-1-09）：仅学生本人，SUBMITTED 转 DRAFT，全生命周期一次（BR-S06）。
+     * 撤回提交：仅学生本人，SUBMITTED 转 DRAFT，全生命周期一次。
      *
      * @param studentId    学生 ID
      * @param academicYear 学年

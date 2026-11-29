@@ -22,7 +22,7 @@ import org.springframework.web.bind.annotation.RestController;
  * 板块六 导师寄语（MENTOR）接口入口。
  *
  * <p>前四条路径与其余五个板块完全一致（详情 / 保存 / 提交 / 撤回），
- * 后两条是需求 4.7 的子表能力：辅导员追加谈话、学生反馈一次。</p>
+ * 后两条是子表能力：辅导员追加谈话、学生反馈一次。</p>
  *
  * <p>权限点：{@code archive:mentor:append} = 本班辅导员；
  * {@code archive:mentor:feedback} = 学生本人。</p>
@@ -65,7 +65,7 @@ public class MentorSectionController {
         return Result.success();
     }
 
-    /** 撤回提交（BR-S06：仅本人、全生命周期一次）。 */
+    /** 撤回提交（仅本人、全生命周期一次）。 */
     @PostMapping("/{studentId}/withdraw")
     public Result<Void> withdraw(@PathVariable Long studentId,
                                  @RequestParam String academicYear) {

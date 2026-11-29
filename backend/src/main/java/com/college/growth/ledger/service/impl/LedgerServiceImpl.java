@@ -33,11 +33,11 @@ import java.util.Set;
 import org.springframework.stereotype.Service;
 
 /**
- * 班级台账实现（F-07 / AC-020）。
+ * 班级台账实现。
  *
  * <p>本类是纯读能力，不加事务。count 与 list 是两次查询、两个快照，
  * 翻页期间若有学生提交，总数与当前页行数之和可能短暂不等，这是并发写入的正常表现；
- * 这里保证的是「两次查询使用完全相同的过滤条件」，即 AC-020 所说的筛选口径与计数一致，
+ * 这里保证的是「两次查询使用完全相同的过滤条件」，即筛选口径与计数一致，
  * 而不是牺牲读性能去做快照隔离。</p>
  *
  * <p>数据范围只在服务端收口：班级筛选参数要先过归属校验，
@@ -62,7 +62,7 @@ public class LedgerServiceImpl implements LedgerService {
         String year = AcademicYearUtils.resolve(academicYear);
 
         // 汇总表以「数据范围内的班级」为骨架：新建但还没有学生的班也要出现，
-        // 否则 AC-005「绑定辅导员后可见该班台账」在空班场景下看不到任何东西。
+        // 否则「绑定辅导员后可见该班台账」在空班场景下看不到任何东西。
         List<OrgClass> scopedClasses = loadScopedClasses(counselorId);
         List<LedgerClassStatRow> stats = ledgerMapper.selectClassStats(year, counselorId);
         return buildClassVOs(scopedClasses, stats);
@@ -95,7 +95,7 @@ public class LedgerServiceImpl implements LedgerService {
         }
 
         // 先 count 再取页：count 与 list 共用同一段过滤 SQL，
-        // AC-020 的「筛出 5 份，计数也是 5」由结构保证，而不是靠两处各写一遍条件。
+        // 「筛出 5 份，计数也是 5」由结构保证，而不是靠两处各写一遍条件。
         long total = ledgerMapper.countTasks(year, counselorId, normalizedClass,
                 normalizedStatus, normalizedKeyword);
         if (total == 0) {

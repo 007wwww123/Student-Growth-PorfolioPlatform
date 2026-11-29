@@ -1,7 +1,7 @@
 import { request } from './http'
 import type { PageResult } from './types'
 
-/** 审计与登录日志（F-14）。 */
+/** 审计与登录日志。 */
 
 export interface AuditLog {
   id: number

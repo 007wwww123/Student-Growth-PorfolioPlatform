@@ -6,12 +6,12 @@ import type { BatchCreateResult, EnrollClass } from '@/api/types'
 import { DEMO_ACADEMIC_YEAR, currentAcademicYear } from '@/sectionMeta'
 
 /**
- * 批量建档（S-1-01）。
+ * 批量建档。
  *
  * <p>页面只做两件事：看清「哪些班还没建档」，以及按班级生成六板块空档案。
  * 生成的是 DRAFT 实例，不写任何字段值，因此这里也不出现表单。</p>
  *
- * <p>重复执行是安全的：已存在的板块由服务端跳过（EX-01），
+ * <p>重复执行是安全的：已存在的板块由服务端跳过，
  * 结果区会明确显示「本次新建 0 条」，而不是报错或覆盖已有内容。</p>
  */
 const YEARS = Array.from(new Set([DEMO_ACADEMIC_YEAR, currentAcademicYear()]))

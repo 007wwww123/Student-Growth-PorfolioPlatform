@@ -11,14 +11,14 @@ import java.util.Map;
  * 生活心理板块工具方法。
  *
  * <p>这里只放「跨字段」的板块规则：单字段的长度、枚举、正则由 {@code arc_field_def.validator}
- * 对应的校验器执行（BR-F02）。两条链路分工明确，同一规则不写两遍。</p>
+ * 对应的校验器执行。两条链路分工明确，同一规则不写两遍。</p>
  */
 public final class LifeSectionUtils {
 
-    /** 压力来源最多 3 项（需求 4.5）。 */
+    /** 压力来源最多 3 项。 */
     private static final int STRESS_SOURCE_MAX = 3;
 
-    /** 压力自评取值区间，闭区间 1–5（需求 4.5）。 */
+    /** 压力自评取值区间，闭区间 1–5。 */
     private static final int STRESS_SCORE_MIN = 1;
 
     private static final int STRESS_SCORE_MAX = 5;
@@ -29,7 +29,7 @@ public final class LifeSectionUtils {
     /**
      * 生成板块实例唯一键：板块编码 + 学生 + 学年。
      *
-     * <p>建档时用于判重（S-1-01：已存在则跳过，不重复创建）。</p>
+     * <p>建档时用于判重（已存在则跳过，不重复创建）。</p>
      */
     public static String buildSectionKey(Long studentId, String academicYear) {
         return LifeConstants.SECTION_CODE + ":" + studentId + ":" + academicYear;
@@ -39,7 +39,7 @@ public final class LifeSectionUtils {
      * 由压力自评与情绪派生关注标记（life.careFlag，0 无需关注 / 1 需关注）。
      *
      * <p>规则：mood 为 LOW 且压力自评不低于 4 时置 1；关注标记只作台账筛选项，不触发自动通知
-     * （需求 4.5：避免形成「系统给学生贴标签」的效果）。</p>
+     * （避免形成「系统给学生贴标签」的效果）。</p>
      */
     public static int deriveCareFlag(Integer stressScore, String mood) {
         if ("LOW".equals(mood) && stressScore != null && stressScore >= 4) {

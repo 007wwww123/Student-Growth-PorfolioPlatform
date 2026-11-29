@@ -15,7 +15,7 @@ import lombok.Setter;
  * {@code {"academicYear":"2025-2026-1","fields":{"intention":"POSTGRAD"}}}。</p>
  *
  * <p>字段类型、必填、枚举、长度、可编辑角色全部来自 {@code arc_field_def}，
- * 接口不逐个声明属性——新增或调整字段不需要改 DTO 与契约（BR-F02）。</p>
+ * 接口不逐个声明属性——新增或调整字段不需要改 DTO 与契约。</p>
  *
  * <p>平铺写法（字段直接放在顶层）仍被接受，用于兼容早期骨架页与联调脚本。</p>
  */

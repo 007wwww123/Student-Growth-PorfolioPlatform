@@ -41,7 +41,7 @@ import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
 
 /**
- * 待确认区处理单测（BR-F06）。
+ * 待确认区处理单测。
  *
  * <p>关键断言：确认后新值生效、驳回后旧值保留，两种处理都必须清空 pending_*，
  * 否则下一次修改会被误判为「已有待确认值」而永远挂起。</p>

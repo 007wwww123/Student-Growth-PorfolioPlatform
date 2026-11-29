@@ -3,7 +3,7 @@ package com.college.growth.change.vo;
 import java.time.LocalDateTime;
 import lombok.Data;
 
-/** 申诉工单视图（F-18 / AC-070）。 */
+/** 申诉工单视图。 */
 @Data
 public class AppealVO {
 

@@ -18,8 +18,8 @@ import org.slf4j.LoggerFactory;
  * 字段值编解码：在「字段定义的存储形态」与「接口上的 JSON 值」之间转换。
  *
  * <p>六个板块与待确认区、审核页读取值都必须走同一套转换，避免出现
- * 「某个板块按字符串存、另一个按数组存」的历史包袱（需求文档 4.1.1：
- * FILE 一律存 file_id 数组，MULTI_SELECT 一律存数组）。</p>
+ * 「某个板块按字符串存、另一个按数组存」的历史包袱：
+ * FILE 一律存 file_id 数组，MULTI_SELECT 一律存数组。</p>
  */
 public final class FieldValueCodec {
 

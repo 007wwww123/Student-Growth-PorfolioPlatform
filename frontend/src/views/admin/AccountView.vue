@@ -16,7 +16,7 @@ import { isApiError, type ApiError } from '@/api/http'
 import type { UserRole } from '@/api/types'
 
 /**
- * 账号管理（F-03 / AC-006）。
+ * 账号管理。
  *
  * <p>列表按角色/状态/关键字筛选；支持单个开通、停用/启用、重置密码、
  * 角色分配，以及按班级为已有学生批量开通（初始密码身份证后六位）。</p>

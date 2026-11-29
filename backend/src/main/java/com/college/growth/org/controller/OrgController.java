@@ -24,7 +24,7 @@ import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
 
 /**
- * 组织架构维护（F-02 / AC-005）。
+ * 组织架构维护。
  *
  * <p>写接口全部要求管理员权限点；读取接口按 {@code org:class:read} 放开给辅导员，
  * 供班级台账与建档页使用。</p>

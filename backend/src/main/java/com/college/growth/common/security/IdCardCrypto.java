@@ -11,7 +11,7 @@ import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
 /**
- * 身份证号的静态加密与哈希（需求 7.3）。
+ * 身份证号的静态加密与哈希。
  *
  * <p>存储格式 {@code enc:v1:<base64(iv+cipher)>}，AES-256-GCM，随机 12 字节 IV；
  * 另外提供 SHA-256 十六进制哈希，用于去重/比对，不可反推。

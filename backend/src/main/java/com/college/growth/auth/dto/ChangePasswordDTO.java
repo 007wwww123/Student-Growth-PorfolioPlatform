@@ -5,10 +5,10 @@ import jakarta.validation.constraints.Size;
 import lombok.Data;
 
 /**
- * 修改本人密码入参（F-01 / 7.2 {@code auth:password:self}）。
+ * 修改本人密码入参（{@code auth:password:self}）。
  *
  * <p>原密码必填：令牌可能被别人短暂拿到，不能只凭令牌改密。新密码长度在 DTO
- * 先拦一道，字符类别由 {@code PasswordPolicy} 校验并返回未满足项（BR-A02）。</p>
+ * 先拦一道，字符类别由 {@code PasswordPolicy} 校验并返回未满足项。</p>
  */
 @Data
 public class ChangePasswordDTO {

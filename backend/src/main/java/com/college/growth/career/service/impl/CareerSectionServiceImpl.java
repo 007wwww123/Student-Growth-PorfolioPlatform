@@ -43,7 +43,7 @@ public class CareerSectionServiceImpl implements CareerSectionService {
     public CareerSectionVO detail(Long studentId, String academicYear) {
         String year = AcademicYearUtils.resolve(academicYear);
         CurrentUser user = UserContext.get();
-        // 未持临时授权的管理员没有业务数据权限：返回空视图，与板块一口径一致（需求 2.1）。
+        // 未持临时授权的管理员没有业务数据权限：返回空视图，与板块一口径一致。
         if (!user.canReadBusinessData()) {
             return emptyView(studentId, year);
         }
@@ -99,7 +99,7 @@ public class CareerSectionServiceImpl implements CareerSectionService {
         return vo;
     }
 
-    /** 回填最近一次退回理由（BR-S04）：只在「已退回」状态返回，重提后自然消失。 */
+    /** 回填最近一次退回理由：只在「已退回」状态返回，重提后自然消失。 */
     private void attachReviewTrace(CareerSectionVO vo, ArcProfile profile) {
         if (profile == null || !ProfileStatusEnum.RETURNED.name().equals(vo.getStatus())) {
             return;

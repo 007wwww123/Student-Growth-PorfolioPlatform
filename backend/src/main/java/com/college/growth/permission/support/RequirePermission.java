@@ -6,7 +6,7 @@ import java.lang.annotation.RetentionPolicy;
 import java.lang.annotation.Target;
 
 /**
- * 声明接口所需的权限点（需求 7.2）。
+ * 声明接口所需的权限点。
  *
  * <p>由 {@code PermissionInterceptor} 在进入 Controller 前校验；没有该注解的接口
  * 仍沿用原有角色/范围判定，便于逐步迁移，不会因为引入权限点而一次性改动全部业务。</p>

@@ -38,7 +38,7 @@ import static com.college.growth.common.enums.SectionCodeEnum.LIFE;
 @RequiredArgsConstructor
 public class LifeSectionServiceImpl implements LifeSectionService {
 
-    /** 关注标记字段短名：由压力自评与情绪派生，固定不可编辑（需求 4.5）。 */
+    /** 关注标记字段短名：由压力自评与情绪派生，固定不可编辑。 */
     private static final String CARE_FLAG_KEY = "careFlag";
 
     /** 派生关注标记要读的两个字段编码。 */
@@ -60,7 +60,7 @@ public class LifeSectionServiceImpl implements LifeSectionService {
     public LifeSectionVO detail(Long studentId, String academicYear) {
         String year = AcademicYearUtils.resolve(academicYear);
         CurrentUser user = UserContext.get();
-        // 未持临时授权的管理员没有业务数据权限：返回空视图，与板块一口径一致（需求 2.1）。
+        // 未持临时授权的管理员没有业务数据权限：返回空视图，与板块一口径一致。
         if (!user.canReadBusinessData()) {
             return emptyView(studentId, year);
         }
@@ -163,7 +163,7 @@ public class LifeSectionServiceImpl implements LifeSectionService {
     }
 
     /**
-     * 回填最近一次退回理由（BR-S04）。
+     * 回填最近一次退回理由。
      *
      * <p>只在「已退回」状态返回：退回后学生保存草稿不改状态，理由照常可见；
      * 重新提交后不再返回，避免上一次的审核结论被当成当前结论。</p>

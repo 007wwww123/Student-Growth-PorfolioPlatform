@@ -7,7 +7,7 @@ import com.college.growth.academic.record.vo.AcademicRecordVO;
 import com.college.growth.academic.record.vo.CertificateVO;
 import com.college.growth.academic.record.vo.EventVO;
 
-/** 学业成果（F-10 / 4.8 / 4.9）：成绩、证书、竞赛与认定。 */
+/** 学业成果：成绩、证书、竞赛与认定。 */
 public interface AcademicRecordService {
 
     AcademicRecordVO records(Long studentId, String academicYear);

@@ -14,7 +14,7 @@ import type {
 import { DEMO_ACADEMIC_YEAR, currentAcademicYear } from '@/sectionMeta'
 
 /**
- * 班级台账（F-07 / AC-020）。
+ * 班级台账。
  *
  * <p>页面分两层：顶部是「班级完成度」汇总（整班完成率、建档/未建档、待审/退回/草稿），
  * 下方是可按班级、状态、关键字筛选的明细。数据范围完全由后端按登录身份收口：
@@ -28,7 +28,7 @@ const router = useRouter()
 /** 学年必须显式传：后端缺省会取当前学年，跨学年的历史数据会查不到。 */
 const YEARS = Array.from(new Set([DEMO_ACADEMIC_YEAR, currentAcademicYear()]))
 
-/** 状态页签，顺序按需求：全部 / 草稿 / 待审核 / 已通过 / 已退回 / 已归档 / 未建档。 */
+/** 状态页签，顺序：全部 / 草稿 / 待审核 / 已通过 / 已退回 / 已归档 / 未建档。 */
 const STATUS_TABS: Array<{ value: LedgerStatus; label: string }> = [
   { value: 'ALL', label: '全部' },
   { value: 'DRAFT', label: '草稿' },

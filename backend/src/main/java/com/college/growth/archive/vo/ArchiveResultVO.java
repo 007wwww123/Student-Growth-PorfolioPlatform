@@ -4,10 +4,10 @@ import java.util.List;
 import lombok.Data;
 
 /**
- * 批量归档结果（S-1-11 / EX-12）。
+ * 批量归档结果。
  *
  * <p>{@code rejected = true} 表示整批未执行——只要名单里有一个人板块没全部通过，
- * 全批都不动（EX-12），此时 {@code students} 里是完整的未完成清单。</p>
+ * 全批都不动，此时 {@code students} 里是完整的未完成清单。</p>
  *
  * <p>为什么用 200 + {@code rejected} 而不是 409：拒绝的原因是「一份清单」，
  * 塞进错误响应只能压成字符串或丢掉结构；前端要逐人展示缺哪几块，

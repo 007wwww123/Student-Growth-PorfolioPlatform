@@ -107,7 +107,7 @@ const canWithdraw = computed(() => isStudent.value && section.value?.status === 
 const withdrawUsed = computed(() => (section.value?.withdrawCount ?? 0) >= 1)
 
 /**
- * 退回提示（BR-S04：退回理由必须让学生看见）。
+ * 退回提示（退回理由必须让学生看见）。
  *
  * 理由由后端详情接口带回，仅在「已退回」状态下下发；学生重新提交后后端不再返回，
  * 这里自然隐藏，不会把旧意见当成当前结论。
@@ -312,7 +312,7 @@ async function onSubmit(): Promise<void> {
 }
 
 /**
- * 撤回提交（S-1-09）。
+ * 撤回提交。
  *
  * 全生命周期只允许一次：按钮在有撤回记录后保持禁用，且后端再校验一次（EC-40903）。
  * 前端禁用只是减少一次必然失败的请求，不作为权限判断。
@@ -352,7 +352,7 @@ async function onWithdraw(): Promise<void> {
 watch([() => props.code, studentId], () => {
   void load()
 }, { immediate: true })
-/** AC-012：35 秒无操作自动保存；只在可编辑且有改动时触发，避免空提交。 */
+/** 35 秒无操作自动保存；只在可编辑且有改动时触发，避免空提交。 */
 async function autoSave(): Promise<void> {
   const targetId = studentId.value
   if (targetId == null || !editable.value || !dirty.value || saving.value || submitting.value) return
@@ -410,12 +410,11 @@ onBeforeUnmount(() => clearInterval(autoSaveTimer))
           管理员只负责配置字段编辑权限，不能修改板块内容。需要调整「谁能改哪个字段」请前往
           <RouterLink :to="{ path: '/admin/permissions', query: { section: props.code } }">
             本板块字段权限
-          </RouterLink>
-          。
+          </RouterLink>。
         </span>
       </div>
 
-      <!-- 退回理由（BR-S04）：学生必须能看到被退回的原因，不能只给一个「已退回」标签 -->
+      <!-- 退回理由：学生必须能看到被退回的原因，不能只给一个「已退回」标签 -->
       <div v-if="returnNote" class="alert alert--return">
         <div class="alert__head">
           <strong>当前板块被退回</strong>

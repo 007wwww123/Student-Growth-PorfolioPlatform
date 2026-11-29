@@ -21,7 +21,7 @@ public final class AcademicSectionUtils {
     /**
      * 生成板块实例唯一键：板块编码 + 学生 + 学年。
      *
-     * <p>建档时用于判重（S-1-01：已存在则跳过，不重复创建）。</p>
+     * <p>建档时用于判重（已存在则跳过，不重复创建）。</p>
      */
     public static String buildSectionKey(Long studentId, String academicYear) {
         return AcademicConstants.SECTION_CODE + ":" + studentId + ":" + academicYear;

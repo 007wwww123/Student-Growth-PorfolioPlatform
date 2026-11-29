@@ -13,7 +13,7 @@ import { isApiError, type ApiError } from '@/api/http'
 import { getUser } from '@/auth/session'
 
 /**
- * 班级汇总 Excel（F-13 / AC-044）。
+ * 班级汇总 Excel。
  *
  * <p>COU 导出本班；手机号/身份证号属敏感列，必须先申请并由管理员审批，
  * 审批通过后 4 小时内可导出；管理员在右侧处理审批。</p>

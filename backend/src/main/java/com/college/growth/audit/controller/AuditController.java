@@ -14,7 +14,7 @@ import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
 
 /**
- * 审计与登录日志查询接口（F-14 / AC-050–052）。
+ * 审计与登录日志查询接口。
  *
  * <p>管理员查全部；辅导员/学生只查本人操作的审计记录。登录日志仅管理员。</p>
  */

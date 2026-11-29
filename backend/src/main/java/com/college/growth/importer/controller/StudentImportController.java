@@ -21,7 +21,7 @@ import org.springframework.web.bind.annotation.RestController;
 import org.springframework.web.multipart.MultipartFile;
 
 /**
- * 学生批量导入接口（F-09 / S-2 / AC-030–032）。
+ * 学生批量导入接口。
  *
  * <p>模板 → 预览 → 执行 → 回执四步；预览与执行都重新上传同一文件，服务端每次都完整校验。</p>
  */

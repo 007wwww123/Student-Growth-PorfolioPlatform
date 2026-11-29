@@ -187,7 +187,7 @@ class AuthServiceTest {
     }
 
     @Test
-    @DisplayName("锁定期间密码正确同样拒绝，并提示解锁时间（AC-002）")
+    @DisplayName("锁定期间密码正确同样拒绝，并提示解锁时间")
     void lockedAccountRejectsCorrectPassword() {
         SysUser user = student();
         user.setFailedLoginCount(5);

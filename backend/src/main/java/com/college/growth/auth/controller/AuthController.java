@@ -20,12 +20,12 @@ import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RestController;
 
 /**
- * 登录与会话接口（S-1-02）。
+ * 登录与会话接口。
  *
  * <p>{@code /auth/login} 是唯一匿名可访问的业务接口，其余接口都要求
  * {@code Authorization: Bearer <token>}，由 {@code JwtAuthFilter} 统一拦截。</p>
  *
- * <p>登录成功/失败与登出在这里写 {@code sys_login_log}（F-14）：失败可能是账号不存在，
+ * <p>登录成功/失败与登出在这里写 {@code sys_login_log}：失败可能是账号不存在，
  * 不能依赖 UserContext；日志失败也不阻断登录。</p>
  */
 @RestController
@@ -62,7 +62,7 @@ public class AuthController {
     }
 
     /**
-     * 修改本人密码（F-01 / 7.2 {@code auth:password:self}）。
+     * 修改本人密码（{@code auth:password:self}）。
      *
      * <p>返回结构与登录一致：后端递增令牌版本后旧令牌失效，必须同时把新令牌交给前端，
      * 否则用户改完密码就被踢回登录页。</p>

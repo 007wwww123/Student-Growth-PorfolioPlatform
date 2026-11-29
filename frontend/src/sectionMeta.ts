@@ -3,7 +3,7 @@ import type { ProfileStatus, SectionCode } from './api/types'
 /**
  * 板块元数据。
  *
- * 后端最终会按 arc_field_def 动态下发字段定义（需求文档 4.1），
+ * 后端最终会按 arc_field_def 动态下发字段定义，
  * 这里先固化一份用于骨架期渲染与联调；接口就绪后改为从字段定义接口读取，
  * 页面结构不需要改。
  */

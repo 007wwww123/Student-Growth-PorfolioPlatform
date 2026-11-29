@@ -16,7 +16,7 @@ import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
 
 /**
- * 批量建档接口（S-1-01）。
+ * 批量建档接口。
  *
  * <p>两个接口一个是「能不能建」（班级与进度），一个是「开始建」；
  * 学生清单由服务端按主数据取，前端不传学生 ID，避免越权建档。</p>
@@ -37,7 +37,7 @@ public class ProfileEnrollController {
         return Result.success(profileEnrollService.listClasses(academicYear));
     }
 
-    /** 批量生成六板块空档案（DRAFT）：已存在的板块跳过，不重复创建（EX-01）。 */
+    /** 批量生成六板块空档案（DRAFT）：已存在的板块跳过，不重复创建。 */
     @PostMapping("/batch-create")
     public Result<BatchCreateResultVO> batchCreate(@Valid @RequestBody BatchCreateDTO dto) {
         return Result.success(profileEnrollService.batchCreate(dto));

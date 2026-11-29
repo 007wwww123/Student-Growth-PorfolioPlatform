@@ -59,7 +59,7 @@ import org.springframework.transaction.annotation.Transactional;
  * 放在板块里就必然出现六份实现。</p>
  *
  * <p>字段的类型、校验规则、枚举、必填、可编辑角色全部来自 {@code arc_field_def}，
- * 新增字段不需要改本类（BR-F02）。权限三层同时生效（BR-F01）：字段定义标记位 ×
+ * 新增字段不需要改本类。权限三层同时生效：字段定义标记位 ×
  * 当前角色 × 板块状态，任一不通过即不可见或不可写。</p>
  *
  * <p><b>已知限制</b>：接入统一认证前，读接口与保存接口不校验「当前用户是否就是该学生」，
@@ -157,7 +157,7 @@ public class BasicSectionServiceImpl implements BasicSectionService {
             }
             fillDerivedMajor(values);
         } else {
-            // 管理员默认无业务数据权限：只返回空视图，接入临时授权后才放行（需求文档 2.1）。
+            // 管理员默认无业务数据权限：只返回空视图，接入临时授权后才放行。
             log.debug("角色 {} 无业务数据权限，返回空字段视图", user.role());
         }
 
@@ -182,7 +182,7 @@ public class BasicSectionServiceImpl implements BasicSectionService {
     }
 
     /**
-     * 回填最近一次退回理由（BR-S04）。
+     * 回填最近一次退回理由。
      *
      * <p>只在「已退回」状态返回：退回后学生保存草稿不会改变状态，理由照常可见；
      * 一旦重新提交就不再返回。DRAFT 不返回是为了避开「退回 → 重新提交 → 撤回」这条路径——
@@ -233,7 +233,7 @@ public class BasicSectionServiceImpl implements BasicSectionService {
         studentSyncService.fillAbsent(profile, defs, items);
 
         // 先全量校验，再统一写入：避免「前几个字段已落库、后一个字段报错」留下半成品。
-        // 权限问题单独收集：越权写与格式错误是两类问题，前者必须是 403（BR-F01）。
+        // 权限问题单独收集：越权写与格式错误是两类问题，前者必须是 403。
         List<FieldErrorDetail> permissionErrors = new ArrayList<>();
         List<FieldErrorDetail> errors = new ArrayList<>();
         Map<String, ArcFieldDef> accepted = new LinkedHashMap<>();
@@ -316,7 +316,7 @@ public class BasicSectionServiceImpl implements BasicSectionService {
                     "还有 " + details.size() + " 项未通过校验，请修正后重新提交", details);
         }
 
-        // 状态流转、提交次数、双日志由公共审核模块统一处理（S-1-05 / BR-S05 / S-1-12）。
+        // 状态流转、提交次数、双日志由公共审核模块统一处理。
         workflowService.submit(profile, "学生提交");
     }
 
@@ -366,7 +366,7 @@ public class BasicSectionServiceImpl implements BasicSectionService {
             throw new BusinessException(ResultCode.PARAM_MISSING, "该字段尚未填写");
         }
 
-        // 审计不写明文：只记录「谁在什么时候看了哪个字段」，变更日志与审计日志各一条（S-1-12）。
+        // 审计不写明文：只记录「谁在什么时候看了哪个字段」，变更日志与审计日志各一条。
         String note = "查看敏感字段明文：" + def.getFieldName();
         changeLogService.record(profile, ChangeLogService.BIZ_REVIEW, fieldCode, null, null, null, null, note);
         auditLogService.record(AuditLogService.BIZ_SENSITIVE_VIEW, AuditLogService.TARGET_PROFILE,

@@ -56,7 +56,7 @@ import org.springframework.transaction.support.TransactionTemplate;
 import org.springframework.web.multipart.MultipartFile;
 
 /**
- * 学生批量导入实现（F-09 / AC-030–032）。
+ * 学生批量导入实现。
  *
  * <p>部分成功策略：合法行入库，非法行进回执；每行一个事务，避免
  * 「学生写进去、账号没建出来」的半行数据。COU 只能导入本班，ADMIN 可导入全部班级。</p>

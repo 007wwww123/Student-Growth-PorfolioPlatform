@@ -16,7 +16,7 @@ import org.springframework.stereotype.Component;
 import org.springframework.web.multipart.MultipartFile;
 
 /**
- * 学业成果导入模板解析（F-10）。
+ * 学业成果导入模板解析。
  *
  * <p>只解析文件，业务校验在 Service；表头顺序固定，不接受按列名猜位置。</p>
  */

@@ -1,7 +1,7 @@
 /**
  * 与后端 com.college.growth.common.result 一一对应的类型定义。
  *
- * 约定来源：需求文档 6.1「错误响应体固定结构」，字段名与 Result / PageResult /
+ * 约定来源：后端的统一响应体与错误响应结构，字段名与 Result / PageResult /
  * FieldErrorDetail 完全一致，改动此处必须同步 openapi.yaml 与后端代码。
  */
 
@@ -58,7 +58,7 @@ export interface SessionUser {
   studentId?: number
   /** 管理员是否持临时只读授权 */
   tempGrant: boolean
-  /** 首次登录未改密：为 true 时只能访问改密页（BR-A04） */
+  /** 首次登录未改密：为 true 时只能访问改密页 */
   mustChangePassword?: boolean
 }
 
@@ -132,14 +132,14 @@ export interface SectionVO {
   withdrawCount?: number
   /** 最近一次提交时间 */
   submittedAt?: string
-  /** 最近一次退回理由（BR-S04：理由对学生可见），仅在 RETURNED 状态返回 */
+  /** 最近一次退回理由（理由对学生可见），仅在 RETURNED 状态返回 */
   reviewReason?: string
   /** 最近一次退回时间，与 reviewReason 同时返回 */
   reviewedAt?: string
 }
 
 /**
- * 时间线上的一条谈话记录（板块六 MENTOR，需求 4.7）。
+ * 时间线上的一条谈话记录（板块六 MENTOR）。
  *
  * <p>学生端响应体里没有 internalRemark / counselorId 这两个键
  * （服务端按角色裁剪，不是前端隐藏），作者只显示「辅导员」。</p>
@@ -325,7 +325,7 @@ export interface ArchiveStudentResult {
   missingSections?: string[]
 }
 
-/** 批量归档结果，对应后端 ArchiveResultVO。rejected=true 表示整批未执行（EX-12）。 */
+/** 批量归档结果，对应后端 ArchiveResultVO。rejected=true 表示整批未执行。 */
 export interface ArchiveResult {
   academicYear: string
   requestedStudents: number
@@ -351,7 +351,7 @@ export interface CompletionSection {
 }
 
 /**
- * 完成标记，对应后端 CompletionStatusVO（BR-S10）。
+ * 完成标记，对应后端 CompletionStatusVO。
  *
  * 标记是服务端派生值，前端不自行统计「几块通过了几块」，否则两边口径会漂。
  */

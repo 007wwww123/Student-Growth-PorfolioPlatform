@@ -9,7 +9,7 @@ import java.util.Optional;
 import org.springframework.stereotype.Component;
 
 /**
- * 枚举校验（ENUM）：值必须命中 {@code options_json}（BR-F04）。
+ * 枚举校验（ENUM）：值必须命中 {@code options_json}。
  *
  * <p>选项为空视为配置错误，直接拒绝写入，避免「没有选项」变成「什么都能存」。</p>
  */

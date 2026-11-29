@@ -57,9 +57,9 @@ public class JwtService {
     /**
      * 令牌载荷：只含身份与展示信息。
      *
-     * <p>{@code tokenVersion} 与 {@code mustChangePassword} 是 F-01 新增的两个判定位：
-     * 前者让改密/改角色后的旧令牌在下一次请求即失效（BR-A06），后者让首次登录
-     * 未改密的账号只能访问改密接口（BR-A04）。两者都由 {@code JwtAuthFilter}
+     * <p>{@code tokenVersion} 与 {@code mustChangePassword} 是新增的两个判定位：
+     * 前者让改密/改角色后的旧令牌在下一次请求即失效，后者让首次登录
+     * 未改密的账号只能访问改密接口。两者都由 {@code JwtAuthFilter}
      * 与数据库当前值比对后生效，令牌里的值本身不作为权限依据。</p>
      */
     public record Claims(Long userId, UserRoleEnum role, boolean tempGrant, int tokenVersion,

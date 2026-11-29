@@ -5,7 +5,7 @@ import jakarta.validation.constraints.Min;
 import jakarta.validation.constraints.NotNull;
 import lombok.Data;
 
-/** 必填开关入参（AC-007）。 */
+/** 必填开关入参。 */
 @Data
 public class FieldRequiredDTO {
 

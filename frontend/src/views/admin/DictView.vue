@@ -4,7 +4,7 @@ import { addDictItem, fetchDicts, updateDictItemStatus, type Dict } from '@/api/
 import { isApiError, type ApiError } from '@/api/http'
 
 /**
- * 数据字典维护（F-15 / AC-008）。
+ * 数据字典维护。
  *
  * <p>停用不删除：历史值保留 label，新填报按停用项拒绝。绑定字段的选项会同步到
  * `arc_field_def.options_json`。</p>

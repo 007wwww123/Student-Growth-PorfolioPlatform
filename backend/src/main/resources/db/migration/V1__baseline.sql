@@ -28,8 +28,8 @@ CREATE TABLE IF NOT EXISTS arc_profile
     status         VARCHAR(16)  NOT NULL DEFAULT 'DRAFT' COMMENT '五状态，见 ProfileStatusEnum',
     completed      TINYINT      NOT NULL DEFAULT 0 COMMENT '是否计入整体完成度（六板块均 APPROVED 时置 1）',
     completeness   DECIMAL(5, 2) NOT NULL DEFAULT 0.00 COMMENT '完成度百分比 0–100，只统计必填且启用字段',
-    submit_count   INT          NOT NULL DEFAULT 0 COMMENT '提交次数（BR-S05）',
-    withdraw_count SMALLINT     NOT NULL DEFAULT 0 COMMENT '撤回次数，全生命周期上限 1（BR-S06）',
+    submit_count   INT          NOT NULL DEFAULT 0 COMMENT '提交次数',
+    withdraw_count SMALLINT     NOT NULL DEFAULT 0 COMMENT '撤回次数，全生命周期上限 1',
     reviewer_id    BIGINT       NULL COMMENT '最近一次审核人',
     reviewed_at    DATETIME     NULL COMMENT '最近一次审核时间',
     submitted_at   DATETIME     NULL COMMENT '最近一次提交时间',
@@ -44,7 +44,7 @@ CREATE TABLE IF NOT EXISTS arc_profile
   COLLATE = utf8mb4_0900_ai_ci COMMENT ='档案板块实例（六板块共用）';
 
 -- ---------------------------------------------------------------------
--- 字段定义：表单渲染、校验、权限、必填统计的唯一来源（BR-F01/F02/F03）
+-- 字段定义：表单渲染、校验、权限、必填统计的唯一来源
 -- ---------------------------------------------------------------------
 CREATE TABLE IF NOT EXISTS arc_field_def
 (
@@ -58,13 +58,13 @@ CREATE TABLE IF NOT EXISTS arc_field_def
     source_field  VARCHAR(64)  NULL COMMENT 'SIS 同步来源：stu_student 的列名，为空表示不同步',
     visible_roles VARCHAR(64)  NOT NULL COMMENT '可见角色，逗号分隔，如 STU,COU；不含管理员（管理员默认无业务数据权限）',
     editable_roles VARCHAR(64) NOT NULL DEFAULT '' COMMENT '可编辑角色，逗号分隔；空表示任何角色均不可直接填写',
-    validator     VARCHAR(32)  NOT NULL COMMENT '校验器标识，由代码注册表按标识执行（BR-F02）',
+    validator     VARCHAR(32)  NOT NULL COMMENT '校验器标识，由代码注册表按标识执行',
     rule_json     TEXT         NULL COMMENT '校验器参数，如 {"minLen":2,"maxLen":32}',
     options_json  TEXT         NULL COMMENT '枚举选项，[{"value":"M","label":"男"}]',
     -- 注意：SENSITIVE 自 MySQL 9.0 起为保留字，故列名用 sensitive_level，勿改回
     sensitive_level TINYINT    NOT NULL DEFAULT 0 COMMENT '敏感级别：0 普通 / 1 脱敏展示 / 2 仅辅导员明文（需二次查看并审计）',
     sort_no       INT          NOT NULL DEFAULT 0 COMMENT '表单顺序',
-    status        TINYINT      NOT NULL DEFAULT 1 COMMENT '1 启用 / 0 停用；停用字段不渲染、不计必填（BR-F03）',
+    status        TINYINT      NOT NULL DEFAULT 1 COMMENT '1 启用 / 0 停用；停用字段不渲染、不计必填',
     remark        VARCHAR(255) NULL COMMENT '口径备注，供实施与验收比对',
     created_at    DATETIME     NOT NULL DEFAULT CURRENT_TIMESTAMP,
     updated_at    DATETIME     NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
@@ -77,7 +77,7 @@ CREATE TABLE IF NOT EXISTS arc_field_def
 
 -- ---------------------------------------------------------------------
 -- 字段值：一行一个字段，TEXT 类落 value_text，JSON 类落 value_json
--- STU_CFM 字段的修改先进 pending_*，辅导员确认后替换（BR-F06）
+-- STU_CFM 字段的修改先进 pending_*，辅导员确认后替换
 -- ---------------------------------------------------------------------
 CREATE TABLE IF NOT EXISTS arc_profile_item
 (
@@ -102,7 +102,7 @@ CREATE TABLE IF NOT EXISTS arc_profile_item
   COLLATE = utf8mb4_0900_ai_ci COMMENT ='字段值（含待确认区）';
 
 -- ---------------------------------------------------------------------
--- 变更日志：每次字段修改与状态流转都写一条，与业务同事务（BR-S11）
+-- 变更日志：每次字段修改与状态流转都写一条，与业务同事务
 -- ---------------------------------------------------------------------
 CREATE TABLE IF NOT EXISTS arc_change_log
 (
@@ -172,7 +172,7 @@ ON DUPLICATE KEY UPDATE class_name   = VALUES(class_name),
 -- 自检：SELECT source, COUNT(*) FROM arc_field_def WHERE section_code='BASIC' GROUP BY source;
 --       期望 SIS 7 / COU 3 / SYS 1 / STU_CFM 5，合计 16；required=1 共 8 个。
 -- 说明：
---   1. validator 是代码注册表中的标识（BR-F02），规则参数放 rule_json，不在代码里按字段硬编码；
+--   1. validator 是代码注册表中的标识，规则参数放 rule_json，不在代码里按字段硬编码；
 --   2. visible_roles 不含 ADMIN：管理员默认无业务数据权限，仅临时授权时可读；
 --   3. options_json 支持 ["A","B"] 与 [{"value":"A","label":"甲"}] 两种写法。
 -- =====================================================================
@@ -239,7 +239,7 @@ ON DUPLICATE KEY UPDATE field_name     = VALUES(field_name),
 -- 与 arc_change_log 的分工：
 --   arc_change_log 记「档案内容发生了什么」（字段、状态、审核意见）；
 --   sys_audit_log  记「谁调用了什么敏感能力」（提交、撤回、审核、查看明文、确认待确认值）。
--- S-1-12 要求状态变更同时写这两张表，且与业务同一事务。
+-- 状态变更必须同时写这两张表，且与业务同一事务。
 --
 -- 约定：审计日志不存业务明文，detail 只写动作说明与原因。
 -- =====================================================================
@@ -409,9 +409,9 @@ ON DUPLICATE KEY UPDATE student_no      = VALUES(student_no),
 --   2. username 统一为登录名：学生用学号，辅导员用 cou+工号，管理员用 admin；
 --   3. password_hash 存 PBKDF2-SHA256 派生值，格式 pbkdf2$迭代次数$盐$哈希，
 --      不存明文也不存可逆密文；
---   4. temp_grant 对应「管理员临时只读授权」（BR-S03）：管理员默认无业务数据权限；
+--   4. temp_grant 对应「管理员临时只读授权」：管理员默认无业务数据权限；
 --   5. 锁定与停用分开：status=0 表示停用，连续失败锁定在 login_attempts / locked_until
---      预留，本期只做停用与密码校验，锁定策略由需求文档 4.1 后续补充。
+--      预留，本期只做停用与密码校验，锁定策略由后续补充。
 -- =====================================================================
 CREATE TABLE IF NOT EXISTS sys_user
 (
@@ -666,7 +666,7 @@ ORDER BY FIELD(section_code, 'BASIC', 'ACADEMIC', 'INTEREST', 'LIFE', 'CAREER', 
 -- =====================================================================
 -- 脚本 13：生活心理（LIFE）字段定义对齐
 --
--- 目的：让 12 号种子脚本里的 LIFE 字段定义与需求 4.5 的口径、以及板块实现一致。
+-- 目的：让 12 号种子脚本里的 LIFE 字段定义与口径、以及板块实现一致。
 -- 只改 LIFE 的 12 个字段，不动板块二/三（学业、兴趣）与板块五/六（职业、导师）的定义，
 -- 也不覆盖管理员已保存的 editable_roles —— 权限配置结果不能被升级脚本改回去。
 --
@@ -674,7 +674,7 @@ ORDER BY FIELD(section_code, 'BASIC', 'ACADEMIC', 'INTEREST', 'LIFE', 'CAREER', 
 --   1. life.aidSource / life.stressSource 是多选（MULTI_SELECT），12 号却给了 TEXT_LEN。
 --      保存接口按「校验器是否为 STRING_LIST」判断该字段是不是数组，配成 TEXT_LEN 会让
 --      数组值直接报「字段值类型错误」，即「页面上能选、存不进去」。改为 STRING_LIST。
---   2. life.stressScore 的原始值只对学生本人可见（需求 4.5：COU 界面只显示 careFlag 与提示）。
+--   2. life.stressScore 的原始值只对学生本人可见（COU 界面只显示 careFlag 与提示）。
 --      visible_roles 收敛为 STU；它不是脱敏字段，脱敏位保持 0，避免 COU 拿到「***」这种
 --      既不准确又会被误当成真实分值的展示。
 --   3. life.careFlag 为派生字段（source=SYS），显式固定 editable_roles 为空，
@@ -722,9 +722,9 @@ ORDER BY sort_no;
 -- =====================================================================
 -- 脚本 14：导师寄语谈话记录子表（板块六）
 --
--- 依据：需求 4.7——MENTOR 板块没有主表字段值，全部内容在子表里，一行一次谈话。
+-- 依据：MENTOR 板块没有主表字段值，全部内容在子表里，一行一次谈话。
 -- 原因是谈话记录是时间序列，用固定字段无法表达「N 次谈话」；
--- 且记录只可追加、不可编辑、不可删除（BR-S07），发现错误时追加一条更正记录。
+-- 且记录只可追加、不可编辑、不可删除，发现错误时追加一条更正记录。
 --
 -- 与 arc_profile 的关系：arc_profile 仍保留 MENTOR 实例，承载状态机与完成度；
 -- 谈话内容不写 arc_profile_item（那里一行一个字段，表达不了多次谈话）。
@@ -763,14 +763,13 @@ SELECT COUNT(*) AS mentor_notes FROM arc_mentor_note;
 
 -- >>> 15_permission_points.sql
 -- =====================================================================
--- 脚本 15：权限点与角色授权（需求 7.2）
+-- 脚本 15：权限点与角色授权
 --
 -- 目的：把「角色硬编码」升级为可查询、可配置的权限点体系。
 --   sys_permission       权限点字典（code 形如 org:class:manage）
 --   sys_role_permission  角色 → 权限点 → 数据范围（ALL/CLASS/SELF）
 --
--- 说明：需求 7.2 文字写「34 条」，表内实列 36 条；以表为准入库。
---       未授给任何角色的权限点（export:sensitive:approve / grant:temp:*）
+-- 未授给任何角色的权限点（export:sensitive:approve / grant:temp:*）
 --       保留在字典中，供后续「学院领导」账号单独授权。
 -- 幂等：可重复执行。
 -- =====================================================================
@@ -848,7 +847,7 @@ ON DUPLICATE KEY UPDATE name        = VALUES(name),
                         description = VALUES(description),
                         status      = 1;
 
--- 角色授权：与需求 7.2 矩阵一致；COU 的「本班」与 STU 的「本人」用 scope 表达。
+-- 角色授权：COU 的「本班」与 STU 的「本人」用 scope 表达。
 INSERT INTO sys_role_permission (role, permission_code, scope)
 VALUES ('ADMIN', 'auth:login', 'ALL'),
        ('ADMIN', 'auth:password:self', 'ALL'),
@@ -911,7 +910,7 @@ SELECT COUNT(*) AS permission_total FROM sys_permission WHERE status = 1;
 -- =====================================================================
 -- 脚本 16：组织架构（学院 / 专业 / 班级）
 --
--- 背景：需求 F-02 要求学院、专业、班级可维护，辅导员可绑定；
+-- 背景：学院、专业、班级需可维护，辅导员可绑定；
 --       既有 org_class 只有班级，且专业用 major_name 文本表示。
 -- 本脚本新增 org_college / org_major，并给 org_class 补 college_id / major_id，
 -- 保留 major_name 列以兼容 basic.majorId 的历史口径。
@@ -989,12 +988,12 @@ UNION ALL SELECT 'class_with_major', COUNT(*) FROM org_class WHERE major_id IS N
 
 -- >>> 17_student_import.sql
 -- =====================================================================
--- 脚本 17：学生批量导入任务表（F-09 / S-2）
+-- 脚本 17：学生批量导入任务表
 --
 -- 记录每次导入的文件名、行数、成功/失败数与错误明细；
 -- 错误回执由任务记录生成，不额外存二进制文件。
 --
--- 另外补一条权限授权：需求 AC-006 由 ADMIN 执行导入，而 7.2 矩阵只给 COU；
+-- 另外补一条权限授权：原矩阵只给 COU，这里也给 ADMIN 执行导入；
 -- 这里给 ADMIN 补 import:student:execute，COU 仍按本班范围校验。
 -- 幂等：可重复执行。
 -- =====================================================================
@@ -1027,7 +1026,7 @@ WHERE table_schema = DATABASE() AND table_name = 'sys_import_task';
 
 -- >>> 18_academic_records.sql
 -- =====================================================================
--- 脚本 18：学业成果子表（F-10 / 4.8 / 4.9）
+-- 脚本 18：学业成果子表
 --
 -- arc_rank        成绩轨迹：一名学生一学期一行，由教务 Excel 导入
 -- arc_certificate 证书技能：学生新增，COU 认定
@@ -1110,9 +1109,9 @@ WHERE table_schema = DATABASE() AND table_name = 'arc_event';
 
 -- >>> 19_academic_import_permissions.sql
 -- =====================================================================
--- 脚本 19：学业成果导入权限（F-10）
+-- 脚本 19：学业成果导入权限
 --
--- 7.2 矩阵中 import:rank:execute 只给 COU；AC-033/034 由辅导员执行，
+-- 原矩阵中 import:rank:execute 只给 COU；成绩与证书导入由辅导员执行，
 -- 管理员在演示/兜底场景也需要导入，这里补 ADMIN 授权（COU 仍按本班校验）。
 -- 幂等：可重复执行。
 -- =====================================================================
@@ -1129,7 +1128,7 @@ ORDER BY role, permission_code;
 
 -- >>> 20_profile_export.sql
 -- =====================================================================
--- 脚本 20：单人档案 PDF 导出任务（F-12 / S-3）
+-- 脚本 20：单人档案 PDF 导出任务
 --
 -- 文件落本地私有目录（默认 backend/target/export，可用 EXPORT_DIR 覆盖），
 -- 下载链接 24 小时有效；生产环境可替换为 MinIO 预签名，表结构不变。
@@ -1162,7 +1161,7 @@ WHERE table_schema = DATABASE() AND table_name = 'sys_export_task';
 
 -- >>> 21_login_log.sql
 -- =====================================================================
--- 脚本 21：登录日志（F-14 / AC-050–052）
+-- 脚本 21：登录日志
 --
 -- 与 sys_audit_log 分开：登录失败没有可用身份上下文，单独存账号、结果、
 -- 原因、IP 与 UA；不存密码/令牌。
@@ -1192,7 +1191,7 @@ WHERE table_schema = DATABASE() AND table_name = 'sys_login_log';
 
 -- >>> 22_id_card_encryption.sql
 -- =====================================================================
--- 脚本 22：身份证号加密列（需求 7.3）
+-- 脚本 22：身份证号加密列
 --
 -- stu_student.id_card 原为明文；新增 id_card_cipher（AES-256-GCM，enc:v1: 前缀）
 -- 与 id_card_hash（SHA-256），并给哈希建唯一键用于去重。
@@ -1234,9 +1233,9 @@ FROM stu_student;
 
 -- >>> 23_temp_grant.sql
 -- =====================================================================
--- 脚本 23：临时授权申请/审批（F-17 / AC-053）
+-- 脚本 23：临时授权申请/审批
 --
--- sys_approval 为通用审批单，后续敏感导出（F-13）、申诉（F-18）、
+-- sys_approval 为通用审批单，后续敏感导出、申诉、
 -- 归档解冻共用；本脚本只启用 TEMP_GRANT。
 -- 临时授权最长 4 小时；sys_user.temp_grant_expire_at 用于运行时判定，
 -- 旧令牌未过期也会在到期后失效。
@@ -1293,7 +1292,7 @@ SELECT role, COUNT(*) AS permissions FROM sys_role_permission WHERE role = 'ADMI
 
 -- >>> 24_change_appeal.sql
 -- =====================================================================
--- 脚本 24：变更记录申诉（F-18 / AC-070）
+-- 脚本 24：变更记录申诉
 --
 -- 复用 sys_approval：APPEAL 类型额外记录 student_id 与 biz_id(change_id)，
 -- 便于按学生/班级和变更记录反查。幂等。
@@ -1332,7 +1331,7 @@ WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = 'sys_approval' AND COLUMN_NAME 
 
 -- >>> 25_class_export.sql
 -- =====================================================================
--- 脚本 25：班级 Excel 敏感列审批（F-13 / AC-044）
+-- 脚本 25：班级 Excel 敏感列审批
 --
 -- 复用 sys_approval 的 EXPORT_SENSITIVE；审批通过后 4 小时内可导出一次/多次
 -- 本班敏感列。审批人需 export:sensitive:approve（阶段 A 预留，本脚本授给 ADMIN）。
@@ -1349,7 +1348,7 @@ WHERE permission_code = 'export:sensitive:approve';
 
 -- >>> 26_dict.sql
 -- =====================================================================
--- 脚本 26：数据字典（F-15 / AC-008）
+-- 脚本 26：数据字典
 --
 -- sys_dict 描述字典类型，并可绑定一个字段编码；sys_dict_item 为字典项。
 -- 停用项不删除，字段 options_json 同步为 disabled=true，新填报校验拒绝，
@@ -1414,7 +1413,7 @@ GROUP BY d.id, d.dict_code;
 
 -- >>> 27_notification.sql
 -- =====================================================================
--- 脚本 27：站内通知（S-1-05/07，阶段 B-5）
+-- 脚本 27：站内通知（阶段 B-5）
 --
 -- 事件：提交待审（通知辅导员）、审核通过/退回（通知学生）、归档（通知学生）、
 -- 申诉处理结果（通知学生）。只存站内，不发短信。
@@ -1446,7 +1445,7 @@ WHERE table_schema = DATABASE() AND table_name = 'sys_notification';
 -- 脚本 28：归档解冻审批 + MENTOR 更正字段（B-6）
 --
 -- 解冻复用 sys_approval(UNFREEZE)，不新增表；MENTOR 归档后只追加更正记录，
--- 不覆盖原文（BR-S07），因此新增 corrects_note_id / correction_reason。
+-- 不覆盖原文，因此新增 corrects_note_id / correction_reason。
 -- 幂等。
 -- =====================================================================
 

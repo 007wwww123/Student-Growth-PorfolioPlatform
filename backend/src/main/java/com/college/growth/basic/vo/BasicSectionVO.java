@@ -37,7 +37,7 @@ public class BasicSectionVO {
     /** 字段渲染与权限位，按 sort_no 排序，仅含当前角色可见的字段。 */
     private List<FieldMetaVO> fieldMeta;
 
-    /** 是否存在任一可编辑字段：由来源、角色、状态三层同时判定（BR-F01）。 */
+    /** 是否存在任一可编辑字段：由来源、角色、状态三层同时判定。 */
     private Boolean editable;
 
     /** 完成度百分比。 */
@@ -53,7 +53,7 @@ public class BasicSectionVO {
     private LocalDateTime submittedAt;
 
     /**
-     * 最近一次退回理由（BR-S04：理由对学生可见）。
+     * 最近一次退回理由（理由对学生可见）。
      *
      * <p>仅在状态为「已退回」时返回；学生重新提交后该值置空，避免上一次的退回意见
      * 被当成当前结论。</p>

@@ -44,10 +44,10 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 /**
- * 账号管理实现（F-03）。
+ * 账号管理实现。
  *
  * <p>账号口径沿用登录体系：学生账号 {@code id = student_id}、登录名 = 学号；
- * 辅导员/管理员使用雪花 ID 与自填登录名。初始密码按 DC-04 默认「身份证后六位」，
+ * 辅导员/管理员使用雪花 ID 与自填登录名。初始密码默认「身份证后六位」，
  * 没有身份证时退化为学号后六位；管理员也可显式传入密码。</p>
  *
  * <p>安全边界：初始密码只在创建/重置响应中返回一次，审计与日志只记动作不记密码；
@@ -153,7 +153,7 @@ public class AccountServiceImpl implements AccountService {
         user.setPasswordHash(passwordHasher.hash(initialPassword));
         user.setStatus(ENABLED);
         user.setTempGrant(0);
-        // 初始密码只交付一次，首次登录必须改密（BR-A04 / AC-004）
+        // 初始密码只交付一次，首次登录必须改密
         user.setMustChangePassword(1);
         userMapper.insert(user);
         audit(AuditLogService.ACTION_CREATE, user.getId(), "开通账号：" + user.getUsername()
@@ -178,7 +178,7 @@ public class AccountServiceImpl implements AccountService {
         String password = TextUtils.isBlank(newPassword) ? randomPassword()
                 : requireStrongPassword(newPassword);
         user.setPasswordHash(passwordHasher.hash(password));
-        // 管理员重置后用户必须改密；同时递增令牌版本，让旧会话立即失效（BR-A06）
+        // 管理员重置后用户必须改密；同时递增令牌版本，让旧会话立即失效
         user.setMustChangePassword(1);
         user.setTokenVersion(versionOf(user) + 1);
         user.setFailedLoginCount(0);
@@ -220,7 +220,7 @@ public class AccountServiceImpl implements AccountService {
             throw new BusinessException(ResultCode.STATE_CONFLICT, "不能修改当前登录账号的角色");
         }
         user.setRole(target.name());
-        // 角色变更下一次请求生效：递增令牌版本，旧令牌失效后重新登录即拿到新角色（BR-A06）
+        // 角色变更下一次请求生效：递增令牌版本，旧令牌失效后重新登录即拿到新角色
         user.setTokenVersion(versionOf(user) + 1);
         userMapper.updateById(user);
         audit(AuditLogService.ACTION_ROLE_ASSIGN, user.getId(),
@@ -262,7 +262,7 @@ public class AccountServiceImpl implements AccountService {
             user.setPasswordHash(passwordHasher.hash(initialPassword));
             user.setStatus(ENABLED);
             user.setTempGrant(0);
-            // 批量开通的学生同样首次登录强制改密（AC-004）
+            // 批量开通的学生同样首次登录强制改密
             user.setMustChangePassword(1);
             userMapper.insert(user);
             created++;
@@ -387,7 +387,7 @@ public class AccountServiceImpl implements AccountService {
         return List.copyOf(codes);
     }
 
-    /** 初始密码：身份证后六位（DC-04）；无身份证时退化为学号后六位。 */
+    /** 初始密码：身份证后六位；无身份证时退化为学号后六位。 */
     private String initialPasswordOf(StuStudent student) {
         String idCard = IdCardCrypto.plain(student.getIdCard(), student.getIdCardCipher());
         if (!TextUtils.isBlank(idCard) && idCard.length() >= 6) {
@@ -397,7 +397,7 @@ public class AccountServiceImpl implements AccountService {
         return no != null && no.length() >= 6 ? no.substring(no.length() - 6) : randomPassword();
     }
 
-    /** 显式密码必须 8-20 位且至少包含大写、小写、数字、符号中的三类（BR-A02）。 */
+    /** 显式密码必须 8-20 位且至少包含大写、小写、数字、符号中的三类。 */
     private String requireStrongPassword(String password) {
         return PasswordPolicy.validate(password);
     }

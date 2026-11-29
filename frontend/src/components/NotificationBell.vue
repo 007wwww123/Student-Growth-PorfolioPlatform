@@ -11,7 +11,7 @@ import { isApiError, type ApiError } from '@/api/http'
 import { getToken } from '@/auth/session'
 
 /**
- * 顶部通知铃铛（S-1-05/07）。
+ * 顶部通知铃铛。
  *
  * <p>60 秒轮询未读数；展开时拉最近 20 条；点击单条标记已读，支持全部已读。</p>
  */

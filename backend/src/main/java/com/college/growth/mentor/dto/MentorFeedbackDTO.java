@@ -3,9 +3,9 @@ package com.college.growth.mentor.dto;
 import lombok.Data;
 
 /**
- * 学生反馈入参（F-11 / {@code archive:mentor:feedback}）。
+ * 学生反馈入参（{@code archive:mentor:feedback}）。
  *
- * <p>一条谈话只接受一条反馈，提交后锁定，不随板块重提解锁（需求 4.7）。
+ * <p>一条谈话只接受一条反馈，提交后锁定，不随板块重提解锁。
  * 长度与必填由 Service 按 {@code arc_field_def} 的 {@code mentor.feedback} 定义校验，
  * 这里不重复声明规则，避免 DTO 与字段定义出现两份口径。</p>
  */

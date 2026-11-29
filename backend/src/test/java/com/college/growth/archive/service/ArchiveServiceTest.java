@@ -49,7 +49,7 @@ import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
 
 /**
- * 批量归档单测（S-1-11 / EX-12）。
+ * 批量归档单测。
  *
  * <p>核心断言只有两条：整批校验（一个人没完成就谁都不动）与终态写入
  * （六板块 LOCKED、完成标记保持为真、每块一条归档日志）。</p>

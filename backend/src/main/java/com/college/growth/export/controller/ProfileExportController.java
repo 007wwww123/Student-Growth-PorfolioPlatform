@@ -17,7 +17,7 @@ import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
 
 /**
- * 单人档案 PDF 导出接口（F-12 / S-3）。
+ * 单人档案 PDF 导出接口。
  *
  * <p>创建任务 → 查询状态 → 24 小时内下载；下载过期返回 EC-41001。</p>
  */

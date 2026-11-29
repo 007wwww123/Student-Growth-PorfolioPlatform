@@ -37,10 +37,10 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 /**
- * 字段定义配置实现（F-04 / AC-007）。
+ * 字段定义配置实现。
  *
  * <p>字段定义是表单渲染、校验、可见/可编辑与必填统计的唯一来源，因此这里只改
- * {@code arc_field_def}，不缓存副本；保存后下一次请求即生效（AC-007）。</p>
+ * {@code arc_field_def}，不缓存副本；保存后下一次请求即生效。</p>
  *
  * <p>安全边界：</p>
  * <ol>

@@ -24,7 +24,7 @@ public interface BasicSectionService {
     BasicSectionVO detail(Long studentId, String academicYear);
 
     /**
-     * 保存草稿（S-1-04）。
+     * 保存草稿。
      *
      * @param studentId 学生 ID
      * @param dto       待保存的字段值
@@ -32,7 +32,7 @@ public interface BasicSectionService {
     void save(Long studentId, BasicSectionSaveDTO dto);
 
     /**
-     * 提交板块（S-1-05）：板块级校验通过后交公共状态机流转。
+     * 提交板块：板块级校验通过后交公共状态机流转。
      *
      * @param studentId    学生 ID
      * @param academicYear 学年
@@ -40,7 +40,7 @@ public interface BasicSectionService {
     void submit(Long studentId, String academicYear);
 
     /**
-     * 撤回提交（S-1-09 / BR-S06）：仅学生本人，全生命周期一次。
+     * 撤回提交：仅学生本人，全生命周期一次。
      *
      * @param studentId    学生 ID
      * @param academicYear 学年
@@ -48,7 +48,7 @@ public interface BasicSectionService {
     void withdraw(Long studentId, String academicYear);
 
     /**
-     * 确认待确认值（BR-F06）：仅该班现任辅导员。
+     * 确认待确认值：仅该班现任辅导员。
      *
      * @param studentId    学生 ID
      * @param fieldCode    字段编码，如 basic.phone
@@ -58,7 +58,7 @@ public interface BasicSectionService {
     PendingFieldVO confirmField(Long studentId, String fieldCode, String academicYear);
 
     /**
-     * 驳回待确认值（BR-F06）：丢弃新值，保留旧值。
+     * 驳回待确认值：丢弃新值，保留旧值。
      *
      * @param studentId    学生 ID
      * @param fieldCode    字段编码
@@ -67,7 +67,7 @@ public interface BasicSectionService {
     void rejectField(Long studentId, String fieldCode, String academicYear);
 
     /**
-     * 查看敏感字段明文（BR-D05）：仅辅导员或持临时授权的管理员，调用即写审计。
+     * 查看敏感字段明文：仅辅导员或持临时授权的管理员，调用即写审计。
      *
      * @param studentId    学生 ID
      * @param fieldCode    字段编码，如 basic.idCard

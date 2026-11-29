@@ -4,7 +4,7 @@ package com.college.growth.dashboard.common;
  * 首页进度聚合常量。
  *
  * <p>本模块只做「读」：所有数字来自 {@code arc_profile}，不写任何表，
- * 也不在这里重算完成标记——标记的真源是 {@code arc_profile.completed}（由 S-1-10 维护），
+ * 也不在这里重算完成标记——标记的真源是 {@code arc_profile.completed}（由审核流程与定时任务维护），
  * 看板读它而不是自己再数一遍，否则看板与归档、完成标记会出现三套口径。</p>
  */
 public final class DashboardConstants {

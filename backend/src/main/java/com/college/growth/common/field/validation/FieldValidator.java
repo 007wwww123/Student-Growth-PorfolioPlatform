@@ -4,7 +4,7 @@ import com.college.growth.common.field.entity.ArcFieldDef;
 import java.util.Optional;
 
 /**
- * 字段校验器（BR-F02）。
+ * 字段校验器。
  *
  * <p>实现类以 {@link #code()} 注册到 {@link FieldValidatorRegistry}，字段定义里的
  * {@code validator} 指向该标识。校验器只处理非空值，必填判断由业务层统一负责，

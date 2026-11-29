@@ -16,7 +16,7 @@ import org.springframework.stereotype.Component;
 import org.springframework.web.multipart.MultipartFile;
 
 /**
- * 学生导入模板解析（F-09 / S-2）。
+ * 学生导入模板解析。
  *
  * <p>只负责「文件 → 行 + 原始字段」，业务校验与入库在 Service；
  * 表头列名与顺序必须与模板一致，不接受「按列名猜位置」。</p>
@@ -24,7 +24,7 @@ import org.springframework.web.multipart.MultipartFile;
 @Component
 public class StudentImportParser {
 
-    /** 模板列顺序（S-2-01）。 */
+    /** 模板列顺序。 */
     public static final List<String> HEADERS = List.of(
             "学号", "姓名", "性别", "民族", "身份证号", "籍贯", "班级编码", "入学年份");
 
