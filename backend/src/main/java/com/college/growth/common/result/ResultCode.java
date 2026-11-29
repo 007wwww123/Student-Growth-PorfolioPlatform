@@ -28,6 +28,16 @@ public enum ResultCode {
     /** 首次登录未改密（BR-A04）：除改密、/auth/me、登出外一律拒绝。 */
     PASSWORD_CHANGE_REQUIRED("EC-40305", 403, "请先修改初始密码"),
 
+    /**
+     * 路径不存在。
+     *
+     * <p>调用方问题，不是服务故障：最常见的原因是前端调用了后端尚未发布的接口
+     * （前后端版本不一致）。必须与 {@link #SYSTEM_ERROR} 区分，否则会被误报成「系统繁忙」。</p>
+     */
+    NOT_FOUND("EC-40401", 404, "请求的资源不存在"),
+    /** 路径存在但方法不匹配（如把 GET 接口按 POST 调用），同属调用方问题。 */
+    METHOD_NOT_ALLOWED("EC-40501", 405, "请求方法不被支持"),
+
     STATE_CONFLICT("EC-40902", 409, "当前状态不允许该操作"),
     WITHDRAW_EXCEEDED("EC-40903", 409, "撤回次数已用完"),
     EXPORT_NOT_READY("EC-40905", 409, "板块尚未全部通过，暂不能导出"),
