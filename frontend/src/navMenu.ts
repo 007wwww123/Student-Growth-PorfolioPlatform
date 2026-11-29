@@ -56,7 +56,7 @@ const SECTION_ITEMS: NavItem[] = SECTIONS.map((section) => ({
   matchNames: [`section-${section.code}`],
 }))
 
-/** 总览：教师/管理员的数据看板入口，当前先占位，后续接可视化。 */
+/** 总览：教师/管理员的数据看板入口（KPI、六板块分布、班级完成率），学生不可见。 */
 const OVERVIEW_ITEM: NavItem = {
   key: 'overview',
   label: '总览',

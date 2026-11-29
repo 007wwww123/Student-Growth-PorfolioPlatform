@@ -68,7 +68,7 @@ backend/
 │   │   │   └── mentor/                          # 板块六 导师寄语
 │   │   └── resources/
 │   │       ├── application.yml                   # 端口、数据源、Redis、JWT、Jackson、MyBatis-Plus、日志
-│   │       ├── db/sql/                           # 建表与种子脚本，按 01 → 29 顺序执行
+│   │       ├── db/sql/                           # 原始建表与种子脚本，按 01 → 31 顺序执行（手工初始化用）
 │   │       └── mapper/
 │   │           ├── review/                       # 待审列表 SQL
 │   │           └── dashboard/                     # 看板聚合 SQL（两条分组查询）
@@ -331,7 +331,7 @@ DRAFT（草稿） → SUBMITTED（已提交） → APPROVED（已通过） → L
 5. **可见性与可编辑性同口径**：字段对该角色不可见（如仅辅导员可见的 `mentor.internalRemark`）
    不允许配成该角色可编辑，返回 `EC-40003`；板块保存侧也按「可见 且 可编辑」判定，
    避免出现「能写但列表里看不到」的脏写。
-6. **覆盖六板块的字段来源**：`03` 写入板块一 16 个字段，`10` 写入板块二/三共 9 个字段、`12` 补齐板块四至六共 23 个字段，六板块合计 48 个主表字段。
+6. **覆盖六板块的字段来源**：`03` 写入板块一 16 个字段，`10` 写入板块二/三共 9 个字段、`12` 补齐板块四至六共 23 个字段（这三个脚本合计 48 个），学业三个入口字段 `rankMatrix` / `certificates` / `events` 由 `30` 补齐，六板块最终 51 个字段定义。
 
 ### 登录鉴权模块（`com.college.growth.auth`）
 
@@ -422,7 +422,15 @@ docker compose up -d
 
 ### 数据库初始化（首次启动前）
 
-建库脚本在 `src/main/resources/db/sql/`，二十九个文件按文件名前缀数字 **01 → 29** 顺序执行；脚本幂等，可重复跑：
+**推荐：交给 Flyway。** 应用启动时 `spring.flyway` 会自动执行 `src/main/resources/db/migration/` 下的迁移，全新库直接建表、存量库以 `baseline-version: 0` 打基线后继续增量，无需手工跑 SQL：
+
+| 迁移 | 内容 |
+|---|---|
+| `V1__baseline` | 脚本 01→29 全量拼接（由 `scripts/build-flyway-baseline.ps1` 生成，勿手改） |
+| `V2__stage_c_schema` | 脚本 30：补 7 张表（sys_role / sys_user_role / sys_role_data_scope / stu_class_history / stu_counselor_scope / arc_section / sys_config）与学业三入口字段，主表达 51 字段 |
+| `V3__auth_session` | 脚本 31：`sys_user` 补首个强制改密、失败锁定、token 版本等 5 列 |
+
+**手工初始化**（排障或逐条核对时用）：`src/main/resources/db/sql/` 下共三十一个文件，按文件名前缀数字 **01 → 31** 顺序执行；脚本幂等，可重复跑：
 
 ```bash
 # 01 建表：板块实例、字段定义、字段值、变更日志、班级
@@ -469,8 +477,26 @@ mysql -uroot -proot --default-character-set=utf8mb4 student_growth < src/main/re
 mysql -uroot -proot --default-character-set=utf8mb4 student_growth < src/main/resources/db/sql/21_login_log.sql
 # 22 身份证加密列 id_card_cipher / id_card_hash（应用启动时迁移存量）
 mysql -uroot -proot --default-character-set=utf8mb4 student_growth < src/main/resources/db/sql/22_id_card_encryption.sql
+# 23 临时授权申请/审批（F-17，复用 sys_approval）
+mysql -uroot -proot --default-character-set=utf8mb4 student_growth < src/main/resources/db/sql/23_temp_grant.sql
+# 24 变更记录申诉（F-18，复用 sys_approval 的 APPEAL 类型）
+mysql -uroot -proot --default-character-set=utf8mb4 student_growth < src/main/resources/db/sql/24_change_appeal.sql
+# 25 班级 Excel 敏感列审批（F-13，EXPORT_SENSITIVE）
+mysql -uroot -proot --default-character-set=utf8mb4 student_growth < src/main/resources/db/sql/25_class_export.sql
+# 26 数据字典 sys_dict / sys_dict_item（F-15）
+mysql -uroot -proot --default-character-set=utf8mb4 student_growth < src/main/resources/db/sql/26_dict.sql
+# 27 站内通知 sys_notification（B-5）
+mysql -uroot -proot --default-character-set=utf8mb4 student_growth < src/main/resources/db/sql/27_notification.sql
+# 28 归档解冻审批 + arc_mentor_note 更正字段（B-6）
+mysql -uroot -proot --default-character-set=utf8mb4 student_growth < src/main/resources/db/sql/28_archive_unfreeze.sql
+# 29 附件元数据 sys_file（B-6 下）
+mysql -uroot -proot --default-character-set=utf8mb4 student_growth < src/main/resources/db/sql/29_file.sql
+# 30 阶段 C 补表（sys_role 等 7 张）与学业三入口字段
+mysql -uroot -proot --default-character-set=utf8mb4 student_growth < src/main/resources/db/sql/30_schema_completion.sql
+# 31 登录会话补列（首个强制改密、失败锁定、token 版本）
+mysql -uroot -proot --default-character-set=utf8mb4 student_growth < src/main/resources/db/sql/31_auth_session.sql
 
-# 自检：六板块应为 16 / 5 / 4 / 12 / 5 / 6，合计 48 个字段；SIS 映射 7；students=4、users=8
+# 自检：六板块应为 16 / 8 / 4 / 12 / 5 / 6，合计 51 个字段；SIS 映射 7；students=4、users=8
 mysql -uroot -proot --default-character-set=utf8mb4 student_growth -e \
   "select section_code, count(*) fields, sum(required=1) required_cnt, sum(source_field is not null) sis_mapped from arc_field_def where status=1 group by section_code;
    select count(*) students from stu_student;
@@ -496,7 +522,8 @@ mysql -uroot -proot --default-character-set=utf8mb4 student_growth -e \
 > 不指定时中文 COMMENT 转换失败会导致整条 `CREATE TABLE` 被跳过（现象是"执行成功但表没建出来"）。
 
 > Windows 下在 Git Bash 或 IDEA 的 Database 控制台执行；若库尚未创建，先 `CREATE DATABASE student_growth DEFAULT CHARSET utf8mb4;`。
-> 暂未引入 Flyway：脚本是普通 SQL，按 `01 → 29` 顺序手工执行。将来接入 Flyway 时，改名为 `V1__`、`V2__` 前缀并移入 `db/migration` 即可纳管。
+> **Flyway 已接入**：`V1__baseline`（脚本 01→29 拼接）、`V2__stage_c_schema`（脚本 30）、`V3__auth_session`（脚本 31）在启动时自动执行，`baseline-on-migrate: true` + `baseline-version: 0` 让早期手工具建的存量库打基线后继续增量；上面的手工命令只在排障或逐条核对时使用。
+> 新增结构变更时追加新的 `V4__xxx.sql`，**不要改已发布的 V1–V3**（校验和会变）；`db/sql/` 下的原始脚本保持与迁移内容一致，便于对照。
 
 **已知版本差异**
 
