@@ -202,6 +202,7 @@ npm --prefix frontend run dev
 
 - **分支**：`feature/*` 开发，经 PR 合入 `main`，两人不直推 `main`；`main` 保持可发布。
 - **契约变更**：改 `openapi.yaml` 单独提交并在 PR 说明，前端 mock 与后端 DTO 同步改，不允许「先改代码后补契约」。
+- **接口对齐检查**：CI 的 `API drift` 作业用 `scripts/check-api-drift.py` 比对「前端 `src/api` 调用 → 后端映射 → `openapi.yaml` 声明 → jar 内 Controller」四者；新增或改路径必须同步，任一没对齐 PR 直接红（这类不一致在运行时会表现成 404，若被兜底就成了「系统繁忙」）。
 - **提交信息**：`feat|fix|docs|chore(范围): 说明`，正文写清做了什么、怎么验证。
 - **一个功能一个 PR**：同一功能的前后端改动放同一个 PR，方便对照契约检查。
 - **技术约定**（模块边界、字段校验、错误码、状态机、SQL、脱敏、数据库脚本）见 [backend/README.md](backend/README.md)。
