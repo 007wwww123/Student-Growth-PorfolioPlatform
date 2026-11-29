@@ -54,6 +54,11 @@ public class ChangeAppealServiceImpl implements ChangeAppealService {
 
     private static final String TYPE_APPEAL = "APPEAL";
 
+    /** 申诉理由 5-500 字；前端 ChangeLogView 有同名常量，改口径时两边一起改。 */
+    private static final int APPEAL_REASON_MIN = 5;
+
+    private static final int APPEAL_REASON_MAX = 500;
+
     private static final String PENDING = "PENDING";
 
     private static final String APPROVED = "APPROVED";
@@ -137,8 +142,10 @@ public class ChangeAppealServiceImpl implements ChangeAppealService {
         if (!change.getStudentId().equals(user.userId())) {
             throw new BusinessException(ResultCode.DATA_SCOPE_DENIED, "只能对本人变更发起申诉");
         }
-        if (TextUtils.isBlank(reason) || reason.trim().length() < 5 || reason.trim().length() > 500) {
-            throw new BusinessException(ResultCode.PARAM_INVALID, "申诉理由 5-500 字");
+        if (TextUtils.isBlank(reason) || reason.trim().length() < APPEAL_REASON_MIN
+                || reason.trim().length() > APPEAL_REASON_MAX) {
+            throw new BusinessException(ResultCode.PARAM_INVALID,
+                    "申诉理由 " + APPEAL_REASON_MIN + "-" + APPEAL_REASON_MAX + " 字");
         }
         long open = approvalMapper.selectCount(Wrappers.<SysApproval>lambdaQuery()
                 .eq(SysApproval::getApprovalType, TYPE_APPEAL)
