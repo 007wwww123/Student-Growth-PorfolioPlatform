@@ -2,8 +2,11 @@
 import { computed, onBeforeUnmount, ref, watch } from 'vue'
 import FieldList from '@/components/FieldList.vue'
 import PendingHint from '@/components/PendingHint.vue'
+import StudentScopeBar from '@/components/StudentScopeBar.vue'
+import StudentScopeEmpty from '@/components/StudentScopeEmpty.vue'
 import { isApiError, type ApiError } from '@/api/http'
 import { getUser } from '@/auth/session'
+import { useStudentScope } from '@/auth/studentScope'
 import { fetchSection, saveSection, submitSection, withdrawSection } from '@/api/sections'
 import { createExportTask, downloadExport } from '@/api/export'
 import type { SectionCode, SectionVO } from '@/api/types'
@@ -19,6 +22,10 @@ import { DEMO_ACADEMIC_YEAR, DEMO_STUDENT_ID, SECTION_MAP, STATUS_LABELS } from 
  *
  * 板块特有的展示（如生活心理的关注提示）走 `above` 作用域插槽，不往外壳里塞业务分支；
  * 派生字段（后端只算不落库、界面上不该让人填的）通过 `hiddenKeys` 移出表单网格。
+ *
+ * <b>看谁的档案</b>：学生看自己（会话里的 studentId）；辅导员/管理员必须先在上方
+ * 「学生档案」里选定一名学生，未选择时不发请求、只显示选择引导。切换学生时外壳
+ * 会清空旧内容并按请求序号丢弃过期响应，保证页面上永远只有当前学生的内容。
  */
 const props = withDefaults(
   defineProps<{
@@ -45,12 +52,31 @@ const exporting = ref(false)
 /** 表单有未保存修改；35 秒定时器只在这种情况下自动保存。 */
 const dirty = ref(false)
 
-/** 学生看自己的档案；辅导员/管理员从这里进入时只能查看，学生 ID 由路由上下文决定。 */
+/** 学生看自己的档案；辅导员/管理员先选学生，未选择时不加载任何板块数据。 */
 const user = getUser()
-const studentId = computed(() => user?.studentId ?? DEMO_STUDENT_ID)
+const { isStaff, selected: scopedStudent } = useStudentScope()
+
+/**
+ * 当前要展示的学生。
+ *
+ * <p>学生账号取会话里的 studentId；教师/管理员取显式选择，没有选择就是 null。
+ * 这里<b>不再回落到演示学生</b>——回落正是「切换学生后内容没变」的根因。</p>
+ */
+const studentId = computed<number | null>(() =>
+  isStaff.value ? scopedStudent.value?.studentId ?? null : user?.studentId ?? DEMO_STUDENT_ID,
+)
+
+/** 教师/管理员视角：需要选择条；学生视角不需要。 */
+const needsPick = computed(() => isStaff.value)
+
+/** 已确定学生，可以渲染板块内容。 */
+const ready = computed(() => studentId.value != null)
+
+/** 每次加载的序号：切换学生后，先发出的慢响应不能覆盖后发出的快响应。 */
+let loadSeq = 0
 
 watch(form, () => {
-  if (!loading.value) dirty.value = true
+  if (!loading.value && section.value) dirty.value = true
 }, { deep: true })
 
 /**
@@ -60,13 +86,23 @@ watch(form, () => {
  * 没有权限；强制只读也保证即使某个字段的 editable 位被误配为 true，也不会在管理端出现输入框。</p>
  */
 const isAdmin = computed(() => user?.role === 'ADMIN')
-const editable = computed(() => (section.value?.editable ?? true) && !isAdmin.value)
+/** 没有详情（未选学生 / 加载中 / 出错）时一律不可编辑，避免对着空白表单提交。 */
+const editable = computed(() => section.value != null && section.value.editable && !isAdmin.value)
 const statusLabel = computed(() =>
   section.value ? (STATUS_LABELS[section.value.status] ?? section.value.status) : '',
 )
 
 /** 学生本人才有撤回入口；辅导员与管理员进入时只看得到只读内容。 */
 const isStudent = computed(() => user?.role === 'STU')
+/**
+ * 提交/撤回是学生本人的动作（后端 {@code ProfileWorkflowService} 也只在
+ * 「学生本人 + 自己的档案」时才放行）。辅导员能改本班维护的字段，但不能替学生提交，
+ * 因此这里按角色收口，避免按钮点下去必然 403。
+ */
+const canSubmit = computed(
+  () => isStudent.value && editable.value
+    && (section.value?.status === 'DRAFT' || section.value?.status === 'RETURNED'),
+)
 const canWithdraw = computed(() => isStudent.value && section.value?.status === 'SUBMITTED')
 const withdrawUsed = computed(() => (section.value?.withdrawCount ?? 0) >= 1)
 
@@ -123,21 +159,48 @@ const fieldHints = computed<Record<string, string>>(() => {
 })
 
 async function load(): Promise<void> {
-  loading.value = true
+  const seq = ++loadSeq
+  const targetId = studentId.value
   error.value = null
   notice.value = ''
   confirmingWithdraw.value = false
+
+  if (targetId == null) {
+    // 未选定学生：清空而不是沿用上一位学生的数据（否则报错/刷新时会残留别人的档案）
+    section.value = null
+    form.value = {}
+    initialForm.value = {}
+    dirty.value = false
+    loading.value = false
+    return
+  }
+
+  loading.value = true
+  // 先清空：切换学生到新数据返回之间，页面上不能继续显示上一位学生的字段
+  section.value = null
+  form.value = {}
+  initialForm.value = {}
+  dirty.value = false
   try {
-    const data = await fetchSection(props.code, studentId.value, DEMO_ACADEMIC_YEAR)
+    const data = await fetchSection(props.code, targetId, DEMO_ACADEMIC_YEAR)
+    // 期间又切了学生/板块：丢弃过期响应，避免慢请求覆盖当前学生的内容（串档）
+    if (seq !== loadSeq) {
+      return
+    }
     section.value = data
     form.value = formFromFields(data.fields, renderFieldsOf(data.fieldMeta))
     initialForm.value = { ...form.value }
     dirty.value = false
   } catch (e) {
+    if (seq !== loadSeq) {
+      return
+    }
     section.value = null
     error.value = isApiError(e) ? e : null
   } finally {
-    loading.value = false
+    if (seq === loadSeq) {
+      loading.value = false
+    }
   }
 }
 
@@ -181,13 +244,14 @@ function buildPayload(): Record<string, unknown> | null {
 }
 
 async function onExport(): Promise<void> {
-  if (exporting.value) {
+  const targetId = studentId.value
+  if (exporting.value || targetId == null) {
     return
   }
   exporting.value = true
   error.value = null
   try {
-    const task = await createExportTask(studentId.value, DEMO_ACADEMIC_YEAR)
+    const task = await createExportTask(targetId, DEMO_ACADEMIC_YEAR)
     await downloadExport(task.id)
     notice.value = 'PDF 已生成并开始下载（链接 24 小时内有效）'
   } catch (e) {
@@ -198,6 +262,11 @@ async function onExport(): Promise<void> {
 }
 
 async function onSave(): Promise<void> {
+  const targetId = studentId.value
+  if (targetId == null) {
+    notice.value = '请先选择学生档案'
+    return
+  }
   error.value = null
   notice.value = ''
   const payload = buildPayload()
@@ -207,7 +276,7 @@ async function onSave(): Promise<void> {
   }
   saving.value = true
   try {
-    await saveSection(props.code, studentId.value, payload)
+    await saveSection(props.code, targetId, payload)
     notice.value = '草稿已保存'
     dirty.value = false
     await load()
@@ -219,13 +288,18 @@ async function onSave(): Promise<void> {
 }
 
 async function onSubmit(): Promise<void> {
+  const targetId = studentId.value
+  if (targetId == null) {
+    notice.value = '请先选择学生档案'
+    return
+  }
   submitting.value = true
   error.value = null
   notice.value = ''
   try {
     await submitSection(
       props.code,
-      studentId.value,
+      targetId,
       section.value?.academicYear ?? DEMO_ACADEMIC_YEAR,
     )
     notice.value = '已提交，等待审核'
@@ -244,6 +318,12 @@ async function onSubmit(): Promise<void> {
  * 前端禁用只是减少一次必然失败的请求，不作为权限判断。
  */
 async function onWithdraw(): Promise<void> {
+  const targetId = studentId.value
+  if (targetId == null) {
+    notice.value = '请先选择学生档案'
+    confirmingWithdraw.value = false
+    return
+  }
   if (withdrawUsed.value) {
     notice.value = '撤回次数已用完，每个板块只能撤回一次'
     confirmingWithdraw.value = false
@@ -255,7 +335,7 @@ async function onWithdraw(): Promise<void> {
   try {
     await withdrawSection(
       props.code,
-      studentId.value,
+      targetId,
       section.value?.academicYear ?? DEMO_ACADEMIC_YEAR,
     )
     notice.value = '已撤回，可继续修改后重新提交'
@@ -269,15 +349,18 @@ async function onWithdraw(): Promise<void> {
   }
 }
 
-watch(() => props.code, load, { immediate: true })
+watch([() => props.code, studentId], () => {
+  void load()
+}, { immediate: true })
 /** AC-012：35 秒无操作自动保存；只在可编辑且有改动时触发，避免空提交。 */
 async function autoSave(): Promise<void> {
-  if (!editable.value || !dirty.value || saving.value || submitting.value) return
+  const targetId = studentId.value
+  if (targetId == null || !editable.value || !dirty.value || saving.value || submitting.value) return
   const payload = buildPayload()
   if (!payload) return
   saving.value = true
   try {
-    await saveSection(props.code, studentId.value, payload)
+    await saveSection(props.code, targetId, payload)
     dirty.value = false
     const now = new Date().toLocaleTimeString("zh-CN", { hour: "2-digit", minute: "2-digit" })
     notice.value = `已自动保存 ${now}`
@@ -295,136 +378,151 @@ onBeforeUnmount(() => clearInterval(autoSaveTimer))
 
 <template>
   <section class="board">
-    <header class="board__head">
-      <div>
-        <h1 class="board__title">{{ meta.name }}</h1>
-        <p class="board__summary">{{ meta.summary }}</p>
-      </div>
-      <div class="board__state">
-        <span class="board__completeness">完整度 {{ completenessText }}</span>
-        <span v-if="section" class="tag" :class="`tag--${section.status}`">{{ statusLabel }}</span>
-        <button
-          v-if="!isAdmin"
-          type="button"
-          class="btn btn--small"
-          :disabled="exporting"
-          @click="onExport"
-        >
-          {{ exporting ? '生成中…' : '导出 PDF' }}
-        </button>
-      </div>
-    </header>
+    <!-- 辅导员/管理员：先选学生，再看板块。未选择时不加载任何板块数据 -->
+    <StudentScopeBar v-if="needsPick" />
+    <StudentScopeEmpty v-if="needsPick && !ready" :section-name="meta.name" />
 
-    <!-- 管理员模式：只读查看 + 跳转本板块的权限配置，不允许借板块页改内容 -->
-    <div v-if="isAdmin" class="alert alert--admin">
-      <strong>管理员只读</strong>
-      <span>
-        管理员只负责配置字段编辑权限，不能修改板块内容。需要调整「谁能改哪个字段」请前往
-        <RouterLink :to="{ path: '/admin/permissions', query: { section: props.code } }">
-          本板块字段权限
-        </RouterLink>
-        。
-      </span>
-    </div>
-
-    <!-- 退回理由（BR-S04）：学生必须能看到被退回的原因，不能只给一个「已退回」标签 -->
-    <div v-if="returnNote" class="alert alert--return">
-      <div class="alert__head">
-        <strong>当前板块被退回</strong>
-        <span v-if="returnNote.at" class="alert__time">{{ returnNote.at }}</span>
-      </div>
-      <p class="alert__reason">{{ returnNote.reason }}</p>
-      <p v-if="section?.status === 'RETURNED'" class="alert__tip">
-        修改后重新提交即可再次进入审核。
-      </p>
-    </div>
-
-    <p v-if="notice" class="alert alert--success">{{ notice }}</p>
-
-    <div v-if="error" class="alert alert--danger">
-      <div class="alert__head">
-        <strong>{{ error.code }}</strong>
-        <span>{{ error.message }}</span>
-      </div>
-      <ul v-if="error.details?.length" class="alert__details">
-        <li v-for="(detail, index) in error.details" :key="index">
-          {{ detail.field ?? '字段' }}：{{ detail.message ?? detail.reason ?? '校验未通过' }}
-        </li>
-      </ul>
-      <p v-if="error.code === 'EC-40903'" class="alert__tip">
-        撤回只有一次机会，已撤回过的板块不能再撤回。
-      </p>
-      <p v-if="error.traceId" class="alert__trace">traceId：{{ error.traceId }}</p>
-    </div>
-
-    <p v-if="loading" class="board__loading">加载中…</p>
-
-    <template v-else-if="section">
-      <!-- 板块自定义区：只读派生值、板块级提示等由各板块页通过插槽补，外壳不写业务分支 -->
-      <slot name="above" :section="section" :fields="fields" :status-label="statusLabel" />
-
-      <!-- 待确认区：学生只能看到「等待确认」，确认动作属于辅导员 -->
-      <PendingHint :items="pendingItems" />
-
-      <form class="board__form" @submit.prevent="onSave">
-        <FieldList :fields="fields" :form="form" :errors="fieldHints" :readonly="isAdmin" :student-id="studentId" />
-
-        <div class="board__actions">
-          <!-- 可编辑：草稿 / 已退回 -->
-          <template v-if="editable">
-            <button type="submit" class="btn btn--primary" :disabled="saving">
-              {{ saving ? '保存中…' : '保存草稿' }}
-            </button>
-            <button type="button" class="btn" :disabled="submitting" @click="onSubmit">
-              {{ submitting ? '提交中…' : '提交板块' }}
-            </button>
-          </template>
-
-          <!-- 已提交：学生可撤回一次 -->
-          <template v-else-if="canWithdraw">
-            <button
-              type="button"
-              class="btn btn--danger-ghost"
-              :disabled="withdrawing || withdrawUsed"
-              @click="confirmingWithdraw = true"
-            >
-              {{ withdrawing ? '撤回中…' : '撤回提交' }}
-            </button>
-            <span class="board__lock">
-              审核前可撤回一次（已用 {{ section.withdrawCount ?? 0 }}/1）
-            </span>
-          </template>
-
-          <span v-else class="board__lock">当前状态不可编辑</span>
-
-          <button type="button" class="btn btn--ghost" @click="load">重新加载</button>
+    <template v-else>
+      <header class="board__head">
+        <div>
+          <h1 class="board__title">{{ meta.name }}</h1>
+          <p class="board__summary">{{ meta.summary }}</p>
         </div>
+        <div class="board__state">
+          <span class="board__completeness">完整度 {{ completenessText }}</span>
+          <span v-if="section" class="tag" :class="`tag--${section.status}`">{{ statusLabel }}</span>
+          <button
+            v-if="!isAdmin"
+            type="button"
+            class="btn btn--small"
+            :disabled="exporting"
+            @click="onExport"
+          >
+            {{ exporting ? '生成中…' : '导出 PDF' }}
+          </button>
+        </div>
+      </header>
 
-        <!-- 撤回二次确认：说明后果与次数限制，避免误点 -->
-        <div v-if="confirmingWithdraw" class="confirm">
-          <p class="confirm__text">
-            撤回后该板块回到「草稿」状态，需要重新提交；每个板块只能撤回一次，确定撤回吗？
-          </p>
-          <div class="confirm__actions">
-            <button
-              type="button"
-              class="btn"
-              :disabled="withdrawing"
-              @click="confirmingWithdraw = false"
-            >
-              取消
-            </button>
-            <button type="button" class="btn btn--danger" :disabled="withdrawing" @click="onWithdraw">
-              {{ withdrawing ? '撤回中…' : '确认撤回' }}
-            </button>
+      <!-- 管理员模式：只读查看 + 跳转本板块的权限配置，不允许借板块页改内容 -->
+      <div v-if="isAdmin" class="alert alert--admin">
+        <strong>管理员只读</strong>
+        <span>
+          管理员只负责配置字段编辑权限，不能修改板块内容。需要调整「谁能改哪个字段」请前往
+          <RouterLink :to="{ path: '/admin/permissions', query: { section: props.code } }">
+            本板块字段权限
+          </RouterLink>
+          。
+        </span>
+      </div>
+
+      <!-- 退回理由（BR-S04）：学生必须能看到被退回的原因，不能只给一个「已退回」标签 -->
+      <div v-if="returnNote" class="alert alert--return">
+        <div class="alert__head">
+          <strong>当前板块被退回</strong>
+          <span v-if="returnNote.at" class="alert__time">{{ returnNote.at }}</span>
+        </div>
+        <p class="alert__reason">{{ returnNote.reason }}</p>
+        <p v-if="section?.status === 'RETURNED'" class="alert__tip">
+          修改后重新提交即可再次进入审核。
+        </p>
+      </div>
+
+      <p v-if="notice" class="alert alert--success">{{ notice }}</p>
+
+      <div v-if="error" class="alert alert--danger">
+        <div class="alert__head">
+          <strong>{{ error.code }}</strong>
+          <span>{{ error.message }}</span>
+        </div>
+        <ul v-if="error.details?.length" class="alert__details">
+          <li v-for="(detail, index) in error.details" :key="index">
+            {{ detail.field ?? '字段' }}：{{ detail.message ?? detail.reason ?? '校验未通过' }}
+          </li>
+        </ul>
+        <p v-if="error.code === 'EC-40903'" class="alert__tip">
+          撤回只有一次机会，已撤回过的板块不能再撤回。
+        </p>
+        <p v-if="error.traceId" class="alert__trace">traceId：{{ error.traceId }}</p>
+      </div>
+
+      <p v-if="loading" class="board__loading">加载中…</p>
+
+      <template v-else-if="section">
+        <!-- 板块自定义区：只读派生值、板块级提示等由各板块页通过插槽补，外壳不写业务分支 -->
+        <slot name="above" :section="section" :fields="fields" :status-label="statusLabel" />
+
+        <!-- 待确认区：学生只能看到「等待确认」，确认动作属于辅导员 -->
+        <PendingHint :items="pendingItems" />
+
+        <form class="board__form" @submit.prevent="onSave">
+          <FieldList :fields="fields" :form="form" :errors="fieldHints" :readonly="isAdmin" :student-id="studentId ?? undefined" />
+
+          <div class="board__actions">
+            <!-- 可编辑：草稿 / 已退回。辅导员只改本班维护字段，提交动作始终由学生本人发起 -->
+            <template v-if="editable">
+              <button type="submit" class="btn btn--primary" :disabled="saving">
+                {{ saving ? '保存中…' : '保存草稿' }}
+              </button>
+              <button
+                v-if="canSubmit"
+                type="button"
+                class="btn"
+                :disabled="submitting"
+                @click="onSubmit"
+              >
+                {{ submitting ? '提交中…' : '提交板块' }}
+              </button>
+              <span v-else-if="!isStudent" class="board__lock">
+                辅导员可修改本班维护字段，提交/撤回由学生本人完成
+              </span>
+            </template>
+
+            <!-- 已提交：学生可撤回一次 -->
+            <template v-else-if="canWithdraw">
+              <button
+                type="button"
+                class="btn btn--danger-ghost"
+                :disabled="withdrawing || withdrawUsed"
+                @click="confirmingWithdraw = true"
+              >
+                {{ withdrawing ? '撤回中…' : '撤回提交' }}
+              </button>
+              <span class="board__lock">
+                审核前可撤回一次（已用 {{ section.withdrawCount ?? 0 }}/1）
+              </span>
+            </template>
+
+            <span v-else class="board__lock">当前状态不可编辑</span>
+
+            <button type="button" class="btn btn--ghost" @click="load">重新加载</button>
           </div>
-        </div>
-      </form>
 
-      <details class="raw">
-        <summary>查看接口原始返回（联调用）</summary>
-        <pre>{{ JSON.stringify(section, null, 2) }}</pre>
-      </details>
+          <!-- 撤回二次确认：说明后果与次数限制，避免误点 -->
+          <div v-if="confirmingWithdraw" class="confirm">
+            <p class="confirm__text">
+              撤回后该板块回到「草稿」状态，需要重新提交；每个板块只能撤回一次，确定撤回吗？
+            </p>
+            <div class="confirm__actions">
+              <button
+                type="button"
+                class="btn"
+                :disabled="withdrawing"
+                @click="confirmingWithdraw = false"
+              >
+                取消
+              </button>
+              <button type="button" class="btn btn--danger" :disabled="withdrawing" @click="onWithdraw">
+                {{ withdrawing ? '撤回中…' : '确认撤回' }}
+              </button>
+            </div>
+          </div>
+        </form>
+
+        <details class="raw">
+          <summary>查看接口原始返回（联调用）</summary>
+          <pre>{{ JSON.stringify(section, null, 2) }}</pre>
+        </details>
+      </template>
     </template>
   </section>
 </template>

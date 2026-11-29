@@ -15,6 +15,7 @@ import {
   handlePending,
   listArchiveCandidates,
   listEnrollClasses,
+  listStudentOptions,
   listTasks,
   loginUser,
   permissionMatrix,
@@ -273,6 +274,16 @@ export const handlers = [
       return fail('EC-40003', '板块编码不在允许范围内', 400)
     }
     return withAuth(request, (who) => ok(resetPermissions(code, who.role)))
+  }),
+
+  // 辅导员端「选择学生档案」：只给导航字段，数据范围由 mock 按角色收口
+  http.get(`${API_BASE_PATH}/students/options`, ({ request }) => {
+    const url = new URL(request.url)
+    const classCode = url.searchParams.get('classCode') ?? undefined
+    const keyword = url.searchParams.get('keyword') ?? undefined
+    return withAuth(request, (who) =>
+      ok(listStudentOptions(keyword, classCode, who.role, who.userId, who.tempGrant)),
+    )
   }),
 
   http.get(`${API_BASE_PATH}/sections/:code/:studentId`, ({ params, request }) => {

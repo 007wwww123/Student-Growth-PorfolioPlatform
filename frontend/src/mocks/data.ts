@@ -22,6 +22,7 @@ import type {
   SectionPermission,
   SectionProgress,
   SectionVO,
+  StudentOption,
   UserRole,
 } from '../api/types'
 
@@ -1840,6 +1841,47 @@ export function listEnrollClasses(
       enrolled: students.length > 0 && enrolledCount === students.length,
     }
   })
+}
+
+/** 辅导员端可选学生：与后端一致，只返回数据范围内的学生（不带任何档案内容）。 */
+export function listStudentOptions(
+  keyword: string | undefined,
+  classCode: string | undefined,
+  role: UserRole,
+  userId: number,
+  tempGrant: boolean,
+): StudentOption[] {
+  ensureSeed()
+  if (role === 'ADMIN' && !tempGrant) {
+    throw new MockError('EC-40302', '管理员默认无业务数据权限', 403)
+  }
+  if (role !== 'COU' && role !== 'ADMIN') {
+    throw new MockError('EC-40302', '学生请在各板块页面查看本人档案', 403)
+  }
+  const scoped = role === 'COU'
+    ? Object.keys(CLASS_NAMES).filter((code) => CLASS_COUNSELOR[code] === userId)
+    : Object.keys(CLASS_NAMES)
+  if (classCode != null && classCode !== '') {
+    if (!CLASS_NAMES[classCode]) {
+      throw new MockError('EC-40003', `班级不存在：${classCode}`, 400)
+    }
+    if (!scoped.includes(classCode)) {
+      throw new MockError('EC-40302', '只能查看本班学生', 403)
+    }
+  }
+  const kw = keyword?.trim() ?? ''
+  return Object.entries(STUDENTS)
+    .filter(([, student]) => scoped.includes(student.classId))
+    .filter(([, student]) => (classCode ? student.classId === classCode : true))
+    .filter(([, student]) => kw === '' || student.name.includes(kw) || student.no.includes(kw))
+    .sort(([idA, a], [idB, b]) => (a.classId + a.no).localeCompare(b.classId + b.no) || Number(idA) - Number(idB))
+    .map(([id, student]) => ({
+      studentId: Number(id),
+      studentName: student.name,
+      studentNo: student.no,
+      classCode: student.classId,
+      className: CLASS_NAMES[student.classId] ?? student.classId,
+    }))
 }
 
 /**
