@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { computed, reactive, ref, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
+import PageHeader from '@/components/PageHeader.vue'
 import { isApiError, type ApiError } from '@/api/http'
 import {
   fetchPermissionMatrix,
@@ -387,15 +388,14 @@ watch(
 
 <template>
   <section class="perm">
-    <header class="perm__head">
-      <div>
-        <h1 class="perm__title">字段权限配置</h1>
-        <p class="perm__summary">
-          按板块设置每个字段允许谁修改。保存后立即按新权限控制学生与辅导员的实际编辑能力。
-        </p>
-      </div>
-      <span class="perm__mode">管理员模式</span>
-    </header>
+    <PageHeader
+      title="字段权限配置"
+      desc="按板块设置每个字段允许谁修改。保存后立即按新权限控制学生与辅导员的实际编辑能力。"
+    >
+      <template #aside>
+        <span class="perm__mode">管理员模式</span>
+      </template>
+    </PageHeader>
 
     <div class="perm__notice">
       <strong>权限边界</strong>
@@ -675,25 +675,6 @@ watch(
   display: flex;
   flex-direction: column;
   gap: 16px;
-}
-
-.perm__head {
-  display: flex;
-  align-items: flex-start;
-  justify-content: space-between;
-  gap: 16px;
-}
-
-.perm__title {
-  margin: 0 0 4px;
-  font-size: 19px;
-  font-weight: 600;
-}
-
-.perm__summary {
-  margin: 0;
-  color: var(--color-text-muted);
-  font-size: 13px;
 }
 
 .perm__mode {

@@ -14,6 +14,7 @@ import {
 import { fetchOrgOptions, type OrgClassRow } from '@/api/org'
 import { isApiError, type ApiError } from '@/api/http'
 import type { UserRole } from '@/api/types'
+import PageHeader from '@/components/PageHeader.vue'
 
 /**
  * 账号管理。
@@ -168,13 +169,14 @@ onMounted(async () => {
 
 <template>
   <section class="admin">
-    <header class="admin__head">
-      <div>
-        <h1>账号管理</h1>
-        <p class="muted">学生账号 id 与学籍绑定，登录名固定为学号；初始密码按身份证后六位生成。</p>
-      </div>
-      <span class="tag">{{ total }} 个账号</span>
-    </header>
+    <PageHeader
+      title="账号管理"
+      desc="学生账号 id 与学籍绑定，登录名固定为学号；初始密码按身份证后六位生成。"
+    >
+      <template #aside>
+        <span class="tag">{{ total }} 个账号</span>
+      </template>
+    </PageHeader>
 
     <p v-if="error" class="banner banner--error">{{ error.message }}（{{ error.code }}）</p>
     <p v-if="message" class="banner banner--ok">{{ message }}</p>
@@ -300,20 +302,10 @@ onMounted(async () => {
 </template>
 
 <style scoped>
+/* 内边距交给公共框架，页头才能与其他页面在同一位置起排 */
 .admin {
-  padding: 24px;
   display: grid;
   gap: 16px;
-}
-.admin__head {
-  display: flex;
-  align-items: flex-start;
-  justify-content: space-between;
-  gap: 16px;
-}
-.admin__head h1 {
-  margin: 0 0 4px;
-  font-size: 22px;
 }
 .muted {
   margin: 0;

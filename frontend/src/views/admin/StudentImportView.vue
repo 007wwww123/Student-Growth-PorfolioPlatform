@@ -10,6 +10,7 @@ import {
   type ImportTask,
 } from '@/api/import'
 import { isApiError, type ApiError } from '@/api/http'
+import PageHeader from '@/components/PageHeader.vue'
 
 /**
  * 学生批量导入。
@@ -86,15 +87,19 @@ onMounted(loadTasks)
 
 <template>
   <section class="admin">
-    <header class="admin__head">
-      <div>
-        <h1>学生导入</h1>
-        <p class="muted">上传 .xlsx 模板，先预览校验结果，再确认导入；合法行入库，非法行生成回执。</p>
-      </div>
-      <button class="btn btn--ghost" @click="downloadExcel('/admin/import/students/template', 'student-import-template.xlsx')">
-        下载模板
-      </button>
-    </header>
+    <PageHeader
+      title="学生导入"
+      desc="上传 .xlsx 模板，先预览校验结果，再确认导入；合法行入库，非法行生成回执。"
+    >
+      <template #aside>
+        <button
+          class="btn btn--ghost"
+          @click="downloadExcel('/admin/import/students/template', 'student-import-template.xlsx')"
+        >
+          下载模板
+        </button>
+      </template>
+    </PageHeader>
 
     <p v-if="error" class="banner banner--error">{{ error.message }}（{{ error.code }}）</p>
     <p v-if="message" class="banner banner--ok">{{ message }}</p>
@@ -179,20 +184,10 @@ onMounted(loadTasks)
 </template>
 
 <style scoped>
+/* 内边距交给公共框架，页头才能与其他页面在同一位置起排 */
 .admin {
-  padding: 24px;
   display: grid;
   gap: 16px;
-}
-.admin__head {
-  display: flex;
-  align-items: flex-start;
-  justify-content: space-between;
-  gap: 16px;
-}
-.admin__head h1 {
-  margin: 0 0 4px;
-  font-size: 22px;
 }
 .muted {
   margin: 0;

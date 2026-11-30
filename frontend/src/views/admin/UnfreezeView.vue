@@ -7,6 +7,7 @@ import {
   type UnfreezeRequest,
 } from '@/api/unfreeze'
 import { isApiError, type ApiError } from '@/api/http'
+import PageHeader from '@/components/PageHeader.vue'
 
 /** 归档解冻审批（B-6）：COU 申请、ADMIN 审批。 */
 const rows = ref<UnfreezeRequest[]>([])
@@ -55,12 +56,10 @@ onMounted(load)
 
 <template>
   <section class="admin">
-    <header class="admin__head">
-      <div>
-        <h1>归档解冻</h1>
-        <p class="muted">辅导员申请、管理员审批；通过后六板块从已归档回到已通过，可继续更正。</p>
-      </div>
-    </header>
+    <PageHeader
+      title="归档解冻"
+      desc="辅导员申请、管理员审批；通过后六板块从已归档回到已通过，可继续更正。"
+    />
 
     <p v-if="error" class="banner banner--error">{{ error.message }}（{{ error.code }}）</p>
     <p v-if="message" class="banner">{{ message }}</p>
@@ -91,8 +90,8 @@ onMounted(load)
 </template>
 
 <style scoped>
-.admin { padding: 24px; display: grid; gap: 16px; }
-.admin__head h1 { margin: 0 0 4px; font-size: 22px; }
+/* 内边距交给公共框架，页头才能与其他页面在同一位置起排 */
+.admin { display: grid; gap: 16px; }
 .muted { margin: 0; color: var(--color-text-muted); font-size: 13px; }
 .card { background: var(--color-surface); border-radius: var(--radius); box-shadow: var(--shadow); padding: 18px; }
 table { width: 100%; border-collapse: collapse; font-size: 13px; }

@@ -68,7 +68,7 @@ backend/
 │   │   │   └── mentor/                          # 板块六 导师寄语
 │   │   └── resources/
 │   │       ├── application.yml                   # 端口、数据源、Redis、JWT、Jackson、MyBatis-Plus、日志
-│   │       ├── db/sql/                           # 原始建表与种子脚本，按 01 → 31 顺序执行（手工初始化用）
+│   │       ├── db/sql/                           # 原始建表与种子脚本，按 01 → 32 顺序执行（手工初始化用）
 │   │       └── mapper/
 │   │           ├── review/                       # 待审列表 SQL
 │   │           └── dashboard/                     # 看板聚合 SQL（两条分组查询）
@@ -429,8 +429,9 @@ docker compose up -d
 | `V1__baseline` | 脚本 01→29 全量拼接（由 `scripts/build-flyway-baseline.ps1` 生成，勿手改） |
 | `V2__stage_c_schema` | 脚本 30：补 7 张表（sys_role / sys_user_role / sys_role_data_scope / stu_class_history / stu_counselor_scope / arc_section / sys_config）与学业三入口字段，主表达 51 字段 |
 | `V3__auth_session` | 脚本 31：`sys_user` 补首个强制改密、失败锁定、token 版本等 5 列 |
+| `V4__clear_stale_pending` | 脚本 32：把 `arc_profile_item` 中「标记为待确认但候选值全空」的残留记录回退为无待确认 |
 
-**手工初始化**（排障或逐条核对时用）：`src/main/resources/db/sql/` 下共三十一个文件，按文件名前缀数字 **01 → 31** 顺序执行；脚本幂等，可重复跑：
+**手工初始化**（排障或逐条核对时用）：`src/main/resources/db/sql/` 下共三十二个文件，按文件名前缀数字 **01 → 32** 顺序执行；脚本幂等，可重复跑：
 
 ```bash
 # 01 建表：板块实例、字段定义、字段值、变更日志、班级

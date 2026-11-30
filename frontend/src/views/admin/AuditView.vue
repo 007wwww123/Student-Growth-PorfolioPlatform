@@ -2,6 +2,7 @@
 import { onMounted, reactive, ref } from 'vue'
 import { fetchAuditLogs, fetchLoginLogs, type AuditLog, type LoginLog } from '@/api/audit'
 import { isApiError, type ApiError } from '@/api/http'
+import PageHeader from '@/components/PageHeader.vue'
 
 /**
  * 审计日志 / 登录日志。
@@ -93,13 +94,14 @@ onMounted(loadAudit)
 
 <template>
   <section class="admin">
-    <header class="admin__head">
-      <div>
-        <h1>审计日志</h1>
-        <p class="muted">记录谁在什么时间对哪些对象执行了什么动作；越权尝试也会留痕。</p>
-      </div>
-      <span class="tag">{{ tab === 'audit' ? auditTotal : loginTotal }} 条</span>
-    </header>
+    <PageHeader
+      title="审计日志"
+      desc="记录谁在什么时间对哪些对象执行了什么动作；越权尝试也会留痕。"
+    >
+      <template #aside>
+        <span class="tag">{{ tab === 'audit' ? auditTotal : loginTotal }} 条</span>
+      </template>
+    </PageHeader>
 
     <p v-if="error" class="banner banner--error">{{ error.message }}（{{ error.code }}）</p>
 
@@ -177,20 +179,10 @@ onMounted(loadAudit)
 </template>
 
 <style scoped>
+/* 内边距交给公共框架，页头才能与其他页面在同一位置起排 */
 .admin {
-  padding: 24px;
   display: grid;
   gap: 16px;
-}
-.admin__head {
-  display: flex;
-  align-items: flex-start;
-  justify-content: space-between;
-  gap: 16px;
-}
-.admin__head h1 {
-  margin: 0 0 4px;
-  font-size: 22px;
 }
 .muted {
   margin: 0;

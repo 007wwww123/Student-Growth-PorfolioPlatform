@@ -13,6 +13,7 @@ import {
 } from '@/api/fields'
 import { isApiError, type ApiError } from '@/api/http'
 import { SECTIONS } from '@/sectionMeta'
+import PageHeader from '@/components/PageHeader.vue'
 
 /**
  * 字段定义配置。
@@ -220,13 +221,14 @@ onMounted(async () => {
 
 <template>
   <section class="admin">
-    <header class="admin__head">
-      <div>
-        <h1>字段定义</h1>
-        <p class="muted">维护表单字段、校验器与权限位；保存后下一次请求即生效，已有数据的字段不可改类型。</p>
-      </div>
-      <button class="btn" @click="openCreate">新增字段</button>
-    </header>
+    <PageHeader
+      title="字段定义"
+      desc="维护表单字段、校验器与权限位；保存后下一次请求即生效，已有数据的字段不可改类型。"
+    >
+      <template #aside>
+        <button class="btn" @click="openCreate">新增字段</button>
+      </template>
+    </PageHeader>
 
     <p v-if="error" class="banner banner--error">{{ error.message }}（{{ error.code }}）</p>
     <p v-if="message" class="banner banner--ok">{{ message }}</p>
@@ -355,20 +357,10 @@ onMounted(async () => {
 </template>
 
 <style scoped>
+/* 内边距交给公共框架，页头才能与其他页面在同一位置起排 */
 .admin {
-  padding: 24px;
   display: grid;
   gap: 16px;
-}
-.admin__head {
-  display: flex;
-  align-items: flex-start;
-  justify-content: space-between;
-  gap: 16px;
-}
-.admin__head h1 {
-  margin: 0 0 4px;
-  font-size: 22px;
 }
 .muted {
   margin: 0;

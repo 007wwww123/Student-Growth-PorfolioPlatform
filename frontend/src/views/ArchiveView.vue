@@ -2,6 +2,7 @@
 import { computed, onMounted, ref, watch } from 'vue'
 import { archiveBatch, fetchArchiveCandidates } from '@/api/archive'
 import { applyUnfreeze } from '@/api/unfreeze'
+import PageHeader from '@/components/PageHeader.vue'
 import { isApiError, type ApiError } from '@/api/http'
 import type { ArchiveCandidate, ArchiveResult } from '@/api/types'
 import { DEMO_ACADEMIC_YEAR, currentAcademicYear } from '@/sectionMeta'
@@ -130,17 +131,16 @@ onMounted(load)
 
 <template>
   <section class="archive">
-    <header class="archive__head">
-      <div>
-        <h1 class="archive__title">毕业归档</h1>
-        <p class="archive__summary">
-          六板块全部通过后整批转「已归档」，归档后内容锁定、不可再修改；存在未完成板块则整批不执行。
-        </p>
-      </div>
-      <span class="archive__scope">仅本班</span>
-    </header>
+    <PageHeader
+      title="毕业归档"
+      desc="六板块全部通过后整批转「已归档」，归档后内容锁定、不可再修改；存在未完成板块则整批不执行。"
+    >
+      <template #aside>
+        <span class="archive__scope">仅本班</span>
+      </template>
+    </PageHeader>
 
-    <p v-if="unfreezeMessage" class="archive__summary">{{ unfreezeMessage }}</p>
+    <p v-if="unfreezeMessage" class="archive__message">{{ unfreezeMessage }}</p>
     <div class="archive__toolbar">
       <label class="archive__select">
         学年
@@ -320,20 +320,7 @@ onMounted(load)
   gap: 14px;
 }
 
-.archive__head {
-  display: flex;
-  align-items: flex-start;
-  justify-content: space-between;
-  gap: 16px;
-}
-
-.archive__title {
-  margin: 0 0 4px;
-  font-size: 19px;
-  font-weight: 600;
-}
-
-.archive__summary {
+.archive__message {
   margin: 0;
   color: var(--color-text-muted);
   font-size: 13px;

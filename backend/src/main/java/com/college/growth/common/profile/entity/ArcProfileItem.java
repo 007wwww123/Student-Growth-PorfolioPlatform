@@ -53,8 +53,19 @@ public class ArcProfileItem {
 
     private LocalDateTime updatedAt;
 
-    /** 是否存在待确认值。 */
+    /**
+     * 是否存在待确认值。
+     *
+     * <p>必须同时满足「状态为待确认」和「候选值列非空」：历史实现里有一批记录只把
+     * {@code confirm_status} 置成 PENDING、两个候选值列却是 SQL NULL，既展示不出
+     * 「改成什么」，确认与驳回也都会因为缺少候选值失败（EC-40902），
+     * 学生端因此长期挂着一个点不动的「待确认修改」。候选列全是 NULL 时按「没有待确认值」处理，
+     * 与 {@code PendingFieldService} 的判定保持一致。</p>
+     *
+     * <p>「清空字段」是合法的待确认值，写入时记为 JSON 字符串 {@code null}（非 SQL NULL），
+     * 因此不会被这里误判。</p>
+     */
     public boolean hasPending() {
-        return "PENDING".equals(confirmStatus);
+        return "PENDING".equals(confirmStatus) && (pendingText != null || pendingJson != null);
     }
 }

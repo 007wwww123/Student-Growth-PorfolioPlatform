@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { computed, onMounted, ref, watch } from 'vue'
 import { useRouter } from 'vue-router'
+import PageHeader from '@/components/PageHeader.vue'
 import { isApiError, type ApiError } from '@/api/http'
 import { fetchLedgerClasses, fetchLedgerTasks } from '@/api/ledger'
 import type {
@@ -223,15 +224,14 @@ onMounted(() => {
 
 <template>
   <section class="ledger">
-    <header class="ledger__head">
-      <div>
-        <h1 class="ledger__title">班级台账</h1>
-        <p class="ledger__summary-text">
-          按班级查看整班完成度，按状态筛选到具体学生与板块；未建档学生也会单独列出。
-        </p>
-      </div>
-      <span class="ledger__scope">数据范围由服务端按身份限定</span>
-    </header>
+    <PageHeader
+      title="班级台账"
+      desc="按班级查看整班完成度，按状态筛选到具体学生与板块；未建档学生也会单独列出。"
+    >
+      <template #aside>
+        <span class="ledger__scope">数据范围由服务端按身份限定</span>
+      </template>
+    </PageHeader>
 
     <section class="ledger__panel">
       <div class="ledger__panel-head">
@@ -432,25 +432,6 @@ onMounted(() => {
   display: flex;
   flex-direction: column;
   gap: 14px;
-}
-
-.ledger__head {
-  display: flex;
-  align-items: flex-start;
-  justify-content: space-between;
-  gap: 16px;
-}
-
-.ledger__title {
-  margin: 0 0 4px;
-  font-size: 19px;
-  font-weight: 600;
-}
-
-.ledger__summary-text {
-  margin: 0;
-  color: var(--color-text-muted);
-  font-size: 13px;
 }
 
 .ledger__scope {

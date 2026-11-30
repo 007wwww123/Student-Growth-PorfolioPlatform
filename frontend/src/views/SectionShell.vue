@@ -1,13 +1,21 @@
 <script setup lang="ts">
 import { computed, onBeforeUnmount, ref, watch } from 'vue'
 import FieldList from '@/components/FieldList.vue'
+import PageHeader from '@/components/PageHeader.vue'
 import PendingHint from '@/components/PendingHint.vue'
 import StudentScopeBar from '@/components/StudentScopeBar.vue'
 import StudentScopeEmpty from '@/components/StudentScopeEmpty.vue'
 import { isApiError, type ApiError } from '@/api/http'
 import { getUser } from '@/auth/session'
 import { useStudentScope } from '@/auth/studentScope'
-import { fetchSection, saveSection, submitSection, withdrawSection } from '@/api/sections'
+import {
+  confirmPendingField,
+  fetchSection,
+  rejectPendingField,
+  saveSection,
+  submitSection,
+  withdrawSection,
+} from '@/api/sections'
 import { createExportTask, downloadExport } from '@/api/export'
 import type { SectionCode, SectionVO } from '@/api/types'
 import { formatValue, formFromFields, renderFieldsOf, type PendingItem } from '@/fieldMeta'
@@ -75,8 +83,29 @@ const ready = computed(() => studentId.value != null)
 /** 每次加载的序号：切换学生后，先发出的慢响应不能覆盖后发出的快响应。 */
 let loadSeq = 0
 
+/**
+ * 表单是否真的被改过。
+ *
+ * <p>不能只看「form 变了」：载入详情时会对 form 做一次整体赋值，watcher 在 nextTick 才跑，
+ * 那时 loading 已经是 false，于是每次打开页面都会被判成「有改动」，35 秒后自动保存把整份
+ * 表单原值再提交一遍。对学生来说这会用表单里的旧值覆盖刚提交的待确认值（或者把它改成「清空」），
+ * 表现就是「我改的手机号又变回去了」。因此用「与载入快照比对」来判定脏值。</p>
+ */
+function changedFromInitial(): boolean {
+  const current = form.value
+  const initial = initialForm.value
+  const keys = Object.keys(current)
+  if (keys.length !== Object.keys(initial).length) {
+    return true
+  }
+  return keys.some((key) => (current[key] ?? '') !== (initial[key] ?? ''))
+}
+
 watch(form, () => {
-  if (!loading.value && section.value) dirty.value = true
+  if (loading.value || !section.value) {
+    return
+  }
+  dirty.value = changedFromInitial()
 }, { deep: true })
 
 /**
@@ -133,7 +162,11 @@ const fields = computed(() =>
 
 /**
  * 学校维护、需辅导员确认的字段被学生改过之后，新值先进入待确认区。
- * 学生端只展示，不能自行确认（确认权限在后端限定为该班辅导员）。
+ *
+ * <p>确认角色是<b>该班现任辅导员</b>（后端 {@code PendingFieldService} 按带班关系判定，
+ * 学生本人不能确认自己的值，管理员不参与业务数据修改）。因此这里只把待确认值渲染出来，
+ * 操作按钮由 {@code canConfirmPending} 决定是否出现——学生端只看到「等待辅导员确认」，
+ * 辅导员从「学生档案」选到这名学生后可直接在本页确认或驳回。</p>
  */
 const pendingItems = computed<PendingItem[]>(() => {
   const metas = section.value?.fieldMeta ?? []
@@ -146,6 +179,62 @@ const pendingItems = computed<PendingItem[]>(() => {
       pending: formatValue(item.pendingValue),
     }))
 })
+
+/** 只有本班辅导员能处理待确认值；学生与管理员只读。 */
+const canConfirmPending = computed(() => user?.role === 'COU' && ready.value)
+/** 正在确认/驳回的字段 key，用于禁用该行按钮。 */
+const pendingProcessing = ref<string | null>(null)
+
+async function onConfirmPending(key: string): Promise<void> {
+  const meta = section.value?.fieldMeta?.find((item) => item.key === key)
+  const targetId = studentId.value
+  if (!meta || targetId == null) {
+    return
+  }
+  pendingProcessing.value = key
+  error.value = null
+  notice.value = ''
+  try {
+    await confirmPendingField(
+      props.code,
+      targetId,
+      meta.fieldCode,
+      section.value?.academicYear ?? DEMO_ACADEMIC_YEAR,
+    )
+    // 先 reload 再落提示：load() 开头会清空 notice，顺序反了提示会被自己抹掉
+    await load()
+    notice.value = `已确认「${meta.fieldName}」的修改，新值即刻生效`
+  } catch (e) {
+    error.value = isApiError(e) ? e : null
+  } finally {
+    pendingProcessing.value = null
+  }
+}
+
+async function onRejectPending(key: string): Promise<void> {
+  const meta = section.value?.fieldMeta?.find((item) => item.key === key)
+  const targetId = studentId.value
+  if (!meta || targetId == null) {
+    return
+  }
+  pendingProcessing.value = key
+  error.value = null
+  notice.value = ''
+  try {
+    await rejectPendingField(
+      props.code,
+      targetId,
+      meta.fieldCode,
+      section.value?.academicYear ?? DEMO_ACADEMIC_YEAR,
+    )
+    await load()
+    notice.value = `已驳回「${meta.fieldName}」的修改，档案保留原值`
+  } catch (e) {
+    error.value = isApiError(e) ? e : null
+  } finally {
+    pendingProcessing.value = null
+  }
+}
 
 /** 字段级错误：field -> 提示文案，用于在输入框下方就地提示。 */
 const fieldHints = computed<Record<string, string>>(() => {
@@ -361,6 +450,8 @@ async function autoSave(): Promise<void> {
   saving.value = true
   try {
     await saveSection(props.code, targetId, payload)
+    // 保存成功即把当前表单作为新快照，否则下一轮仍会被判成「有改动」而重复提交
+    initialForm.value = { ...form.value }
     dirty.value = false
     const now = new Date().toLocaleTimeString("zh-CN", { hour: "2-digit", minute: "2-digit" })
     notice.value = `已自动保存 ${now}`
@@ -378,19 +469,12 @@ onBeforeUnmount(() => clearInterval(autoSaveTimer))
 
 <template>
   <section class="board">
-    <!-- 辅导员/管理员：先选学生，再看板块。未选择时不加载任何板块数据 -->
-    <StudentScopeBar v-if="needsPick" />
-    <StudentScopeEmpty v-if="needsPick && !ready" :section-name="meta.name" />
-
-    <template v-else>
-      <header class="board__head">
-        <div>
-          <h1 class="board__title">{{ meta.name }}</h1>
-          <p class="board__summary">{{ meta.summary }}</p>
-        </div>
-        <div class="board__state">
+    <!-- 页头永远在最上方：有没有选学生都先渲染标题，切换学生时标题不跳位置 -->
+    <PageHeader :title="meta.name" :desc="meta.summary">
+      <template #aside>
+        <div v-if="section" class="board__state">
           <span class="board__completeness">完整度 {{ completenessText }}</span>
-          <span v-if="section" class="tag" :class="`tag--${section.status}`">{{ statusLabel }}</span>
+          <span class="tag" :class="`tag--${section.status}`">{{ statusLabel }}</span>
           <button
             v-if="!isAdmin"
             type="button"
@@ -401,8 +485,14 @@ onBeforeUnmount(() => clearInterval(autoSaveTimer))
             {{ exporting ? '生成中…' : '导出 PDF' }}
           </button>
         </div>
-      </header>
+      </template>
+    </PageHeader>
 
+    <!-- 辅导员/管理员：先选学生，再看板块。未选择时不加载任何板块数据 -->
+    <StudentScopeBar v-if="needsPick" />
+    <StudentScopeEmpty v-if="needsPick && !ready" :section-name="meta.name" />
+
+    <template v-if="ready">
       <!-- 管理员模式：只读查看 + 跳转本板块的权限配置，不允许借板块页改内容 -->
       <div v-if="isAdmin" class="alert alert--admin">
         <strong>管理员只读</strong>
@@ -450,8 +540,14 @@ onBeforeUnmount(() => clearInterval(autoSaveTimer))
         <!-- 板块自定义区：只读派生值、板块级提示等由各板块页通过插槽补，外壳不写业务分支 -->
         <slot name="above" :section="section" :fields="fields" :status-label="statusLabel" />
 
-        <!-- 待确认区：学生只能看到「等待确认」，确认动作属于辅导员 -->
-        <PendingHint :items="pendingItems" />
+        <!-- 待确认区：学生只读（等待辅导员确认），辅导员可就地确认 / 驳回 -->
+        <PendingHint
+          :items="pendingItems"
+          :actionable="canConfirmPending"
+          :processing="pendingProcessing"
+          @confirm="onConfirmPending"
+          @reject="onRejectPending"
+        />
 
         <form class="board__form" @submit.prevent="onSave">
           <FieldList :fields="fields" :form="form" :errors="fieldHints" :readonly="isAdmin" :student-id="studentId ?? undefined" />
@@ -516,11 +612,6 @@ onBeforeUnmount(() => clearInterval(autoSaveTimer))
             </div>
           </div>
         </form>
-
-        <details class="raw">
-          <summary>查看接口原始返回（联调用）</summary>
-          <pre>{{ JSON.stringify(section, null, 2) }}</pre>
-        </details>
       </template>
     </template>
   </section>
@@ -531,25 +622,6 @@ onBeforeUnmount(() => clearInterval(autoSaveTimer))
   display: flex;
   flex-direction: column;
   gap: 16px;
-}
-
-.board__head {
-  display: flex;
-  align-items: flex-start;
-  justify-content: space-between;
-  gap: 16px;
-}
-
-.board__title {
-  margin: 0 0 4px;
-  font-size: 19px;
-  font-weight: 600;
-}
-
-.board__summary {
-  margin: 0;
-  color: var(--color-text-muted);
-  font-size: 13px;
 }
 
 .board__state {
@@ -726,23 +798,5 @@ onBeforeUnmount(() => clearInterval(autoSaveTimer))
   color: #b45454;
   font-size: 12px;
   font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
-}
-
-.raw {
-  border: 1px solid var(--color-border);
-  border-radius: var(--radius);
-  background: var(--color-surface);
-  padding: 10px 14px;
-  color: var(--color-text-muted);
-  font-size: 12.5px;
-}
-
-.raw pre {
-  max-height: 320px;
-  overflow: auto;
-  margin: 10px 0 0;
-  color: var(--color-text);
-  font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
-  font-size: 12px;
 }
 </style>

@@ -4,6 +4,7 @@ import { useRouter } from 'vue-router'
 import { changePassword, logout } from '@/api/auth'
 import { isApiError } from '@/api/http'
 import { clearSession, getUser, saveSession } from '@/auth/session'
+import PageHeader from '@/components/PageHeader.vue'
 
 /**
  * 修改本人密码。
@@ -94,16 +95,10 @@ async function onLogout(): Promise<void> {
 
 <template>
   <section class="password">
-    <header class="password__head">
-      <h1 class="password__title">修改密码</h1>
-      <p class="password__subtitle">
-        {{
-          forced
-            ? '当前使用的是初始密码，请先修改后再使用平台。'
-            : '建议定期更换密码，且不要与其它系统共用。'
-        }}
-      </p>
-    </header>
+    <PageHeader
+      title="修改密码"
+      :desc="forced ? '当前使用的是初始密码，请先修改后再使用平台。' : '建议定期更换密码，且不要与其它系统共用。'"
+    />
 
     <div v-if="forced" class="notice">
       <strong>首次登录必须改密</strong>
@@ -177,24 +172,6 @@ async function onLogout(): Promise<void> {
   flex-direction: column;
   gap: 14px;
   max-width: 460px;
-}
-
-.password__head {
-  display: flex;
-  flex-direction: column;
-  gap: 4px;
-}
-
-.password__title {
-  margin: 0;
-  font-size: 19px;
-  font-weight: 600;
-}
-
-.password__subtitle {
-  margin: 0;
-  color: var(--color-text-muted);
-  font-size: 13px;
 }
 
 .notice {

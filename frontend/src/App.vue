@@ -24,9 +24,6 @@ const showChrome = computed(() => route.name !== 'login')
     <main class="app__main">
       <div class="app__content">
         <RouterView />
-        <footer v-if="showChrome" class="app__footer">
-          接口契约见仓库根目录 openapi.yaml；后端未实现时由 MSW 提供 mock 数据。
-        </footer>
       </div>
     </main>
   </div>
@@ -45,17 +42,9 @@ const showChrome = computed(() => route.name !== 'login')
 }
 
 .app__content {
-  max-width: 1080px;
+  /* 与看板的六卡片一排对齐：内容区放宽后六列各约 190px，窄屏自动退回两排三列 */
+  max-width: 1200px;
   margin: 0 auto;
-}
-
-.app__footer {
-  margin-top: 32px;
-  padding-top: 14px;
-  border-top: 1px solid var(--color-border);
-  color: var(--color-text-muted);
-  font-size: 12px;
-  text-align: center;
 }
 
 .app--bare .app__main {

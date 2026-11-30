@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { computed, onMounted, ref } from 'vue'
 import { RouterLink } from 'vue-router'
+import PageHeader from '@/components/PageHeader.vue'
 import { fetchDashboardOverview } from '@/api/dashboard'
 import { isApiError } from '@/api/http'
 import type { ClassProgress, DashboardOverview, SectionProgress } from '@/api/types'
@@ -123,12 +124,8 @@ onMounted(load)
 </script>
 
 <template>
-  <section>
-    <div class="intro">
-      <h1 class="intro__title">总览</h1>
-      <p class="intro__desc">{{ introDesc }}</p>
-    </div>
-
+  <section class="home">
+    <PageHeader title="总览" :desc="introDesc" />
     <template v-if="canSeeOverview">
       <p v-if="loading" class="hint">看板数据加载中…</p>
       <div v-else-if="error" class="alert">
@@ -236,14 +233,13 @@ onMounted(load)
 
     <h2 class="section-title">六个板块入口</h2>
     <ul class="cards">
-      <li v-for="(section, index) in SECTIONS" :key="section.code" class="cards__item">
+      <li v-for="(section, index) in SECTIONS" :key="section.code">
         <RouterLink :to="`/sections/${section.code}`" class="card">
-          <span class="card__index">{{ index + 1 }}</span>
-          <span class="card__body">
+          <span class="card__top">
+            <span class="card__index">{{ index + 1 }}</span>
             <span class="card__name">{{ section.name }}</span>
-            <span class="card__summary">{{ section.summary }}</span>
-            <span class="card__code">/api/sections/{{ section.code }}</span>
           </span>
+          <span class="card__summary">{{ section.summary }}</span>
         </RouterLink>
       </li>
     </ul>
@@ -251,32 +247,25 @@ onMounted(load)
 </template>
 
 <style scoped>
-.intro {
-  margin-bottom: 20px;
-}
-
-.intro__title {
-  margin: 0 0 6px;
-  font-size: 20px;
-  font-weight: 600;
-}
-
-.intro__desc {
-  margin: 0;
-  color: var(--color-text-muted);
+.home {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
 }
 
 .hint {
-  margin: 0 0 14px;
+  margin: 0;
   color: var(--color-text-muted);
   font-size: 13px;
 }
 
+/* 指标卡固定四列：8 项正好两排、每排四个，不会出现「7 + 1」这种半行 */
 .kpis {
   display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(140px, 1fr));
-  gap: 10px;
-  margin: 0 0 14px;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  grid-auto-rows: 1fr;
+  gap: 12px;
+  margin: 0;
   padding: 0;
   list-style: none;
 }
@@ -285,6 +274,8 @@ onMounted(load)
   display: flex;
   flex-direction: column;
   gap: 6px;
+  /* 统一卡片高度：只有「平均审核时长」带样本量备注，其余靠 min-height 对齐 */
+  min-height: 96px;
   padding: 14px 16px;
   border: 1px solid var(--color-border);
   border-radius: var(--radius);
@@ -315,7 +306,7 @@ onMounted(load)
 }
 
 .panel {
-  margin-bottom: 14px;
+  margin: 0;
   padding: 16px 18px;
   border: 1px solid var(--color-border);
   border-radius: var(--radius);
@@ -512,7 +503,7 @@ onMounted(load)
 }
 
 .section-title {
-  margin: 22px 0 12px;
+  margin: 8px 0 0;
   font-size: 14px;
   font-weight: 600;
 }
@@ -521,7 +512,7 @@ onMounted(load)
   display: flex;
   flex-direction: column;
   gap: 6px;
-  margin: 0 0 14px;
+  margin: 0;
   padding: 10px 12px;
   border: 1px solid #fecaca;
   border-radius: 6px;
@@ -546,9 +537,11 @@ onMounted(load)
   font-size: 12.5px;
 }
 
+/* 六个板块：宽屏一排六张；放不下就两排、每排三张，不再出现 4+2 这种不对称 */
 .cards {
   display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(280px, 1fr));
+  grid-template-columns: repeat(6, minmax(0, 1fr));
+  grid-auto-rows: 1fr;
   gap: 12px;
   margin: 0;
   padding: 0;
@@ -557,8 +550,10 @@ onMounted(load)
 
 .card {
   display: flex;
-  gap: 12px;
-  padding: 16px;
+  flex-direction: column;
+  gap: 8px;
+  height: 100%;
+  padding: 14px 16px;
   border: 1px solid var(--color-border);
   border-radius: var(--radius);
   background: var(--color-surface);
@@ -572,11 +567,19 @@ onMounted(load)
   transform: translateY(-1px);
 }
 
+.card__top {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+}
+
 .card__index {
   display: grid;
   place-items: center;
-  flex: 0 0 26px;
-  height: 26px;
+  flex: none;
+  width: 24px;
+  height: 24px;
   border-radius: 7px;
   background: #eff6ff;
   color: var(--color-primary);
@@ -584,15 +587,11 @@ onMounted(load)
   font-weight: 600;
 }
 
-.card__body {
-  display: flex;
-  flex-direction: column;
-  gap: 3px;
-  min-width: 0;
-}
-
 .card__name {
   font-weight: 600;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
 }
 
 .card__summary {
@@ -601,9 +600,22 @@ onMounted(load)
   line-height: 1.5;
 }
 
-.card__code {
-  color: #9ca3af;
-  font-size: 11.5px;
-  font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+/* 窄屏：两排、每排三张；卡片尺寸与间距仍由网格统一 */
+@media (max-width: 1180px) {
+  .cards {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+}
+
+@media (max-width: 900px) {
+  .kpis {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+
+@media (max-width: 720px) {
+  .cards {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
 }
 </style>

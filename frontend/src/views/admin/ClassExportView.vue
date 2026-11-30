@@ -11,6 +11,7 @@ import {
 import { downloadExport } from '@/api/export'
 import { isApiError, type ApiError } from '@/api/http'
 import { getUser } from '@/auth/session'
+import PageHeader from '@/components/PageHeader.vue'
 
 /**
  * 班级汇总 Excel。
@@ -133,12 +134,10 @@ onMounted(loadApprovals)
 
 <template>
   <section class="admin">
-    <header class="admin__head">
-      <div>
-        <h1>班级汇总 Excel</h1>
-        <p class="muted">按列导出本班学生；手机号、身份证号需管理员审批后 4 小时内导出。</p>
-      </div>
-    </header>
+    <PageHeader
+      title="班级汇总 Excel"
+      desc="按列导出本班学生；手机号、身份证号需管理员审批后 4 小时内导出。"
+    />
 
     <p v-if="error" class="banner banner--error">{{ error.message }}（{{ error.code }}）</p>
     <p v-if="message" class="banner">{{ message }}</p>
@@ -212,8 +211,8 @@ onMounted(loadApprovals)
 </template>
 
 <style scoped>
-.admin { padding: 24px; display: grid; gap: 16px; }
-.admin__head h1 { margin: 0 0 4px; font-size: 22px; }
+/* 内边距交给公共框架，页头才能与其他页面在同一位置起排 */
+.admin { display: grid; gap: 16px; }
 .muted { margin: 0; color: var(--color-text-muted); font-size: 13px; }
 .card { background: var(--color-surface); border-radius: var(--radius); box-shadow: var(--shadow); padding: 18px; }
 .card h3 { margin: 0 0 10px; font-size: 15px; }
