@@ -13,12 +13,24 @@ import org.junit.jupiter.api.Test;
 /** PDF 渲染冒烟：中文字体、水印与成果段落。 */
 class ProfilePdfRendererTest {
 
-    private static final String FONT = "C:/Windows/Fonts/simhei.ttf";
+    /** 仓库自带字体优先；surefire 工作目录是 backend/，所以先找 ../fonts。 */
+    private static final String[] FONT_CANDIDATES = {
+        "../fonts/NotoSansSC-Regular.ttf",
+        "fonts/NotoSansSC-Regular.ttf",
+        "C:/Windows/Fonts/simhei.ttf"
+    };
 
     @Test
     @DisplayName("render chinese profile with watermark")
     void renderChineseProfile() throws Exception {
-        Assumptions.assumeTrue(new File(FONT).isFile(), "missing test font " + FONT);
+        String font = null;
+        for (String candidate : FONT_CANDIDATES) {
+            if (new File(candidate).isFile()) {
+                font = candidate;
+                break;
+            }
+        }
+        Assumptions.assumeTrue(font != null, "missing test font " + String.join(",", FONT_CANDIDATES));
 
         ProfileExportData data = new ProfileExportData();
         data.setStudentName("李明");
@@ -38,7 +50,7 @@ class ProfilePdfRendererTest {
         data.setCertificates(List.of("大学英语四级（CET-4）"));
         data.setEvents(List.of("数学建模竞赛（NATIONAL）"));
 
-        ProfilePdfRenderer renderer = new ProfilePdfRenderer(FONT);
+        ProfilePdfRenderer renderer = new ProfilePdfRenderer(font);
         byte[] bytes = renderer.render(data);
 
         assertTrue(bytes.length > 1000);

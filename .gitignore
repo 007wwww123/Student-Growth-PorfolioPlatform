@@ -49,5 +49,7 @@ pnpm-debug.log*
 
 ### 阶段 C 本地环境与字体
 .env
+# 本地放的其他字体不入库；仓库自带的 Noto Sans SC（OFL）例外
 fonts/*.ttf
 fonts/*.ttc
+!fonts/NotoSansSC-Regular.ttf

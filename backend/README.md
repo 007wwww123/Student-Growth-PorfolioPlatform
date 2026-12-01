@@ -86,7 +86,7 @@ backend/
 │   │   │   └── ledger/                          # 班级台账
 │   │   └── resources/
 │   │       ├── application.yml                  # 端口、数据源、Redis、JWT、Flyway、导出
-│   │       ├── db/migration/                    # Flyway V1–V4
+│   │       ├── db/migration/                    # Flyway V1–V5
 │   │       ├── db/sql/                          # 原始建表与种子脚本 01 → 32（手工初始化用）
 │   │       └── mapper/
 │   │           ├── dashboard/                   # 看板聚合 SQL
@@ -314,7 +314,8 @@ DRAFT（草稿） → SUBMITTED（已提交） → APPROVED（已通过） → L
 |---|---|---|
 | `2024010101` | STU | 李明，关联 `studentId=1001` |
 | `2024010102` / `2024010201` / `2024010301` | STU | 王芳 / 陈晨 / 赵敏，分别关联 1002–1004 |
-| `cou9001` / `cou9002` | COU | 辅导员，分别带软件 2401/2402 与电子 2401 |
+| `2024010103`–`2024010410` | STU | 33 号脚本新增的 36 名学生（1005–1040），密码同上 |
+| `cou9001` / `cou9002` / `cou9003` | COU | 辅导员，分别带软件 2401/2402、电子 2401、软件 2403 |
 | `admin` | ADMIN | 持临时授权（`temp_grant=1`），可读业务数据 |
 | `admin0` | ADMIN | 无业务授权，用于验证 `EC-40302`；权限配置不要求临时授权 |
 
@@ -361,7 +362,7 @@ DRAFT（草稿） → SUBMITTED（已提交） → APPROVED（已通过） → L
 | `ID_CARD_KEY` | 开发用固定密钥 | 身份证 AES-256-GCM 密钥，base64 编码的 32 字节；**生产必须覆盖**，否则重启后无法解密历史数据 |
 | `FILE_DIR` | 空（系统临时目录） | 附件私有存储目录，`growth.file.dir` |
 | `EXPORT_DIR` | 空（系统临时目录） | PDF / Excel 导出落盘目录 |
-| `EXPORT_FONT_PATH` | `C:/Windows/Fonts/simhei.ttf` | PDF 中文字体路径 |
+| `EXPORT_FONT_PATH` | `fonts/NotoSansSC-Regular.ttf` | PDF 中文字体路径；仓库自带，容器内为 `/fonts/NotoSansSC-Regular.ttf` |
 | `LOG_LEVEL_APP` | `info` | 业务包日志级别；排查时用 `debug` 临时打开 |
 | `COMPLETION_REFRESH_ENABLED` | `true` | 完成标记定时补偿开关；多实例部署时可只在一台上开启 |
 | `COMPLETION_REFRESH_CRON` | `0 30 3 * * ?` | 补偿任务执行时间，Spring 6 段 cron |
@@ -427,6 +428,7 @@ docker compose up -d mysql redis minio
 | `30` | 阶段 C 补表与学业三入口字段 |
 | `31` | 登录会话补列 |
 | `32` | 清理残留待确认标记 |
+| `33` | 演示数据补齐：4 班 / 40 生 / 3 辅导员（对应 Flyway `V5`） |
 
 ```bash
 # 单条执行（必须带 utf8mb4，否则中文 COMMENT 会失败）
@@ -448,7 +450,7 @@ mysql -uroot -proot --default-character-set=utf8mb4 student_growth -e \
 > **存量库升级**：老库没有 `arc_field_def.source_field` 列，先跑 `05`，再跑 `06`/`07`。`01` 只对全新库生效（`CREATE TABLE IF NOT EXISTS`）。
 > 权限配置上线后，`03` / `10` / `12` 重跑只更新字段元数据，**不会覆盖** `editable_roles`；`10` 只负责板块二/三，`12` 只负责板块四至六，两边不重叠。
 > **必须带 `--default-character-set=utf8mb4`**：中文 Windows 的 mysql 客户端默认 `gbk`，而脚本是 UTF-8，不指定时中文 COMMENT 转换失败会导致整条 `CREATE TABLE` 被跳过（现象是「执行成功但表没建出来」）。
-> **Flyway 优先**：上面的手工命令只在排障或逐条核对时使用。新增结构变更时追加新的 `V5__xxx.sql`，**不要改已发布的 V1–V4**（校验和会变）；`db/sql/` 下的原始脚本保持与迁移内容一致，便于对照。
+> **Flyway 优先**：上面的手工命令只在排障或逐条核对时使用。新增结构变更时追加新的 `V6__xxx.sql`，**不要改已发布的 V1–V5**（校验和会变）；`db/sql/` 下的原始脚本保持与迁移内容一致，便于对照。
 
 **已知版本差异**
 
