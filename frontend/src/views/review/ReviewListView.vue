@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { computed, onMounted, ref, watch } from 'vue'
 import { useRouter } from 'vue-router'
+import PageHeader from '@/components/PageHeader.vue'
 import { isApiError, type ApiError } from '@/api/http'
 import { fetchReviewTasks, type ReviewTaskQuery } from '@/api/review'
 import type { PageResult, ReviewTask, SectionCode } from '@/api/types'
@@ -130,15 +131,14 @@ onMounted(load)
 
 <template>
   <section class="review">
-    <header class="review__head">
-      <div>
-        <h1 class="review__title">审核工作台</h1>
-        <p class="review__summary">
-          按班级与板块查看学生提交的档案，打开详情后通过或退回；退回理由学生可见。
-        </p>
-      </div>
-      <span class="review__scope">仅本班数据</span>
-    </header>
+    <PageHeader
+      title="审核工作台"
+      desc="按班级与板块查看学生提交的档案，打开详情后通过或退回；退回理由学生可见。"
+    >
+      <template #aside>
+        <span class="review__scope">仅本班数据</span>
+      </template>
+    </PageHeader>
 
     <div class="review__filters">
       <div class="tabs">
@@ -180,7 +180,7 @@ onMounted(load)
         <span>{{ error.message }}</span>
       </div>
       <p v-if="error.code === 'EC-40302'" class="alert__tip">
-        当前身份不是辅导员，或该班级不在你的负责范围内。可在页面顶部切换演示身份。
+        当前身份不是辅导员，或该班级不在你的负责范围内。辅导员只能查看本人所带班级；管理员需先申请临时授权。
       </p>
       <button type="button" class="alert__retry" @click="load">重试</button>
     </div>
@@ -259,25 +259,6 @@ onMounted(load)
   display: flex;
   flex-direction: column;
   gap: 14px;
-}
-
-.review__head {
-  display: flex;
-  align-items: flex-start;
-  justify-content: space-between;
-  gap: 16px;
-}
-
-.review__title {
-  margin: 0 0 4px;
-  font-size: 19px;
-  font-weight: 600;
-}
-
-.review__summary {
-  margin: 0;
-  color: var(--color-text-muted);
-  font-size: 13px;
 }
 
 .review__scope {

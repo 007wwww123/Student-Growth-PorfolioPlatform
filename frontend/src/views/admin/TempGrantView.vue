@@ -11,6 +11,7 @@ import {
 } from '@/api/tempGrants'
 import { isApiError, type ApiError } from '@/api/http'
 import { getUser } from '@/auth/session'
+import PageHeader from '@/components/PageHeader.vue'
 
 /**
  * 临时授权。
@@ -132,13 +133,14 @@ onMounted(load)
 
 <template>
   <section class="admin">
-    <header class="admin__head">
-      <div>
-        <h1>临时授权</h1>
-        <p class="muted">管理员默认无业务数据权限；审批通过后获得 1–4 小时只读权限，到期自动失效。</p>
-      </div>
-      <span class="tag">{{ active.length > 0 ? '生效中' : '无生效授权' }}</span>
-    </header>
+    <PageHeader
+      title="临时授权"
+      desc="管理员默认无业务数据权限；审批通过后获得 1–4 小时只读权限，到期自动失效。"
+    >
+      <template #aside>
+        <span class="tag">{{ active.length > 0 ? '生效中' : '无生效授权' }}</span>
+      </template>
+    </PageHeader>
 
     <p v-if="error" class="banner banner--error">{{ error.message }}（{{ error.code }}）</p>
     <p v-if="message" class="banner">{{ message }}</p>
@@ -193,9 +195,8 @@ onMounted(load)
 </template>
 
 <style scoped>
-.admin { padding: 24px; display: grid; gap: 16px; }
-.admin__head { display: flex; align-items: flex-start; justify-content: space-between; gap: 16px; }
-.admin__head h1 { margin: 0 0 4px; font-size: 22px; }
+/* 内边距交给公共框架，页头才能与其他页面在同一位置起排 */
+.admin { display: grid; gap: 16px; }
 .muted { margin: 0; color: var(--color-text-muted); font-size: 13px; }
 .card { background: var(--color-surface); border-radius: var(--radius); box-shadow: var(--shadow); padding: 18px; }
 .card h3 { margin: 0 0 10px; font-size: 15px; }

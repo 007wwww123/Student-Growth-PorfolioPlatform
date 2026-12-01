@@ -3,6 +3,7 @@ import { computed, onMounted, reactive, ref, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import DecisionDialog from '@/components/DecisionDialog.vue'
 import FieldList from '@/components/FieldList.vue'
+import PageHeader from '@/components/PageHeader.vue'
 import PendingHint from '@/components/PendingHint.vue'
 import { fetchCompletionStatus } from '@/api/completion'
 import { isApiError, type ApiError } from '@/api/http'
@@ -149,8 +150,9 @@ async function onConfirmPending(key: string): Promise<void> {
   actionError.value = ''
   try {
     await confirmPendingField(code.value, studentId.value, meta.fieldCode, academicYear.value)
-    notice.value = `「${meta.fieldName}」的新值已生效`
+    // load() 开头会清空 notice，提示必须放在 reload 之后
     await load()
+    notice.value = `「${meta.fieldName}」的新值已生效`
   } catch (e) {
     actionError.value = isApiError(e) ? `${e.message}（${e.code}）` : '确认失败'
   } finally {
@@ -167,8 +169,8 @@ async function onRejectPending(key: string): Promise<void> {
   actionError.value = ''
   try {
     await rejectPendingField(code.value, studentId.value, meta.fieldCode, academicYear.value)
-    notice.value = `已驳回「${meta.fieldName}」的新值，档案保留原值`
     await load()
+    notice.value = `已驳回「${meta.fieldName}」的新值，档案保留原值`
   } catch (e) {
     actionError.value = isApiError(e) ? `${e.message}（${e.code}）` : '驳回失败'
   } finally {
@@ -246,18 +248,17 @@ onMounted(load)
     </div>
 
     <template v-else-if="section">
-      <header class="detail__head">
-        <div>
-          <h1 class="detail__title">{{ studentName }}</h1>
-          <p class="detail__meta">
-            {{ section.sectionName }} · {{ section.academicYear }} · 班级 {{ className }}
-          </p>
-        </div>
-        <div class="detail__state">
-          <span class="detail__completeness">完整度 {{ completenessText }}</span>
-          <span class="tag" :class="`tag--${section.status}`">{{ statusLabel }}</span>
-        </div>
-      </header>
+      <PageHeader
+        :title="studentName"
+        :desc="`${section.sectionName} · ${section.academicYear} · 班级 ${className}`"
+      >
+        <template #aside>
+          <div class="detail__state">
+            <span class="detail__completeness">完整度 {{ completenessText }}</span>
+            <span class="tag" :class="`tag--${section.status}`">{{ statusLabel }}</span>
+          </div>
+        </template>
+      </PageHeader>
 
       <dl class="facts">
         <div class="facts__item">
@@ -394,19 +395,6 @@ onMounted(load)
 
 .detail__loading {
   color: var(--color-text-muted);
-}
-
-.detail__head {
-  display: flex;
-  align-items: flex-start;
-  justify-content: space-between;
-  gap: 16px;
-}
-
-.detail__title {
-  margin: 0 0 4px;
-  font-size: 19px;
-  font-weight: 600;
 }
 
 .detail__meta {

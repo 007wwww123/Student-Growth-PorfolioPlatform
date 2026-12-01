@@ -321,6 +321,8 @@ class ProfileWorkflowServiceTest {
         when(studentClassService.isCounselorOf(STUDENT_ID, YEAR, COUNSELOR_ID)).thenReturn(true);
         var item = filledItem();
         item.setConfirmStatus("PENDING");
+        // 真实待确认值必须带候选值；只有状态没有候选值的历史残留不算待确认（见下一条用例）
+        item.setPendingText("13900139001");
         when(fieldDefService.listActive(anyString())).thenReturn(List.of(requiredDef()));
         when(itemMapper.selectList(any())).thenReturn(List.of(item));
         assertEquals(ResultCode.STATE_CONFLICT, assertThrows(BusinessException.class,
@@ -329,6 +331,28 @@ class ProfileWorkflowServiceTest {
         item.setValueText(null);
         assertEquals(ResultCode.REQUIRED_FIELD_MISSING, assertThrows(BusinessException.class,
                 () -> workflow.approve(profile(ProfileStatusEnum.SUBMITTED), null)).getResultCode());
+    }
+
+    /**
+     * 状态 PENDING 但没有任何候选值的历史残留不能卡住审核。
+     *
+     * <p>这种记录既确认不了也驳回不了（处理接口要求候选值非空），若仍在审核口拦截，
+     * 板块会永久无法通过。正式值齐全时应当照常通过。</p>
+     */
+    @Test
+    void phantomPendingWithoutCandidateDoesNotBlockApproval() {
+        UserContext.set(new CurrentUser(COUNSELOR_ID, UserRoleEnum.COU, false));
+        when(studentClassService.isCounselorOf(STUDENT_ID, YEAR, COUNSELOR_ID)).thenReturn(true);
+        var item = filledItem();
+        item.setConfirmStatus("PENDING");
+        when(fieldDefService.listActive(anyString())).thenReturn(List.of(requiredDef()));
+        when(itemMapper.selectList(any())).thenReturn(List.of(item));
+        when(profileMapper.updateById(any(ArcProfile.class))).thenReturn(1);
+
+        ArcProfile profile = profile(ProfileStatusEnum.SUBMITTED);
+        workflow.approve(profile, null);
+
+        assertEquals(ProfileStatusEnum.APPROVED.name(), profile.getStatus());
     }
 
     private ArcFieldDef requiredDef() {

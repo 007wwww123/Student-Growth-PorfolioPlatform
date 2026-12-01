@@ -11,6 +11,7 @@ import {
 } from '@/api/changes'
 import { isApiError, type ApiError } from '@/api/http'
 import { getUser } from '@/auth/session'
+import PageHeader from '@/components/PageHeader.vue'
 
 /**
  * 变更记录与申诉。
@@ -144,13 +145,14 @@ onMounted(loadChanges)
 
 <template>
   <section class="admin">
-    <header class="admin__head">
-      <div>
-        <h1>变更记录</h1>
-        <p class="muted">谁在什么时间把哪个字段从什么改成了什么；敏感字段只显示脱敏值。</p>
-      </div>
-      <span class="tag">{{ tab === 'changes' ? total : appealTotal }} 条</span>
-    </header>
+    <PageHeader
+      title="变更记录"
+      desc="谁在什么时间把哪个字段从什么改成了什么；敏感字段只显示脱敏值。"
+    >
+      <template #aside>
+        <span class="tag">{{ tab === 'changes' ? total : appealTotal }} 条</span>
+      </template>
+    </PageHeader>
 
     <p v-if="error" class="banner banner--error">{{ error.message }}（{{ error.code }}）</p>
     <p v-if="message" class="banner">{{ message }}</p>
@@ -252,9 +254,8 @@ onMounted(loadChanges)
 </template>
 
 <style scoped>
-.admin { padding: 24px; display: grid; gap: 16px; }
-.admin__head { display: flex; align-items: flex-start; justify-content: space-between; gap: 16px; }
-.admin__head h1 { margin: 0 0 4px; font-size: 22px; }
+/* 内边距交给公共框架，页头才能与其他页面在同一位置起排 */
+.admin { display: grid; gap: 16px; }
 .muted { margin: 0; color: var(--color-text-muted); font-size: 13px; }
 .tabs { display: flex; gap: 8px; }
 .tab { height: 32px; padding: 0 14px; border: 1px solid var(--color-border); border-radius: 6px; background: #fff; cursor: pointer; font-size: 13px; }

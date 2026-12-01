@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import { computed, onMounted, ref, watch } from 'vue'
+import PageHeader from '@/components/PageHeader.vue'
 import { isApiError, type ApiError } from '@/api/http'
 import { batchCreateProfiles, fetchEnrollClasses } from '@/api/profiles'
 import type { BatchCreateResult, EnrollClass } from '@/api/types'
@@ -110,15 +111,14 @@ onMounted(load)
 
 <template>
   <section class="enroll">
-    <header class="enroll__head">
-      <div>
-        <h1 class="enroll__title">批量建档</h1>
-        <p class="enroll__summary">
-          按学年与班级为在读学生生成六板块空档案（草稿）。已存在的板块自动跳过，不会覆盖已填内容。
-        </p>
-      </div>
-      <span class="enroll__scope">仅本班</span>
-    </header>
+    <PageHeader
+      title="批量建档"
+      desc="按学年与班级为在读学生生成六板块空档案（草稿）。已存在的板块自动跳过，不会覆盖已填内容。"
+    >
+      <template #aside>
+        <span class="enroll__scope">仅本班</span>
+      </template>
+    </PageHeader>
 
     <div class="enroll__toolbar">
       <label class="enroll__select">
@@ -284,25 +284,6 @@ onMounted(load)
   display: flex;
   flex-direction: column;
   gap: 14px;
-}
-
-.enroll__head {
-  display: flex;
-  align-items: flex-start;
-  justify-content: space-between;
-  gap: 16px;
-}
-
-.enroll__title {
-  margin: 0 0 4px;
-  font-size: 19px;
-  font-weight: 600;
-}
-
-.enroll__summary {
-  margin: 0;
-  color: var(--color-text-muted);
-  font-size: 13px;
 }
 
 .enroll__scope {

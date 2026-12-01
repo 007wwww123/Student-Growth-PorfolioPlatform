@@ -6,6 +6,7 @@ import { submitSection, withdrawSection } from '@/api/sections'
 import type { MentorNoteVO, MentorSectionVO } from '@/api/types'
 import { getUser } from '@/auth/session'
 import { useStudentScope } from '@/auth/studentScope'
+import PageHeader from '@/components/PageHeader.vue'
 import StudentScopeBar from '@/components/StudentScopeBar.vue'
 import StudentScopeEmpty from '@/components/StudentScopeEmpty.vue'
 import { DEMO_ACADEMIC_YEAR, DEMO_STUDENT_ID, STATUS_LABELS } from '@/sectionMeta'
@@ -299,23 +300,21 @@ load()
 
 <template>
   <section class="mentor">
-    <!-- 辅导员/管理员：先选学生，再看谈话时间线 -->
-    <div v-if="isStaff" class="mentor__scope">
-      <StudentScopeBar />
-    </div>
+    <!-- 与其他板块一致：标题固定在最上方，选学生的入口放在标题下方 -->
+    <PageHeader
+      title="导师寄语"
+      desc="辅导员谈话记录时间线，按谈话日期倒序；每条记录学生可反馈一次。内部备注仅辅导员可见。"
+    >
+      <template #aside>
+        <div v-if="section" class="mentor__state">
+          <span class="mentor__completeness">完整度 {{ completenessText }}</span>
+          <span class="tag" :class="`tag--${section.status}`">{{ statusLabel }}</span>
+        </div>
+      </template>
+    </PageHeader>
 
-    <header class="mentor__head">
-      <div>
-        <h1 class="mentor__title">导师寄语</h1>
-        <p class="mentor__summary">
-          辅导员谈话记录时间线，按谈话日期倒序；每条记录学生可反馈一次。内部备注仅辅导员可见。
-        </p>
-      </div>
-      <div class="mentor__state">
-        <span class="mentor__completeness">完整度 {{ completenessText }}</span>
-        <span v-if="section" class="tag" :class="`tag--${section.status}`">{{ statusLabel }}</span>
-      </div>
-    </header>
+    <!-- 辅导员/管理员：先选学生，再看谈话时间线 -->
+    <StudentScopeBar v-if="isStaff" />
 
     <StudentScopeEmpty v-if="!ready" section-name="导师寄语" />
 
@@ -485,14 +484,7 @@ load()
 </template>
 
 <style scoped>
-.mentor { max-width: 920px; margin: 0 auto; padding: 24px 20px 48px; }
-.mentor__scope { margin-bottom: 16px; }
-.mentor__head {
-  display: flex; justify-content: space-between; align-items: flex-start; gap: 16px;
-  padding-bottom: 16px; border-bottom: 1px solid var(--border, #e5e7eb);
-}
-.mentor__title { margin: 0 0 6px; font-size: 22px; }
-.mentor__summary { margin: 0; color: var(--text-muted, #6b7280); font-size: 13px; line-height: 1.6; }
+.mentor { display: flex; flex-direction: column; gap: 16px; }
 .mentor__state { display: flex; align-items: center; gap: 10px; white-space: nowrap; }
 .mentor__completeness { font-size: 13px; color: var(--text-muted, #6b7280); }
 .mentor__subtitle { margin: 24px 0 10px; font-size: 16px; }

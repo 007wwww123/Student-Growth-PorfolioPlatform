@@ -1,9 +1,13 @@
 <script setup lang="ts">
 /**
- * 待确认值提示。
+ * 待确认修改提示。
  *
- * <p>学生修改自己提交过、需辅导员确认的字段后，新值先进入待确认区，
- * 对外仍显示旧值。学生只能看，不能自己确认；辅导员在审核页处理。</p>
+ * <p>状态来源：学生改了「学校维护」类字段（字段来源 SIS/SYS，需要确认）后，
+ * 新值不会直接覆盖档案，而是存进待确认区，确认状态记为 PENDING，档案对外仍显示原值。</p>
+ *
+ * <p>确认角色：<b>该班现任辅导员</b>。学生本人不能确认自己的值，管理员不参与业务数据修改。
+ * 因此这里按 {@code actionable} 分两种文案：学生端说明「谁在确认」，并给出等待中的状态；
+ * 辅导员端给出「确认生效 / 驳回」两个动作及各自后果。</p>
  */
 import type { PendingItem } from '@/fieldMeta'
 
@@ -24,9 +28,10 @@ const emit = defineEmits<{ confirm: [key: string]; reject: [key: string] }>()
 <template>
   <div v-if="items.length > 0" class="pending">
     <div class="pending__head">
-      <strong>待确认修改 · {{ items.length }} 项</strong>
+      <strong>{{ actionable ? '待你确认的修改' : '待辅导员确认的修改' }} · {{ items.length }} 项</strong>
       <span class="pending__tip">
-        {{ actionable ? '确认后新值生效，驳回则保留原值' : '辅导员确认前，档案仍显示当前值' }}
+        <template v-if="actionable">确认后新值生效，驳回则保留原值</template>
+        <template v-else>你提交的新值已暂存，辅导员确认前档案仍显示原值</template>
       </span>
     </div>
 
@@ -56,8 +61,14 @@ const emit = defineEmits<{ confirm: [key: string]; reject: [key: string] }>()
             驳回
           </button>
         </div>
+        <span v-else class="pending__wait">等待辅导员确认</span>
       </li>
     </ul>
+
+    <p v-if="!actionable" class="pending__help">
+      需由本班辅导员在「学生档案 → 基本信息」中确认。确认前你看到的是原值，可以继续修改并重新提交，
+      新提交的值会覆盖上一条待确认记录。
+    </p>
   </div>
 </template>
 
@@ -133,6 +144,20 @@ const emit = defineEmits<{ confirm: [key: string]; reject: [key: string] }>()
 .pending__actions {
   display: flex;
   gap: 6px;
+}
+
+/* 学生端没有操作按钮，用状态文字占住同一列，保持每行对齐 */
+.pending__wait {
+  color: #a16207;
+  font-size: 12px;
+  white-space: nowrap;
+}
+
+.pending__help {
+  margin: 10px 0 0;
+  color: #a16207;
+  font-size: 12px;
+  line-height: 1.6;
 }
 
 .btn {
