@@ -39,6 +39,7 @@ services:
       timeout: 3s
       retries: 10
 
+  # 对象存储：当前仅编排备用，后端附件仍落本地私有目录（FILE_DIR），尚未接入 MinIO SDK
   minio:
     image: minio/minio:RELEASE.2024-10-13T13-34-11Z
     container_name: growth-minio
@@ -76,9 +77,6 @@ services:
       REDIS_PORT: 6379
       JWT_SECRET: ${JWT_SECRET:-dev-only-secret-please-override-in-prod-32}
       ID_CARD_KEY: ${ID_CARD_KEY:-MDEyMzQ1Njc4OWFiY2RlZjAxMjM0NTY3ODlhYmNkZWY=}
-      MINIO_ENDPOINT: http://minio:9000
-      MINIO_ACCESS_KEY: ${MINIO_ROOT_USER:-growth}
-      MINIO_SECRET_KEY: ${MINIO_ROOT_PASSWORD:-growth-minio-pass}
       FILE_DIR: /data/files
       EXPORT_DIR: /data/export
       EXPORT_FONT_PATH: /fonts/simhei.ttf

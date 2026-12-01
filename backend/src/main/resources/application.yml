@@ -79,6 +79,9 @@ security:
     ttl-hours: ${JWT_TTL_HOURS:8}
 
 growth:
+  file:
+    # 附件私有存储目录；为空时落系统临时目录下的 student-growth-files
+    dir: ${FILE_DIR:}
   export:
     # 单人 PDF 落盘目录；为空时用系统临时目录下的 student-growth-export
     dir: ${EXPORT_DIR:}
