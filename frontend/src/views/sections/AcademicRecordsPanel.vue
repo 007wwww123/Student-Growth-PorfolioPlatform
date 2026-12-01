@@ -379,7 +379,9 @@ onMounted(load)
 
 <style scoped>
 .records {
-  margin: 0 24px 20px;
+  /* 与外层 .board 内的表单卡片共用同一左右边界：横向不再缩进，
+     否则这张卡会比下方的板块表单窄 48px 且两侧错位（纵向间距保持原样） */
+  margin: 0 0 20px;
   background: var(--color-surface);
   border-radius: var(--radius);
   box-shadow: var(--shadow);
