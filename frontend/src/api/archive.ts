@@ -2,10 +2,10 @@ import { request } from './http'
 import type { ArchiveCandidate, ArchiveResult } from './types'
 
 /**
- * 毕业归档接口（S-1-11）。
+ * 毕业归档接口。
  *
  * 与后端 {@code ArchiveController} 一一对应：先看候选人完成情况，再提交名单执行归档。
- * 名单内只要有一人未完成，整批不执行并返回未完成清单（EX-12）。
+ * 名单内只要有一人未完成，整批不执行并返回未完成清单。
  */
 
 /** 归档候选人：本班学生 + 六板块完成情况。辅导员只看本班，管理员需临时授权。 */

@@ -16,7 +16,7 @@ import org.springframework.stereotype.Service;
 /**
  * MENTOR 板块完成度扩展实现。
  *
- * <p>需求 4.7：本板块没有主表字段值，全部内容在 {@code arc_mentor_note} 子表。
+ * <p>：本板块没有主表字段值，全部内容在 {@code arc_mentor_note} 子表。
  * 默认完成度按 {@code arc_profile_item} 里的必填字段统计，对 MENTOR 恒为 0%，
  * 且 {@code requireReviewReady} 会在审核通过时抛「请退回补填」，把板块卡死。</p>
  *

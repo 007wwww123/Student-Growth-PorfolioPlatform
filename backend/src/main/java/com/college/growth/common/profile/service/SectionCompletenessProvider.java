@@ -7,7 +7,7 @@ import java.math.BigDecimal;
  * 板块完成度扩展点：给「字段值不在 {@code arc_profile_item}」的板块留一个统一挂载位。
  *
  * <p>默认的 {@link ProfileCompletenessService} 口径是「必填字段中已有有效值的比例」，
- * 隐含前提是字段值都落在 {@code arc_profile_item}。需求 4.7 的 MENTOR 是例外：
+ * 隐含前提是字段值都落在 {@code arc_profile_item}。MENTOR 是例外：
  * 它没有主表字段值，全部内容在 {@code arc_mentor_note} 子表里，一行一次谈话。
  * 若沿用默认口径，MENTOR 完成度恒为 0%，且审核通过时的 {@code requireReviewReady}
  * 会以「必填内容未填写」把板块卡死。</p>

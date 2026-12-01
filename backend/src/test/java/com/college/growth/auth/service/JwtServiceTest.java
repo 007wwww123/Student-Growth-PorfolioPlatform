@@ -45,7 +45,7 @@ class JwtServiceTest {
     }
 
     @Test
-    @DisplayName("令牌携带版本号与强制改密位（BR-A04 / BR-A06）")
+    @DisplayName("令牌携带版本号与强制改密位")
     void versionAndPasswordChangeFlagIncluded() {
         JwtService jwt = new JwtService(objectMapper, SECRET, 8);
         SysUser user = user();

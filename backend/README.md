@@ -58,7 +58,7 @@ backend/
 │   │   │   │   └── web/                         # TraceIdFilter、JwtAuthFilter（令牌校验与身份注入）
 │   │   │   ├── config/                          # JacksonConfig、MybatisPlusConfig、SchedulingConfig
 │   │   │   ├── review/                          # 公共审核模块（六板块共用，见第六节）
-│   │   │   ├── completion/                      # 完成标记（BR-S10）：判定、重算、定时补偿
+│   │   │   ├── completion/                      # 完成标记：判定、重算、定时补偿
 │   │   │   ├── dashboard/                       # 首页进度聚合（只读统计，见第六节）
 │   │   │   ├── basic/                           # 板块一 基本信息
 │   │   │   ├── academic/                        # 板块二 学业发展
@@ -68,7 +68,7 @@ backend/
 │   │   │   └── mentor/                          # 板块六 导师寄语
 │   │   └── resources/
 │   │       ├── application.yml                   # 端口、数据源、Redis、JWT、Jackson、MyBatis-Plus、日志
-│   │       ├── db/sql/                           # 建表与种子脚本，按 01 → 29 顺序执行
+│   │       ├── db/sql/                           # 原始建表与种子脚本，按 01 → 31 顺序执行（手工初始化用）
 │   │       └── mapper/
 │   │           ├── review/                       # 待审列表 SQL
 │   │           └── dashboard/                     # 看板聚合 SQL（两条分组查询）
@@ -130,7 +130,7 @@ HTTP 请求
 | `GlobalExceptionHandler` | 参数类 400、未登录 401、字段校验 422、状态冲突 409、未捕获异常 500，字段校验附 `details` |
 | `TraceIdFilter` | 每请求生成 32 位 traceId，写入 MDC 与 `X-Trace-Id` 响应头 |
 | `JwtAuthFilter` | 校验 Bearer 令牌并把身份注入 `UserContext`，白名单仅 `/auth/login` 与 `/actuator` |
-| `TextUtils.normalize` | 去首尾空格、连续空格压缩为一个（文档 4.1.3） |
+| `TextUtils.normalize` | 去首尾空格、连续空格压缩为一个 |
 | `MybatisPlusConfig` | 分页插件 + `BlockAttackInnerInterceptor`，阻断全表 update / delete |
 | `JacksonConfig` | 固定东八区，日期按字符串输出，时间为带偏移的 ISO-8601 |
 
@@ -163,11 +163,11 @@ DRAFT（草稿） → SUBMITTED（已提交） → APPROVED（已通过） → L
 | 表 | 作用 | 板块一的量 |
 |---|---|---|
 | `arc_field_def` | 字段定义：类型、必填、来源、可见/可编辑角色、校验标识、枚举 | 16 条 |
-| `arc_profile_item` | 字段值，一行一个字段；`pending_*` 为待辅导员确认区（BR-F06） | 按需生成 |
-| `arc_change_log` | 字段修改与状态流转留痕，与业务同事务（BR-S11） | 按操作生成 |
+| `arc_profile_item` | 字段值，一行一个字段；`pending_*` 为待辅导员确认区 | 按需生成 |
+| `arc_change_log` | 字段修改与状态流转留痕，与业务同事务 | 按操作生成 |
 | `sys_audit_log` | 审计日志：提交、撤回、审核、查看明文、处理待确认值，不存业务明文 | 按操作生成 |
 
-字段的类型、校验、必填、权限全部读定义表，代码里不再维护第二份字段清单（BR-F02）。
+字段的类型、校验、必填、权限全部读定义表，代码里不再维护第二份字段清单。
 新增一个字段＝加一条 `arc_field_def`，不需要改 Service、DTO 或接口契约。
 
 ## 六、核心接口
@@ -198,14 +198,14 @@ DRAFT（草稿） → SUBMITTED（已提交） → APPROVED（已通过） → L
 | 方法 | 路径 | 说明 |
 |---|---|---|
 | GET | `/api/profiles/classes?academicYear=` | 本班建档进度：在读人数、已建档人数、待建档人数 |
-| POST | `/api/profiles/batch-create` | 按学年 + 班级批量生成六板块空实例，已存在跳过（EX-01） |
+| POST | `/api/profiles/batch-create` | 按学年 + 班级批量生成六板块空实例，已存在跳过 |
 
 毕业归档同样是跨板块能力（一次流转六条实例），单独一组路径：
 
 | 方法 | 路径 | 说明 |
 |---|---|---|
 | GET | `/api/archive/candidates?academicYear=&classCode=` | 本班归档名单：六板块完成情况、可归档 / 已归档判定 |
-| POST | `/api/archive/batch` | 批量归档：全部通过才转 `LOCKED`，任一未完成整批拒绝（EX-12） |
+| POST | `/api/archive/batch` | 批量归档：全部通过才转 `LOCKED`，任一未完成整批拒绝 |
 
 完成标记是「学生 × 学年」级别的派生结论，同样单独一组路径：
 
@@ -261,7 +261,7 @@ DRAFT（草稿） → SUBMITTED（已提交） → APPROVED（已通过） → L
 
 | 类 | 职责 |
 |---|---|
-| `ArchiveService` | 归档名单与整批归档：口径判定、整批拒绝（EX-12）、终态流转与留痕 |
+| `ArchiveService` | 归档名单与整批归档：口径判定、整批拒绝、终态流转与留痕 |
 | `ArchiveController` | `/api/archive/**` 两个接口 |
 
 口径要点：
@@ -304,7 +304,7 @@ DRAFT（草稿） → SUBMITTED（已提交） → APPROVED（已通过） → L
 
 1. **一个端点返回全部数字**：前端并发打十几个接口再自己加总，很容易出现「已建档 12 人却完成 15 人」这类自相矛盾；
    服务端一次算完，口径只有一处。
-2. **完成数读 `arc_profile.completed`**，不在统计 SQL 里重算六板块规则——标记由状态机、定时补偿、手动重算维护（S-1-10），
+2. **完成数读 `arc_profile.completed`**，不在统计 SQL 里重算六板块规则——标记由状态机、定时补偿、手动重算维护，
    看板再算一遍就是第二套口径。
 3. **两次分组查询后在内存拼装**：班级维度与板块维度各一条，加指标不需要再加 SQL；两条查询共用 `scope` 片段，
    班级取值统一为 `COALESCE(stu_student.class_code, basic.classId, '未分班')`，与 `StudentClassService`、待审列表一致。
@@ -331,7 +331,7 @@ DRAFT（草稿） → SUBMITTED（已提交） → APPROVED（已通过） → L
 5. **可见性与可编辑性同口径**：字段对该角色不可见（如仅辅导员可见的 `mentor.internalRemark`）
    不允许配成该角色可编辑，返回 `EC-40003`；板块保存侧也按「可见 且 可编辑」判定，
    避免出现「能写但列表里看不到」的脏写。
-6. **覆盖六板块的字段来源**：`03` 写入板块一 16 个字段，`10` 写入板块二/三共 9 个字段、`12` 补齐板块四至六共 23 个字段，六板块合计 48 个主表字段。
+6. **覆盖六板块的字段来源**：`03` 写入板块一 16 个字段，`10` 写入板块二/三共 9 个字段、`12` 补齐板块四至六共 23 个字段（这三个脚本合计 48 个），学业三个入口字段 `rankMatrix` / `certificates` / `events` 由 `30` 补齐，六板块最终 51 个字段定义。
 
 ### 登录鉴权模块（`com.college.growth.auth`）
 
@@ -408,7 +408,7 @@ DRAFT（草稿） → SUBMITTED（已提交） → APPROVED（已通过） → L
 - **时区与字符集**：连接串带 `serverTimezone=Asia/Shanghai`、`characterEncoding=utf8`；`server.servlet.encoding` 强制 UTF-8，不得随意调整。
 - **Jackson**：`default-property-inclusion: non_null` 决定了 `data` / `details` 为空时不出现在响应里，前端按「字段可能不存在」处理。
 - **MyBatis-Plus**：`id-type: assign_id`（雪花 ID）、逻辑删除字段 `deleted`（1 删除 / 0 正常）、下划线转驼峰、`mapper-locations: classpath*:/mapper/**/*.xml`（XML 目录尚未创建，写复杂查询时新建）。
-- **上传限制**：单文件 20MB、单请求 100MB（文档 4.1.3 附件规则）。
+- **上传限制**：单文件 20MB、单请求 100MB（附件规则）。
 - **Actuator**：只暴露 `health`、`info`，`health` 明细仅在授权时显示。
 
 本地依赖用仓库根目录的 `docker-compose.yml`（MySQL 8.0.32 + Redis 7），与后端代码分开，不随本模块构建：
@@ -422,7 +422,15 @@ docker compose up -d
 
 ### 数据库初始化（首次启动前）
 
-建库脚本在 `src/main/resources/db/sql/`，二十九个文件按文件名前缀数字 **01 → 29** 顺序执行；脚本幂等，可重复跑：
+**推荐：交给 Flyway。** 应用启动时 `spring.flyway` 会自动执行 `src/main/resources/db/migration/` 下的迁移，全新库直接建表、存量库以 `baseline-version: 0` 打基线后继续增量，无需手工跑 SQL：
+
+| 迁移 | 内容 |
+|---|---|
+| `V1__baseline` | 脚本 01→29 全量拼接（由 `scripts/build-flyway-baseline.ps1` 生成，勿手改） |
+| `V2__stage_c_schema` | 脚本 30：补 7 张表（sys_role / sys_user_role / sys_role_data_scope / stu_class_history / stu_counselor_scope / arc_section / sys_config）与学业三入口字段，主表达 51 字段 |
+| `V3__auth_session` | 脚本 31：`sys_user` 补首个强制改密、失败锁定、token 版本等 5 列 |
+
+**手工初始化**（排障或逐条核对时用）：`src/main/resources/db/sql/` 下共三十一个文件，按文件名前缀数字 **01 → 31** 顺序执行；脚本幂等，可重复跑：
 
 ```bash
 # 01 建表：板块实例、字段定义、字段值、变更日志、班级
@@ -457,20 +465,38 @@ mysql -uroot -proot --default-character-set=utf8mb4 student_growth < src/main/re
 mysql -uroot -proot --default-character-set=utf8mb4 student_growth < src/main/resources/db/sql/15_permission_points.sql
 # 16 组织架构（org_college / org_major，org_class 增 college_id / major_id）
 mysql -uroot -proot --default-character-set=utf8mb4 student_growth < src/main/resources/db/sql/16_org_structure.sql
-# 17 学生批量导入任务表 sys_import_task（F-09）
+# 17 学生批量导入任务表 sys_import_task
 mysql -uroot -proot --default-character-set=utf8mb4 student_growth < src/main/resources/db/sql/17_student_import.sql
-# 18 学业成果子表 arc_rank / arc_certificate / arc_event（F-10）
+# 18 学业成果子表 arc_rank / arc_certificate / arc_event
 mysql -uroot -proot --default-character-set=utf8mb4 student_growth < src/main/resources/db/sql/18_academic_records.sql
 # 19 学业成果导入权限（ADMIN 补 import:rank / import:cert）
 mysql -uroot -proot --default-character-set=utf8mb4 student_growth < src/main/resources/db/sql/19_academic_import_permissions.sql
-# 20 单人档案 PDF 导出任务表 sys_export_task（F-12）
+# 20 单人档案 PDF 导出任务表 sys_export_task
 mysql -uroot -proot --default-character-set=utf8mb4 student_growth < src/main/resources/db/sql/20_profile_export.sql
-# 21 登录日志表 sys_login_log（F-14）
+# 21 登录日志表 sys_login_log
 mysql -uroot -proot --default-character-set=utf8mb4 student_growth < src/main/resources/db/sql/21_login_log.sql
 # 22 身份证加密列 id_card_cipher / id_card_hash（应用启动时迁移存量）
 mysql -uroot -proot --default-character-set=utf8mb4 student_growth < src/main/resources/db/sql/22_id_card_encryption.sql
+# 23 临时授权申请/审批（F-17，复用 sys_approval）
+mysql -uroot -proot --default-character-set=utf8mb4 student_growth < src/main/resources/db/sql/23_temp_grant.sql
+# 24 变更记录申诉（F-18，复用 sys_approval 的 APPEAL 类型）
+mysql -uroot -proot --default-character-set=utf8mb4 student_growth < src/main/resources/db/sql/24_change_appeal.sql
+# 25 班级 Excel 敏感列审批（F-13，EXPORT_SENSITIVE）
+mysql -uroot -proot --default-character-set=utf8mb4 student_growth < src/main/resources/db/sql/25_class_export.sql
+# 26 数据字典 sys_dict / sys_dict_item（F-15）
+mysql -uroot -proot --default-character-set=utf8mb4 student_growth < src/main/resources/db/sql/26_dict.sql
+# 27 站内通知 sys_notification（B-5）
+mysql -uroot -proot --default-character-set=utf8mb4 student_growth < src/main/resources/db/sql/27_notification.sql
+# 28 归档解冻审批 + arc_mentor_note 更正字段（B-6）
+mysql -uroot -proot --default-character-set=utf8mb4 student_growth < src/main/resources/db/sql/28_archive_unfreeze.sql
+# 29 附件元数据 sys_file（B-6 下）
+mysql -uroot -proot --default-character-set=utf8mb4 student_growth < src/main/resources/db/sql/29_file.sql
+# 30 阶段 C 补表（sys_role 等 7 张）与学业三入口字段
+mysql -uroot -proot --default-character-set=utf8mb4 student_growth < src/main/resources/db/sql/30_schema_completion.sql
+# 31 登录会话补列（首个强制改密、失败锁定、token 版本）
+mysql -uroot -proot --default-character-set=utf8mb4 student_growth < src/main/resources/db/sql/31_auth_session.sql
 
-# 自检：六板块应为 16 / 5 / 4 / 12 / 5 / 6，合计 48 个字段；SIS 映射 7；students=4、users=8
+# 自检：六板块应为 16 / 8 / 4 / 12 / 5 / 6，合计 51 个字段；SIS 映射 7；students=4、users=8
 mysql -uroot -proot --default-character-set=utf8mb4 student_growth -e \
   "select section_code, count(*) fields, sum(required=1) required_cnt, sum(source_field is not null) sis_mapped from arc_field_def where status=1 group by section_code;
    select count(*) students from stu_student;
@@ -496,7 +522,8 @@ mysql -uroot -proot --default-character-set=utf8mb4 student_growth -e \
 > 不指定时中文 COMMENT 转换失败会导致整条 `CREATE TABLE` 被跳过（现象是"执行成功但表没建出来"）。
 
 > Windows 下在 Git Bash 或 IDEA 的 Database 控制台执行；若库尚未创建，先 `CREATE DATABASE student_growth DEFAULT CHARSET utf8mb4;`。
-> 暂未引入 Flyway：脚本是普通 SQL，按 `01 → 29` 顺序手工执行。将来接入 Flyway 时，改名为 `V1__`、`V2__` 前缀并移入 `db/migration` 即可纳管。
+> **Flyway 已接入**：`V1__baseline`（脚本 01→29 拼接）、`V2__stage_c_schema`（脚本 30）、`V3__auth_session`（脚本 31）在启动时自动执行，`baseline-on-migrate: true` + `baseline-version: 0` 让早期手工具建的存量库打基线后继续增量；上面的手工命令只在排障或逐条核对时使用。
+> 新增结构变更时追加新的 `V4__xxx.sql`，**不要改已发布的 V1–V3**（校验和会变）；`db/sql/` 下的原始脚本保持与迁移内容一致，便于对照。
 
 **已知版本差异**
 
@@ -637,7 +664,7 @@ curl $BASE/auth/me -H "Authorization: Bearer $STU"
 - **`target/` 已被忽略**，不要提交；`mvn clean` 会清掉产物。
 - **端口占用**：`SERVER_PORT` 覆盖即可，不要改 `application.yml` 里的默认值。
 - **中文乱码**：先确认库表是 `utf8mb4`，再看连接串是否带 `characterEncoding=utf8`。
-- **不要换库**：改用 PostgreSQL 需先在需求文档 `DC-03` 确认，确认前一律按 MySQL 实现。
+- **不要换库**：改用 PostgreSQL 需重做方言适配与全部脚本，确认前一律按 MySQL 实现。
 - **登录已接入，但数据权限要分两步看**：请求层由 `JwtAuthFilter` 统一拦未登录（`EC-40101` / `EC-40102`）；
   业务层再由各 Service 校验「这个 `studentId` 是不是你本人 / 你班」。过了鉴权不等于有数据权限，
   新增接口时两步都不能省。
@@ -648,16 +675,15 @@ curl $BASE/auth/me -H "Authorization: Bearer $STU"
 ## 十一、技术约定
 
 1. **模块边界**：新模块放 `com.college.growth.<module>`，结构对齐现有板块；跨板块只经 Service 接口。
-2. **命名避让**：文档 9.1 的 `config` 业务模块落地时命名 `fieldconfig`，避免与 Spring 配置包 `com.college.growth.config` 冲突。
+2. **命名避让**：`config` 业务模块落地时命名 `fieldconfig`，避免与 Spring 配置包 `com.college.growth.config` 冲突。
 3. **字段校验**：规则以 `arc_field_def.validator` 标识存储，代码按标识注册校验器，禁止把某字段规则硬编码在接口里。
-4. **错误码**：只从 `ResultCode` 取，不新增散落字符串；新增码值须同步 `openapi.yaml` 与需求文档 6.1。
+4. **错误码**：只从 `ResultCode` 取，不新增散落字符串；新增码值须同步 `openapi.yaml`。
 5. **状态流转**：严格按五状态机，不新增状态；只能调用 `ProfileWorkflowService`，禁止板块直接改 `status`。
-   状态变更、变更日志（`arc_change_log`）与审计日志（`sys_audit_log`）必须同一事务（BR-S11）。
+   状态变更、变更日志（`arc_change_log`）与审计日志（`sys_audit_log`）必须同一事务。
 6. **数据访问**：单表用 MyBatis-Plus，复杂查询写 XML；禁止在 Service 拼 SQL。
-7. **敏感数据**：身份证、手机、压力自评、重大事件按文档 `BR-D05` / `BR-D07` 在接口层剔除或脱敏；日志禁止打印明文敏感字段。
+7. **敏感数据**：身份证、手机、压力自评、重大事件按敏感级别在接口层剔除或脱敏；日志禁止打印明文敏感字段。
 8. **数据库脚本**：`src/main/resources/db/sql/{01}_{动作}_{对象}.sql`，两位数字前缀表示执行顺序，连续不跳号，已执行脚本禁止修改。
-9. **注释引用**：业务代码注释标注需求编号（如 `S-1-05`、`BR-S02`、`EC-42202`），便于回溯与测试对齐。
-10. **认证与授权**：新增接口默认要求令牌（`JwtAuthFilter` 全局生效），确需匿名时在 `PUBLIC_PATHS` 显式登记并说明理由；
+9. **认证与授权**：新增接口默认要求令牌（`JwtAuthFilter` 全局生效），确需匿名时在 `PUBLIC_PATHS` 显式登记并说明理由；
     授权一律在 Service 层用 `UserContext` 判定，禁止把权限判断写进 Controller 或前端。
-11. **密码与令牌**：口令只存 PBKDF2 摘要（`pbkdf2$迭代$salt$hash`），任何日志、异常文案、审计记录不得出现明文或摘要；
+10. **密码与令牌**：口令只存 PBKDF2 摘要（`pbkdf2$迭代$salt$hash`），任何日志、异常文案、审计记录不得出现明文或摘要；
     令牌只经 `Authorization` 头传递，不落 URL、不落 Cookie。

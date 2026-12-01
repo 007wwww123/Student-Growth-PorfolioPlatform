@@ -5,7 +5,7 @@
 -- 自检：SELECT source, COUNT(*) FROM arc_field_def WHERE section_code='BASIC' GROUP BY source;
 --       期望 SIS 7 / COU 3 / SYS 1 / STU_CFM 5，合计 16；required=1 共 8 个。
 -- 说明：
---   1. validator 是代码注册表中的标识（BR-F02），规则参数放 rule_json，不在代码里按字段硬编码；
+--   1. validator 是代码注册表中的标识，规则参数放 rule_json，不在代码里按字段硬编码；
 --   2. visible_roles 不含 ADMIN：管理员默认无业务数据权限，仅临时授权时可读；
 --   3. options_json 支持 ["A","B"] 与 [{"value":"A","label":"甲"}] 两种写法。
 -- =====================================================================

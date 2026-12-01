@@ -38,7 +38,7 @@ public class LifeSectionVO {
     /** 字段渲染与权限位，按 sort_no 排序，仅含当前角色可见的字段。 */
     private List<FieldMetaVO> fieldMeta;
 
-    /** 是否可编辑：由来源标记、角色、状态三层同时判定（BR-F01）。 */
+    /** 是否可编辑：由来源标记、角色、状态三层同时判定。 */
     private Boolean editable;
 
     /** 完成度百分比，按必填且启用字段现算。 */
@@ -47,13 +47,13 @@ public class LifeSectionVO {
     /** 提交次数。 */
     private Integer submitCount;
 
-    /** 撤回次数，全生命周期上限 1（BR-S06）。 */
+    /** 撤回次数，全生命周期上限 1。 */
     private Integer withdrawCount;
 
     /** 最近一次提交时间。 */
     private LocalDateTime submittedAt;
 
-    /** 最近一次退回理由（BR-S04：理由对学生可见），仅在状态为「已退回」时返回。 */
+    /** 最近一次退回理由（理由对学生可见），仅在状态为「已退回」时返回。 */
     private String reviewReason;
 
     /** 最近一次退回时间，与 {@link #reviewReason} 同时返回。 */

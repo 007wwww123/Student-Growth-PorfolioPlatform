@@ -3,7 +3,7 @@ package com.college.growth.common.field;
 import com.college.growth.common.util.TextUtils;
 
 /**
- * 敏感字段脱敏（BR-D05）。
+ * 敏感字段脱敏。
  *
  * <p>六个板块共用同一套规则：身份证保留前 6 后 4（可核对籍贯与末位），
  * 其余敏感字段保留前 3 后 4。日志、列表、详情、导出都必须经本类，

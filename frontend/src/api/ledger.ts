@@ -2,7 +2,7 @@ import { request } from './http'
 import type { LedgerClassRow, LedgerRow, LedgerTaskQuery, PageResult } from './types'
 
 /**
- * 班级台账接口封装（F-07 / AC-020）。
+ * 班级台账接口封装。
  *
  * <p>两个接口都只传学年、筛选与分页，不传「看谁的数据」：
  * 数据范围由服务端按登录身份收口，辅导员永远只看到本班。

@@ -50,8 +50,8 @@ import org.springframework.transaction.annotation.Transactional;
 /**
  * 板块六 导师寄语（MENTOR）业务实现。
  *
- * <p>与其余五个板块的结构性差别（需求 4.7）：<b>没有主表字段值</b>，
- * 全部内容在 {@code arc_mentor_note} 子表，一行一次谈话，只追加不修改不删除（BR-S07）。
+ * <p>与其余五个板块的结构性差别：<b>没有主表字段值</b>，
+ * 全部内容在 {@code arc_mentor_note} 子表，一行一次谈话，只追加不修改不删除。
  * 因此本实现不委托 {@code SectionFormService.save}（它会把字段写进 {@code arc_profile_item}），
  * 但状态机、数据范围、字段定义、校验器、双日志、详情信封沿用同一套公共组件，
  * 保证「同一个状态在不同板块能改」这类偏差不会出现。</p>
@@ -92,7 +92,7 @@ public class MentorSectionServiceImpl implements MentorSectionService {
     public MentorSectionVO detail(Long studentId, String academicYear) {
         String year = AcademicYearUtils.resolve(academicYear);
         CurrentUser user = UserContext.get();
-        // 未持临时授权的管理员没有业务数据权限：返回空视图，与板块一至五一致（需求 2.1）。
+        // 未持临时授权的管理员没有业务数据权限：返回空视图，与板块一至五一致。
         if (!user.canReadBusinessData()) {
             return emptyView(studentId, year);
         }
@@ -116,7 +116,7 @@ public class MentorSectionServiceImpl implements MentorSectionService {
             }
         }
 
-        // 时间线按 talkDate 倒序；同日用 createdAt / id 兜底，保证顺序稳定（需求 4.7）。
+        // 时间线按 talkDate 倒序；同日用 createdAt / id 兜底，保证顺序稳定。
         List<ArcMentorNote> rows = profile == null ? List.of() : notes.selectList(
                 Wrappers.<ArcMentorNote>lambdaQuery()
                         .eq(ArcMentorNote::getProfileId, profile.getId())
@@ -290,7 +290,7 @@ public class MentorSectionServiceImpl implements MentorSectionService {
             throw new BusinessException(ResultCode.DATA_SCOPE_DENIED, "无权对该谈话记录提交反馈");
         }
         if (note.getFeedbackAt() != null) {
-            // 提交后锁定，不随板块重提解锁（需求 4.7）。
+            // 提交后锁定，不随板块重提解锁。
             throw new BusinessException(ResultCode.STATE_CONFLICT, "该条谈话已反馈，不可重复提交");
         }
         String feedback = dto.getFeedback() == null ? null : dto.getFeedback().trim();
@@ -307,7 +307,7 @@ public class MentorSectionServiceImpl implements MentorSectionService {
             }
         }
 
-        // 只 set 反馈相关三列：BR-S07 要求记录只追加不修改，用 updateById 会重写整行，
+        // 只 set 反馈相关三列：记录只追加不修改，用 updateById 会重写整行，
         // 一旦将来有人给别的列加了默认值就会把历史内容改掉。
         LocalDateTime now = LocalDateTime.now();
         notes.update(null, Wrappers.<ArcMentorNote>lambdaUpdate()
@@ -339,7 +339,7 @@ public class MentorSectionServiceImpl implements MentorSectionService {
 
     /**
      * 逐字段校验：类型/长度/枚举全部走 {@code arc_field_def.validator} 对应的校验器，
-     * 与其余板块同一口径（BR-F02），不在本板块复制规则。
+     * 与其余板块同一口径，不在本板块复制规则。
      */
     private void validateValues(Map<String, ArcFieldDef> defs, Map<String, Object> values) {
         for (Map.Entry<String, Object> entry : values.entrySet()) {
@@ -440,7 +440,7 @@ public class MentorSectionServiceImpl implements MentorSectionService {
         return vo;
     }
 
-    /** 仅在 RETURNED 时回填最近一次退回理由（BR-S04），与其余板块一致。 */
+    /** 仅在 RETURNED 时回填最近一次退回理由，与其余板块一致。 */
     private void attachReviewTrace(MentorSectionVO vo, ArcProfile profile) {
         if (profile == null || !ProfileStatusEnum.RETURNED.name().equals(vo.getStatus())) {
             return;

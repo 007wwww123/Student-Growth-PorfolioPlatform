@@ -3,7 +3,7 @@ package com.college.growth.common.profile.service;
 import com.college.growth.common.profile.vo.PendingFieldVO;
 
 /**
- * 待确认区处理（BR-F06），六个板块共用。
+ * 待确认区处理，六个板块共用。
  *
  * <p>STU_CFM 类字段由学生修改后进 {@code pending_*}：确认则替换正式值，
  * 驳回则丢弃新值、保留旧值。两种处理都要写变更日志与审计，

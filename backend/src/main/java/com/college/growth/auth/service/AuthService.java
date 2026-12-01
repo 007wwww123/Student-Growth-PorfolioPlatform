@@ -19,16 +19,16 @@ import org.slf4j.LoggerFactory;
 import org.springframework.stereotype.Service;
 
 /**
- * 登录、会话信息、改密与登出（F-01）。
+ * 登录、会话信息、改密与登出。
  *
  * <p>四条规则：</p>
  * <ol>
  *   <li>账号不存在与密码错误返回同一个 {@code EC-40104}，前端不区分，避免枚举账号；</li>
  *   <li>停用账号返回 {@code EC-40105}；连续 5 次密码错误锁定 30 分钟，
- *       锁定期间即使密码正确也返回 {@code EC-40103} 并给出解锁时间（BR-A03 / AC-002）；</li>
- *   <li>首次登录（新建账号、管理员重置）必须改密，改密前只能访问改密接口
- *       （BR-A04 / AC-004），由 {@code JwtAuthFilter} 与令牌里的 {@code mcp} 位共同拦截；</li>
- *   <li>改密成功后令牌版本号加一，旧令牌在下一次请求即失效（BR-A06），
+ *       锁定期间即使密码正确也返回 {@code EC-40103} 并给出解锁时间；</li>
+ *   <li>首次登录（新建账号、管理员重置）必须改密，改密前只能访问改密接口，
+ *       由 {@code JwtAuthFilter} 与令牌里的 {@code mcp} 位共同拦截；</li>
+ *   <li>改密成功后令牌版本号加一，旧令牌在下一次请求即失效，
  *       同时签发新令牌让当前设备继续可用。</li>
  * </ol>
  */
@@ -37,7 +37,7 @@ public class AuthService {
 
     private static final Logger log = LoggerFactory.getLogger(AuthService.class);
 
-    /** 连续失败达到该次数即锁定（BR-A03）。 */
+    /** 连续失败达到该次数即锁定。 */
     static final int MAX_FAILED_ATTEMPTS = 5;
 
     /** 锁定时长（分钟）。 */
@@ -89,7 +89,7 @@ public class AuthService {
             throw new BusinessException(ResultCode.ACCOUNT_DISABLED);
         }
 
-        // 锁定判定必须在密码校验之前：锁定期间密码正确同样拒绝（BR-A03）
+        // 锁定判定必须在密码校验之前：锁定期间密码正确同样拒绝
         ensureNotLocked(user);
 
         if (!passwordHasher.matches(dto.getPassword(), user.getPasswordHash())) {
@@ -118,7 +118,7 @@ public class AuthService {
     }
 
     /**
-     * 修改本人密码（F-01 / 7.2 {@code auth:password:self}）。
+     * 修改本人密码（{@code auth:password:self}）。
      *
      * <p>改密成功后递增令牌版本号：其它设备上的旧令牌立即失效，当前设备拿到新令牌。
      * 返回结构与登录一致，前端直接覆盖本地会话即可。</p>

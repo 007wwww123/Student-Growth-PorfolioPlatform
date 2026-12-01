@@ -44,7 +44,7 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 /**
- * 变更记录与申诉（F-18 / AC-070）。
+ * 变更记录与申诉。
  *
  * <p>可见范围：学生本人、辅导员本班、管理员（`archive:change:read`）。
  * 申诉复用 {@code sys_approval} 的 APPEAL 类型，COU 只能处理本班学生的申诉。</p>

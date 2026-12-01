@@ -1,7 +1,7 @@
 import { request } from './http'
 import type { PageResult } from './types'
 
-/** 变更记录与申诉（F-18）。 */
+/** 变更记录与申诉。 */
 
 export interface ChangeLog {
   id: number

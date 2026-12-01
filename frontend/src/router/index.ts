@@ -172,7 +172,7 @@ const router = createRouter({
       path: '/change-password',
       name: 'change-password',
       component: () => import('@/views/ChangePasswordView.vue'),
-      // 登录后即可访问：首次登录未改密的账号只能停在这里（BR-A04）
+      // 登录后即可访问：首次登录未改密的账号只能停在这里
       meta: { title: '修改密码' },
     },
     {
@@ -205,7 +205,7 @@ router.beforeEach((to) => {
   }
 
   /**
-   * 首次登录未改密（BR-A04 / AC-004）：除改密页外一律拦回。
+   * 首次登录未改密：除改密页外一律拦回。
    *
    * <p>服务端同样有拦截（EC-40305），前端这层只是别让用户点了必然失败；
    * 改密成功后 {@code saveSession} 会把标记清掉，守卫随即放行。</p>
@@ -239,7 +239,7 @@ router.beforeEach((to) => {
 
   /**
    * 无临时授权的管理员（{@code tempGrant=false}）默认没有业务数据权限：
-   * 看板与待审列表返回 EC-40302，板块详情只回空视图（需求 2.1）。
+   * 看板与待审列表返回 EC-40302，板块详情只回空视图。
    *
    * <p>菜单里这些项已按授权隐藏，这里必须同步兜住「手输 URL / 收藏夹」的路径，
    * 否则隐藏菜单只是掩耳盗铃。唯一可用的页面是字段权限配置，直接送过去。</p>

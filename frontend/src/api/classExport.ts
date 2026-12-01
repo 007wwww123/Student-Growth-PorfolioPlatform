@@ -1,7 +1,7 @@
 import { request } from './http'
 import type { ExportTask } from './export'
 
-/** 班级 Excel 与敏感列审批（F-13）。 */
+/** 班级 Excel 与敏感列审批。 */
 
 export interface ClassExportApproval {
   id: number

@@ -1,7 +1,7 @@
 package com.college.growth.common.field;
 
 /**
- * 字段来源与可编辑性（需求文档 4.1.2）。
+ * 字段来源与可编辑性。
  *
  * <p>来源码写入 {@code arc_field_def.source}，是「谁能改这个字段」的默认依据；
  * 字段定义里的 {@code editable_roles} 可在其基础上收窄，不允许放宽。</p>
@@ -45,7 +45,7 @@ public enum FieldSourceEnum {
         return counselorEditable;
     }
 
-    /** 是否需要辅导员确认（BR-F06）。 */
+    /** 是否需要辅导员确认。 */
     public boolean requiresConfirmation() {
         return this == STU_CFM;
     }

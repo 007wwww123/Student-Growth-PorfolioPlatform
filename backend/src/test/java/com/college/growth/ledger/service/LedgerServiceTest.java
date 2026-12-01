@@ -39,10 +39,10 @@ import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
 
 /**
- * 班级台账单测（F-07 / AC-020）。
+ * 班级台账单测。
  *
  * <p>重点覆盖三类风险：数据范围只能在服务端收口（辅导员越权班级必须 403）、
- * 筛选口径与计数必须同源（AC-020 的「筛出 5 份、计数 5」）、
+ * 筛选口径与计数必须同源（的「筛出 5 份、计数 5」）、
  * 未建档行与分页边界不能抛异常。SQL 本身的语法与联合查询由真库联调覆盖。</p>
  */
 @ExtendWith(MockitoExtension.class)
@@ -137,7 +137,7 @@ class LedgerServiceTest {
     }
 
     @Test
-    @DisplayName("AC-020：筛选待审核时 count 与列表行数一致（5 份）")
+    @DisplayName("筛选待审核时 count 与列表行数一致（5 份）")
     void tasksCountMatchesSubmittedRows() {
         UserContext.set(new CurrentUser(COUNSELOR_ID, UserRoleEnum.COU, false));
         when(ledgerMapper.countTasks(YEAR, COUNSELOR_ID, null, "SUBMITTED", null)).thenReturn(5L);

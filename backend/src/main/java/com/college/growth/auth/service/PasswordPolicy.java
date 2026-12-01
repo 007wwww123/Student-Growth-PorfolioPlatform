@@ -4,14 +4,14 @@ import com.college.growth.common.exception.BusinessException;
 import com.college.growth.common.result.ResultCode;
 
 /**
- * 密码强度规则（BR-A02 / EC-42204）。
+ * 密码强度规则。
  *
  * <p>规则只有一份：账号开通、管理员重置、本人改密三处都调用这里。
  * 之前规则写在 {@code AccountServiceImpl} 里，改密接口再抄一遍就会出现
  * 「管理员设得进去、用户改不进去」这类不一致。</p>
  *
  * <p>规则：长度 8–20，且大写字母、小写字母、数字、符号四类中至少满足三类。
- * 不做字典校验（需求未要求），也不在日志里输出密码。</p>
+ * 不做字典校验，也不在日志里输出密码。</p>
  */
 public final class PasswordPolicy {
 

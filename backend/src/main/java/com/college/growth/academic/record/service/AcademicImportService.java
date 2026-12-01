@@ -6,7 +6,7 @@ import com.college.growth.importer.vo.ImportTaskVO;
 import java.util.List;
 import org.springframework.web.multipart.MultipartFile;
 
-/** 成绩/证书导入（F-10 / AC-033–035）。 */
+/** 成绩/证书导入。 */
 public interface AcademicImportService {
 
     byte[] rankTemplate();

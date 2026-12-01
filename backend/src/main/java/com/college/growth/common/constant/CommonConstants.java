@@ -11,7 +11,7 @@ public final class CommonConstants {
     /** 链路追踪号响应头。 */
     public static final String TRACE_ID_HEADER = "X-Trace-Id";
 
-    /** 档案板块数量，固定为六块（需求文档 2.2：六板块全部 APPROVED 才算完成）。 */
+    /** 档案板块数量，固定为六块（六板块全部 APPROVED 才算完成）。 */
     public static final int SECTION_COUNT = 6;
 
     /** 逻辑删除标记：未删除。 */

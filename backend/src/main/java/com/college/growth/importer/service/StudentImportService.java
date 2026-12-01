@@ -6,7 +6,7 @@ import com.college.growth.importer.vo.ImportTaskVO;
 import java.util.List;
 import org.springframework.web.multipart.MultipartFile;
 
-/** 学生批量导入（F-09 / S-2）：模板、预览、执行、回执。 */
+/** 学生批量导入：模板、预览、执行、回执。 */
 public interface StudentImportService {
 
     byte[] template();

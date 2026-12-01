@@ -38,16 +38,16 @@ public class ArcProfile {
     /** 状态，取值见 {@code ProfileStatusEnum}。 */
     private String status;
 
-    /** 六板块是否全部 APPROVED（BR-S10），由审核流程维护，禁止前端计算。 */
+    /** 六板块是否全部 APPROVED，由审核流程维护，禁止前端计算。 */
     private Boolean completed;
 
     /** 完成度百分比：已填必填项 / 必填项总数，只统计启用字段。 */
     private BigDecimal completeness;
 
-    /** 提交次数（BR-S05）。 */
+    /** 提交次数。 */
     private Integer submitCount;
 
-    /** 撤回次数，全生命周期上限 1（BR-S06）。 */
+    /** 撤回次数，全生命周期上限 1。 */
     private Integer withdrawCount;
 
     /** 最近一次审核人。 */

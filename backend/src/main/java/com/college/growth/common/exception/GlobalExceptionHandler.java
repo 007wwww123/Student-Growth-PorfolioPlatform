@@ -23,7 +23,7 @@ import org.springframework.web.servlet.resource.NoResourceFoundException;
 /**
  * 全局异常处理。
  *
- * <p>统一把异常映射为「HTTP 状态码 + 业务码」的组合（需求文档 6.1）：
+ * <p>统一把异常映射为「HTTP 状态码 + 业务码」的组合：
  * 参数类异常返回 400，字段校验返回 422，业务规则冲突返回 409，未捕获异常返回 500 并记录 traceId。</p>
  */
 @RestControllerAdvice

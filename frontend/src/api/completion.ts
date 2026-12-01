@@ -2,7 +2,7 @@ import { request } from './http'
 import type { CompletionRefreshResult, CompletionStatus } from './types'
 
 /**
- * 完成标记接口（BR-S10）。
+ * 完成标记接口。
  *
  * <p>「六板块是否全部完成」由服务端判定并以 {@code arc_profile.completed} 落库，
  * 前端只读展示，不要在前端按 status 数组再数一遍。</p>

@@ -5,7 +5,7 @@ import java.time.LocalDateTime;
 import lombok.Data;
 
 /**
- * 时间线上的一条谈话记录（需求 4.7）。
+ * 时间线上的一条谈话记录。
  *
  * <p>学生端与辅导员端共用本 VO，但字段按角色裁剪：</p>
  * <ul>
@@ -15,7 +15,7 @@ import lombok.Data;
  * </ul>
  *
  * <p>裁剪发生在服务端组装 VO 时，不是前端隐藏——响应体里根本没有这两个键，
- * 抓包也拿不到内部备注（需求 7.x 与 AC-040）。</p>
+ * 抓包也拿不到内部备注。</p>
  */
 @Data
 public class MentorNoteVO {

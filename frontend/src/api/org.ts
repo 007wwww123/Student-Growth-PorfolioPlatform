@@ -1,7 +1,7 @@
 import { request } from './http'
 import type { SessionUser } from './types'
 
-/** 组织架构（F-02）接口与视图类型。 */
+/** 组织架构接口与视图类型。 */
 
 export interface OrgCollege {
   id: number

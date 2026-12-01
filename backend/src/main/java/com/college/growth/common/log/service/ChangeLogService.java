@@ -14,7 +14,7 @@ import org.springframework.stereotype.Service;
  * 档案变更日志写入入口（物理表 {@code arc_change_log}）。
  *
  * <p>字段修改、状态流转、审核、敏感字段查看都经本类写日志，保证六板块与审核模块
- * 用的是同一套「谁、何时、把什么改成了什么」（BR-S11：必须与业务同一事务，
+ * 用的是同一套「谁、何时、把什么改成了什么」（必须与业务同一事务，
  * 因此本类不自己开事务，由调用方的事务传播）。</p>
  */
 @Service
@@ -29,7 +29,7 @@ public class ChangeLogService {
     /** 日志业务类型：审核或敏感字段查看。 */
     public static final String BIZ_REVIEW = "REVIEW";
 
-    /** 日志业务类型：毕业归档（S-1-11，六板块批量转 LOCKED）。 */
+    /** 日志业务类型：毕业归档（六板块批量转 LOCKED）。 */
     public static final String BIZ_ARCHIVE = "ARCHIVE";
 
     /** 操作来源：页面。 */
@@ -103,7 +103,7 @@ public class ChangeLogService {
     /**
      * 取最近一次「退回」留痕。
      *
-     * <p>退回理由不单独建列，就存在状态流转日志的 {@code reason} 里（BR-S04：理由对学生可见，
+     * <p>退回理由不单独建列，就存在状态流转日志的 {@code reason} 里（理由对学生可见，
      * 且必须与状态变更同事务）。详情接口靠本方法把理由带回前端，六个板块共用。</p>
      *
      * @param profileId 板块实例 ID

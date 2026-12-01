@@ -9,7 +9,7 @@ import org.slf4j.LoggerFactory;
 /**
  * 字段校验参数（对应 {@code arc_field_def.rule_json}）。
  *
- * <p>校验规则必须由配置驱动（BR-F02）：同一个校验器可以服务多个字段，
+ * <p>校验规则必须由配置驱动：同一个校验器可以服务多个字段，
  * 差异只体现在这里，不在代码里写 {@code if ("basic.name".equals(code))}。</p>
  */
 public final class FieldRule {

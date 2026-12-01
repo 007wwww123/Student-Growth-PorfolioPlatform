@@ -35,7 +35,7 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 /**
- * 完成标记实现（BR-S10）。
+ * 完成标记实现。
  *
  * <p>判定按「板块编码去重后的集合」计算，而不是数记录条数：唯一键保证一个板块只有一条，
  * 但历史数据里出现过重复建档，按条数统计会把五块误判成六块。</p>

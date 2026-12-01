@@ -24,7 +24,7 @@ import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
 
 /**
- * 账号管理接口（F-03 / AC-006）。
+ * 账号管理接口。
  *
  * <p>所有接口都要求管理员权限点；学生账号按学号与 ID 绑定，不能通过本接口伪造。</p>
  */

@@ -1,9 +1,9 @@
 package com.college.growth.common.enums;
 
 /**
- * 平台三类角色（需求文档 2.1）。
+ * 平台三类角色。
  *
- * <p>角色决定字段级可见与可编辑（BR-F01）。管理员只管系统、配置与权限，
+ * <p>角色决定字段级可见与可编辑。管理员只管系统、配置与权限，
  * 默认不具备业务数据权限，因此不出现在任何字段的 {@code visible_roles} 中。</p>
  */
 public enum UserRoleEnum {

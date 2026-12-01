@@ -49,10 +49,10 @@ import org.springframework.beans.factory.annotation.Value;
 import org.springframework.stereotype.Service;
 
 /**
- * 单人档案 PDF 导出实现（F-12）。
+ * 单人档案 PDF 导出实现。
  *
  * <p>同步生成：任务创建后立即渲染落盘，状态置 SUCCESS；下载有效期为 24 小时。
- * 学生导出要求六板块全部 APPROVED/LOCKED（AC-042），辅导员可在任意状态导出。</p>
+ * 学生导出要求六板块全部 APPROVED/LOCKED，辅导员可在任意状态导出。</p>
  *
  * <p>渲染内容不含身份证号、导师内部备注、学生不可见的重大事件备忘，
  * 避免在导出文件中保留内部/高敏字段（7.5 安全禁止项）。</p>

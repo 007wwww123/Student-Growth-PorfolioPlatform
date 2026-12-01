@@ -13,7 +13,7 @@ import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
 
 /**
- * 完成标记接口（BR-S10）。
+ * 完成标记接口。
  *
  * <p>路径不放在 {@code /sections/{code}} 之下：完成标记是「学生 × 学年」级别的结论，
  * 不属于任何一个板块，挂在板块下会让前端误以为每个板块各有一份标记。</p>

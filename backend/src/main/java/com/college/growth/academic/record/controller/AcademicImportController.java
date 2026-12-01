@@ -21,7 +21,7 @@ import org.springframework.web.bind.annotation.RestController;
 import org.springframework.web.multipart.MultipartFile;
 
 /**
- * 成绩/证书导入接口（F-10 / AC-033–035）。
+ * 成绩/证书导入接口。
  *
  * <p>模板 → 预览 → 执行 → 回执；成绩按学生+学期覆盖，证书以 PENDING 入库。</p>
  */

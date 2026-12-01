@@ -11,7 +11,7 @@ public final class ReviewConstants {
     /** 接口基础路径：审核与六个板块解耦，路径上只带板块编码。 */
     public static final String API_BASE_PATH = "/review";
 
-    /** 退回理由最小长度（BR-S04）。 */
+    /** 退回理由最小长度。 */
     public static final int REASON_MIN_LENGTH = 10;
 
     /** 审核意见最大长度，与 arc_change_log.reason 列宽一致。 */

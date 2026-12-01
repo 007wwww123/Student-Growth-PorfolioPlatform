@@ -3,7 +3,7 @@ package com.college.growth.common.enums;
 /**
  * 六大档案板块。
  *
- * <p>编码与需求文档 4.2–4.7 的板块代号一致，同时作为 {@code arc_profile.section_code}
+ * <p>编码与板块代号一致，同时作为 {@code arc_profile.section_code}
  * 的取值、字段编码前缀与接口路径段使用，全平台不得出现第二套叫法。</p>
  */
 public enum SectionCodeEnum {

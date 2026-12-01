@@ -19,7 +19,7 @@ import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
 
 /**
- * 班级 Excel 与敏感列审批接口（F-13 / AC-044）。
+ * 班级 Excel 与敏感列审批接口。
  *
  * <p>COU 导出本班；含手机号/身份证号时必须先申请并获批。审批人需
  * {@code export:sensitive:approve}，不能审批本人申请。</p>

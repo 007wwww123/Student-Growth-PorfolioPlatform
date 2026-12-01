@@ -9,7 +9,7 @@ import org.apache.ibatis.annotations.Param;
  *
  * <p>明细列表刻意手写 count 与 list 两条语句：列表的 FROM 是 {@code arc_profile}
  * 与「未建档学生」的 UNION ALL，MyBatis-Plus 的分页插件会自己派生 count SQL，
- * 在 UNION 场景下容易数错行（尤其是未建档行），而 AC-020 要求「筛出几行，计数就是几」。
+ * 在 UNION 场景下容易数错行（尤其是未建档行），而要求「筛出几行，计数就是几」。
  * 两条语句共用同一段 WHERE 片段，从结构上保证计数与行集同源。</p>
  */
 @Mapper
@@ -26,7 +26,7 @@ public interface LedgerMapper {
                                               @Param("counselorId") Long counselorId);
 
     /**
-     * 统计台账明细行数（AC-020：与列表使用同一过滤条件）。
+     * 统计台账明细行数（与列表使用同一过滤条件）。
      *
      * @param academicYear 学年
      * @param counselorId  辅导员 ID，非空时只统计其带班

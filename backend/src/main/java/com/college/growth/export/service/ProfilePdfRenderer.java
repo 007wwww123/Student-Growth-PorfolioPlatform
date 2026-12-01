@@ -19,7 +19,7 @@ import org.springframework.beans.factory.annotation.Value;
 import org.springframework.stereotype.Component;
 
 /**
- * 单人档案 PDF 渲染（F-12 / AC-041–043）。
+ * 单人档案 PDF 渲染。
  *
  * <p>使用 PDFBox 直接绘制：标题、六板块字段、已认定证书/竞赛、五项水印
  * （姓名、学号、导出人、时间、「仅供内部使用」）。中文字体通过

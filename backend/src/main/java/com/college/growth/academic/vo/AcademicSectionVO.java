@@ -31,6 +31,6 @@ public class AcademicSectionVO {
 
     private List<FieldMetaVO> fieldMeta;
 
-    /** 是否可编辑：由来源标记、角色、状态三层同时判定（BR-F01）。 */
+    /** 是否可编辑：由来源标记、角色、状态三层同时判定。 */
     private Boolean editable;
 }

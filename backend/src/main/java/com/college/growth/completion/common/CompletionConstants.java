@@ -1,7 +1,7 @@
 package com.college.growth.completion.common;
 
 /**
- * 完成标记域常量（BR-S10）。
+ * 完成标记域常量。
  *
  * <p>「六板块是否全部完成」是一个派生标记，写入 {@code arc_profile.completed}。
  * 判定口径、触发时机、审计动作三项都收口在本包，其他模块只允许调用

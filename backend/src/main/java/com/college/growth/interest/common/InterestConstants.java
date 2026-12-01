@@ -3,11 +3,11 @@ package com.college.growth.interest.common;
 /**
  * 兴趣特长板块常量。
  *
- * <p>板块编码、字段前缀、接口路径三者必须与需求文档保持一致，其他位置不得硬编码字符串。</p>
+ * <p>板块编码、字段前缀、接口路径三者必须保持一致，其他位置不得硬编码字符串。</p>
  */
 public final class InterestConstants {
 
-    /** 板块编码，取自需求文档 4.4，写入 arc_profile.section_code。 */
+    /** 板块编码，写入 arc_profile.section_code。 */
     public static final String SECTION_CODE = "INTEREST";
 
     /** 板块中文名称。 */

@@ -2,7 +2,7 @@
 -- 脚本 28：归档解冻审批 + MENTOR 更正字段（B-6）
 --
 -- 解冻复用 sys_approval(UNFREEZE)，不新增表；MENTOR 归档后只追加更正记录，
--- 不覆盖原文（BR-S07），因此新增 corrects_note_id / correction_reason。
+-- 不覆盖原文，因此新增 corrects_note_id / correction_reason。
 -- 幂等。
 -- =====================================================================
 

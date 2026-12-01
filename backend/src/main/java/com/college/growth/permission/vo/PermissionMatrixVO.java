@@ -12,6 +12,6 @@ import lombok.Data;
 @Data
 public class PermissionMatrixVO {
 
-    /** 板块顺序与需求文档 4.2–4.7 一致。 */
+    /** 板块顺序固定为六板块。 */
     private List<SectionPermissionVO> sections;
 }

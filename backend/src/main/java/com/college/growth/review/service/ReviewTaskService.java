@@ -4,7 +4,7 @@ import com.college.growth.common.result.PageResult;
 import com.college.growth.review.vo.ReviewTaskVO;
 
 /**
- * 待审列表查询（S-1-06），六个板块共用。
+ * 待审列表查询，六个板块共用。
  *
  * <p>数据范围：辅导员只能看到自己带班学生的板块，管理员需持临时授权才能查看；
  * 越权一律返回 {@code EC-40302}，不返回「空列表」——空列表会被误读成「没有待办」。</p>

@@ -1,6 +1,6 @@
 import { request } from './http'
 
-/** 字段定义配置（F-04 / AC-007）接口与视图类型。 */
+/** 字段定义配置接口与视图类型。 */
 
 export interface FieldOptionItem {
   value: string

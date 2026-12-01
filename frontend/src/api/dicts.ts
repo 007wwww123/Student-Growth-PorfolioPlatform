@@ -1,6 +1,6 @@
 import { request } from './http'
 
-/** 数据字典（F-15）。 */
+/** 数据字典。 */
 
 export interface DictItem {
   id: number

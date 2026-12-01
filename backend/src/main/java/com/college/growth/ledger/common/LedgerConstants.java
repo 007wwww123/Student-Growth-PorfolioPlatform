@@ -1,7 +1,7 @@
 package com.college.growth.ledger.common;
 
 /**
- * 班级台账常量（F-07 / AC-020）。
+ * 班级台账常量。
  *
  * <p>台账是纯读能力：所有数字来自 {@code arc_profile} 与 {@code stu_student}，
  * 不写库、不重算 {@code arc_profile.completed}。完成口径直接读该标记，

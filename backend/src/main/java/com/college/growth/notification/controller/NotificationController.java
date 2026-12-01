@@ -11,7 +11,7 @@ import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
 
-/** 站内通知（S-1-05/07）。 */
+/** 站内通知。 */
 @RestController
 @RequestMapping("/notifications")
 public class NotificationController {

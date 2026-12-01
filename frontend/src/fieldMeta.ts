@@ -117,7 +117,7 @@ export function formatValue(value: unknown): string {
 }
 
 /**
- * 待确认值条目（BR-F06）。
+ * 待确认值条目。
  *
  * 学生改动「需辅导员确认」的字段后，新值进入待确认区，对外仍显示旧值。
  */

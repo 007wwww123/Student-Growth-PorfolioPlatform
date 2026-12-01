@@ -4,7 +4,7 @@ import java.util.List;
 import lombok.Data;
 
 /**
- * 某学生某学年的完成标记（BR-S10）。
+ * 某学生某学年的完成标记。
  *
  * <p>审核详情页用它回答两个问题：「这名学生六板块走到哪一步」「能不能毕业归档」。
  * 标记本身以 {@code arc_profile.completed} 为真源，本 VO 只是把它连同逐板块状态一起摊开，

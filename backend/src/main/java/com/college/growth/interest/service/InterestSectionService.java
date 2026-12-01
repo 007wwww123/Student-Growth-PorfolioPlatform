@@ -20,7 +20,7 @@ public interface InterestSectionService {
     InterestSectionVO detail(Long studentId, String academicYear);
 
     /**
-     * 保存草稿（S-1-04）。
+     * 保存草稿。
      *
      * @param studentId 学生 ID
      * @param dto       待保存的字段值
@@ -28,7 +28,7 @@ public interface InterestSectionService {
     void save(Long studentId, InterestSectionSaveDTO dto);
 
     /**
-     * 提交板块（S-1-05）。
+     * 提交板块。
      *
      * @param studentId    学生 ID
      * @param academicYear 学年

@@ -7,13 +7,13 @@ import type { ArchiveCandidate, ArchiveResult } from '@/api/types'
 import { DEMO_ACADEMIC_YEAR, currentAcademicYear } from '@/sectionMeta'
 
 /**
- * 毕业归档（S-1-11）。
+ * 毕业归档。
  *
  * <p>页面的核心不是「点按钮」，而是让辅导员在点之前看清每个人的六板块完成情况。
  * 归档是终态：六板块转 LOCKED 后任何角色都不能再改内容，所以确认动作单独一步，
  * 且只允许勾选「可归档」的人。</p>
  *
- * <p>整批语义：名单内只要有一人未完成，整批都不执行（EX-12），
+ * <p>整批语义：名单内只要有一人未完成，整批都不执行，
  * 结果区直接给出未完成清单，辅导员补齐后再提交。</p>
  */
 const YEARS = Array.from(new Set([DEMO_ACADEMIC_YEAR, currentAcademicYear()]))
@@ -275,7 +275,7 @@ onMounted(load)
       </header>
 
       <p v-if="result.rejected" class="result__notice">
-        名单中有 {{ result.students.length }} 人存在未完成板块，按整批拒绝规则未归档任何人（EX-12）。
+        名单中有 {{ result.students.length }} 人存在未完成板块，按整批拒绝规则未归档任何人。
         请补齐后重新提交。
       </p>
       <p v-else class="result__notice result__notice--ok">

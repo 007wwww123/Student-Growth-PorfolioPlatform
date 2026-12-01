@@ -1,7 +1,7 @@
 package com.college.growth.common.field;
 
 /**
- * 字段类型与存储映射（需求文档 4.1.1）。
+ * 字段类型与存储映射。
  *
  * <p>类型决定落库列：文本类写 {@code value_text}，JSON 类写 {@code value_json}。
  * 新增类型必须同时更新本枚举与前端控件映射，禁止在 Service 里用字符串判断类型。</p>

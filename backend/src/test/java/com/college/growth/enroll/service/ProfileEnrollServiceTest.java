@@ -43,7 +43,7 @@ import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
 
 /**
- * 批量建档单测（S-1-01 / EX-01）。
+ * 批量建档单测。
  *
  * <p>重点验证三件事：写权限按班级判定、已存在板块不重复创建、重复执行不产生副作用。
  * 逐条插入的具体 SQL 由真库联调验证，这里只验证「插了几条、插的是哪几块」。</p>
@@ -173,7 +173,7 @@ class ProfileEnrollServiceTest {
     }
 
     @Test
-    @DisplayName("建档：已存在板块跳过，只补缺的部分（EX-01）")
+    @DisplayName("建档：已存在板块跳过，只补缺的部分")
     void batchCreateSkipsExistingSections() {
         when(orgClassMapper.selectList(any())).thenReturn(List.of(orgClass("RJ2401", "软件2401", COUNSELOR_ID)));
         when(studentMapper.selectList(any())).thenReturn(List.of(student(1001L, "2024010101", "李明", "RJ2401")));

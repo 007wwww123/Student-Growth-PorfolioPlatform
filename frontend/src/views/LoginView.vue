@@ -7,7 +7,7 @@ import { saveSession } from '@/auth/session'
 import { DEMO_ACCOUNTS } from '@/auth/accounts'
 
 /**
- * 登录页（S-1-02）。
+ * 登录页。
  *
  * <p>只做两件事：把账号密码交给后端，把返回的令牌存进会话。
  * 角色、数据范围、字段权限都不在这里判断——前端算出来的角色不能作为权限依据。</p>
@@ -40,7 +40,7 @@ async function onSubmit(): Promise<void> {
   try {
     const result = await login(username.value.trim(), password.value)
     saveSession(result.token, result.user)
-    // 首次登录（初始密码）先走改密，改完再回原页面（BR-A04 / AC-004）
+    // 首次登录（初始密码）先走改密，改完再回原页面
     if (result.mustChangePassword || result.user.mustChangePassword) {
       await router.replace({ name: 'change-password' })
       return

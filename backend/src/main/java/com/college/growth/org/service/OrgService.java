@@ -9,7 +9,7 @@ import com.college.growth.org.vo.MajorVO;
 import com.college.growth.org.vo.OrgOptionsVO;
 import java.util.List;
 
-/** 组织架构维护（F-02）：学院、专业、班级与辅导员绑定。 */
+/** 组织架构维护：学院、专业、班级与辅导员绑定。 */
 public interface OrgService {
 
     List<CollegeVO> colleges();

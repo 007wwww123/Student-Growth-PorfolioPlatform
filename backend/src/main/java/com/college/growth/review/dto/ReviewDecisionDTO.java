@@ -7,7 +7,7 @@ import lombok.Data;
  * 审核结论入参。
  *
  * <p>通过时用 {@code comment}（可空），退回时用 {@code reason}（必填且不少于 10 字）。
- * 长度在 Service 里按需求文档校验，以便返回 {@code EC-42203} 而不是通用的参数错误。</p>
+ * 长度在 Service 里按区间校验，以便返回 {@code EC-42203} 而不是通用的参数错误。</p>
  */
 @Data
 public class ReviewDecisionDTO {

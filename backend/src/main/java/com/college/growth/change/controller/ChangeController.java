@@ -16,7 +16,7 @@ import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
 
 /**
- * 变更记录与申诉接口（F-18 / AC-070）。
+ * 变更记录与申诉接口。
  *
  * <p>学生看本人、辅导员看本班、管理员看全部；申诉由 COU 处理，管理员兜底。</p>
  */

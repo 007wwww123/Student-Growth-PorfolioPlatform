@@ -5,7 +5,7 @@ import com.college.growth.config.field.vo.FieldConfigMetaVO;
 import com.college.growth.config.field.vo.FieldDefVO;
 import java.util.List;
 
-/** 字段定义配置（F-04 / AC-007）：增删改、必填开关、启停与元数据。 */
+/** 字段定义配置：增删改、必填开关、启停与元数据。 */
 public interface FieldDefAdminService {
 
     List<FieldDefVO> list(String sectionCode);

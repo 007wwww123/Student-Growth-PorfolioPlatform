@@ -16,7 +16,7 @@ import org.springframework.web.filter.OncePerRequestFilter;
 /**
  * 链路追踪过滤器：为每个请求生成 traceId，写入 MDC 与响应头。
  *
- * <p>异常响应体中的 traceId 与日志中的 traceId 一致，便于按错误号定位问题（需求文档 6.1 EC-50001）。</p>
+ * <p>异常响应体中的 traceId 与日志中的 traceId 一致，便于按错误号定位问题（EC-50001）。</p>
  */
 @Component
 @Order(Ordered.HIGHEST_PRECEDENCE)

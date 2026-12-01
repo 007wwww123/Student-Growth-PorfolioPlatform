@@ -20,7 +20,7 @@ import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
 
 /**
- * 学业成果接口（F-10 / 4.8 / 4.9）。
+ * 学业成果接口。
  *
  * <p>学生维护本人证书/竞赛，COU 认定；成绩轨迹只读。</p>
  */

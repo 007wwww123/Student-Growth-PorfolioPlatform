@@ -11,12 +11,12 @@ import java.util.Set;
 /**
  * 职业规划板块工具方法。
  *
- * <p>单字段的长度与枚举由 {@code arc_field_def.validator} 对应校验器执行（BR-F02）；
+ * <p>单字段的长度与枚举由 {@code arc_field_def.validator} 对应校验器执行；
  * 这里只补「配置缺失时兜底」的跨字段判断。</p>
  */
 public final class CareerSectionUtils {
 
-    /** 发展意向字典值（需求 4.6）。 */
+    /** 发展意向字典值。 */
     private static final Set<String> INTENTION_CODES =
             Set.of("EMPLOY", "POSTGRAD", "OVERSEAS", "STARTUP", "UNDECIDED");
 
@@ -29,14 +29,14 @@ public final class CareerSectionUtils {
     /**
      * 生成板块实例唯一键：板块编码 + 学生 + 学年。
      *
-     * <p>建档时用于判重（S-1-01：已存在则跳过，不重复创建）。</p>
+     * <p>建档时用于判重（已存在则跳过，不重复创建）。</p>
      */
     public static String buildSectionKey(Long studentId, String academicYear) {
         return CareerConstants.SECTION_CODE + ":" + studentId + ":" + academicYear;
     }
 
     /**
-     * 判断是否为毕业学年，用于 career 板块的一次性整体更新校验（BR-S08）。
+     * 判断是否为毕业学年，用于 career 板块的一次性整体更新校验。
      *
      * <p>学年串取「起始年」判定：4 年制入学 2022 级，第 4 学年是 {@code 2025-2026-1/2}，
      * 因此起始年 = 入学年 + 3。原实现用 +4 取到的是第 5 学年，会把毕业学年判成非毕业学年，

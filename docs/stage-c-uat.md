@@ -1,16 +1,18 @@
 # 阶段 C UAT 与上线检查清单
 
-> 记录时间：2026-11-28。状态：工程基线完成，正式 UAT 签字与 200 并发 10 分钟压测未执行。
+> 记录时间：2026-11-28；2026-11-29 复核并订正数字。状态：工程基线完成（五容器、Flyway、CI、200 并发压测均已落地），剩余完整安全扫描、MinIO 备份恢复演练与三方 UAT 签字。
 
 ## 一、环境
 
 | 项 | 值 |
 |---|---|
-| 后端 | `http://127.0.0.1:18080/api` |
-| 前端构建 | `frontend/dist` |
-| 数据库 | MySQL 9.7 @ 127.0.0.1:3307 / `student_growth` |
-| Flyway | V1 baseline，已有库 baseline 0 + V1 幂等执行 |
-| 容器编排 | `docker compose config --quiet` 通过；未启动五容器做端到端 |
+| 后端 | `http://127.0.0.1:8080/api`（compose 的 `growth-backend`）；Nginx 入口 `http://127.0.0.1:80` |
+| 前端构建 | `frontend/dist`，由 `growth-nginx` 托管 |
+| 数据库 | MySQL 8.0.32 @ `127.0.0.1:3306` / `student_growth`（compose 内 `mysql:3306`） |
+| Flyway | V1 baseline + V2 stage-c schema + V3 auth session，全新库自动执行、存量库 baseline 0 后增量 |
+| 容器编排 | 五容器 5/5 healthy（复核时间 2026-11-29） |
+
+> 早期清单在临时后端（18080）与临时库（3307）上执行，本节数字已按当前 compose 基线复核；功能性结论不变。
 
 ## 二、功能 UAT 清单
 
@@ -36,16 +38,16 @@
 
 | 项 | 结果 |
 |---|---|
-| 后端单测 | 249 项，0 失败，2 跳过 |
-| 前端 type-check/check:nav/smoke:mock/build | 全部通过 |
+| 后端单测 | 290 项，0 失败，2 跳过（46 个测试类） |
+| 前端 type-check/check:nav/smoke:mock/build | 全部通过（smoke 96 项断言） |
 | 权限矩阵 13 条 | `scripts/permission-matrix.ps1` 13/13 |
 | 安全冒烟 6 条 | `scripts/security-smoke.ps1` 6/6 |
 | 性能验收（200 并发 10min） | 1,740,392 请求 / 0 失败 / 2,897 QPS / p95 127.8ms |
 | 数据一致性 | 5 项异常均为 0 |
-| Flyway 全新库 | 成功，24 张业务表 + history，48 字段 |
+| Flyway 全新库 | 成功，31 张业务表 + history，主表 51 字段 |
 | Flyway 存量库 | baseline 0 + V1，4 名学生数据保留 |
 | 五容器 compose | 已启动，5/5 healthy；Nginx/MinIO/MySQL/Redis 验证通过 |
-| CI | 已执行通过：backend / frontend / compose-config 三个 job success |
+| CI | 已执行通过：backend / frontend / compose-config / api-drift 四个 job success |
 
 ## 四、未完成 / 需签字
 

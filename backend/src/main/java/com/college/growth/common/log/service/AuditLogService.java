@@ -12,7 +12,7 @@ import org.springframework.stereotype.Service;
  * 系统审计日志写入入口（物理表 {@code sys_audit_log}）。
  *
  * <p>状态流转、审核、敏感字段查看、待确认区确认这些「能力型」操作都写审计，
- * 与 {@link ChangeLogService} 的档案变更日志同时落库（S-1-12）。
+ * 与 {@link ChangeLogService} 的档案变更日志同时落库。
  * 与业务同事务，日志写失败即回滚。</p>
  */
 @Service
@@ -33,10 +33,10 @@ public class AuditLogService {
     /** 业务类型：外部系统数据同步。 */
     public static final String BIZ_IMPORT = "IMPORT";
 
-    /** 业务类型：毕业归档（S-1-11）。 */
+    /** 业务类型：毕业归档。 */
     public static final String BIZ_ARCHIVE = "ARCHIVE";
 
-    /** 业务类型：完成标记重算（BR-S10 派生数据维护）。 */
+    /** 业务类型：完成标记重算（派生数据维护）。 */
     public static final String BIZ_COMPLETION = "COMPLETION";
 
     /** 业务类型：字段编辑权限配置（管理员模式）。 */
@@ -48,7 +48,7 @@ public class AuditLogService {
     /** 业务类型：学业成果（成绩/证书/竞赛）。 */
     public static final String BIZ_ACADEMIC = "ACADEMIC";
 
-    /** 业务类型：导出（F-12）。 */
+    /** 业务类型：导出。 */
     public static final String BIZ_EXPORT = "EXPORT";
 
     /** 业务类型：安全拒绝（越权尝试）。 */

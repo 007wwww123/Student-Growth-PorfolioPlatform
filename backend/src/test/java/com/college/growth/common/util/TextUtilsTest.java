@@ -8,7 +8,7 @@ import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 
 /**
- * 文本规范化规则测试（需求文档 4.1.3 通用校验第 1 条）。
+ * 文本规范化规则测试。
  */
 class TextUtilsTest {
 

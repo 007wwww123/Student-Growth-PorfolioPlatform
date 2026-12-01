@@ -26,7 +26,7 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 /**
- * 待确认区处理实现（BR-F06）。
+ * 待确认区处理实现。
  *
  * <p>权限按「该班现任辅导员」判定，与审核同一套数据范围；学生不能自己确认自己的值，
  * 管理员不参与业务数据修改。确认/驳回都会清空 {@code pending_*}，

@@ -1,7 +1,7 @@
 package com.college.growth.archive.common;
 
 /**
- * 批量归档（S-1-11）模块常量。
+ * 批量归档模块常量。
  *
  * <p>归档是跨板块能力：一个学生六块全部通过后整体转 {@code LOCKED}，
  * 因此与审核、建档一样单独一组路径，不挂在某个板块下。</p>

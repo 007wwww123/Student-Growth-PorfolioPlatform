@@ -20,7 +20,7 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 /**
- * 数据字典（F-15 / AC-008）。
+ * 数据字典。
  *
  * <p>停用不删除：字段 options_json 同步为 disabled=true，Enum/StringList 校验拒绝
  * 新值，历史值仍能按 label 显示。</p>

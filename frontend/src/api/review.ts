@@ -2,13 +2,13 @@ import { request } from './http'
 import type { PageResult, ReviewDecision, ReviewTask, SectionCode } from './types'
 
 /**
- * 审核接口封装（S-1-06 / S-1-07）。
+ * 审核接口封装。
  *
  * <p>审核是跨板块能力，路径为 {@code /review/...}，板块只作为参数出现，
  * 六个板块共用同一套接口，不要按板块复制文件。</p>
  */
 
-/** 退回理由最小长度（BR-S04），与后端 ReviewConstants.REASON_MIN_LENGTH 一致。 */
+/** 退回理由最小长度，与后端 ReviewConstants.REASON_MIN_LENGTH 一致。 */
 export const REASON_MIN_LENGTH = 10
 
 /** 审核意见最大长度，与 arc_change_log.reason 列宽一致。 */
@@ -45,7 +45,7 @@ export function fetchReviewTasks(query: ReviewTaskQuery = {}): Promise<PageResul
 }
 
 /**
- * 审核通过（S-1-07）。
+ * 审核通过。
  *
  * 注意学年在请求体里，不在 query——与板块详情接口的约定不同。
  */
@@ -61,7 +61,7 @@ export function approveSection(
   })
 }
 
-/** 审核退回：理由必填且不少于 10 字，学生可见（BR-S04）。 */
+/** 审核退回：理由必填且不少于 10 字，学生可见。 */
 export function rejectSection(
   code: SectionCode,
   studentId: number,

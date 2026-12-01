@@ -11,7 +11,7 @@ import org.springframework.scheduling.annotation.Scheduled;
 import org.springframework.stereotype.Component;
 
 /**
- * 完成标记定时补偿任务（BR-S10）。
+ * 完成标记定时补偿任务。
  *
  * <p>正常路径上，每个状态流转节点都会重算标记，这里只处理「状态没走状态机」的旁路数据：
  * 学工系统直接改库、批量修数脚本、迁移导入等。它们不会触发业务代码，标记会滞后。</p>

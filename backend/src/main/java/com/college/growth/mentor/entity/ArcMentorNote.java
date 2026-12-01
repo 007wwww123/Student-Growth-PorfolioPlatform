@@ -10,7 +10,7 @@ import lombok.Data;
 /**
  * 导师谈话记录（物理表 {@code arc_mentor_note}）。
  *
- * <p>一行一次谈话，只追加不修改（BR-S07）：除 {@code feedback}/{@code feedbackAt} 外，
+ * <p>一行一次谈话，只追加不修改：除 {@code feedback}/{@code feedbackAt} 外，
  * 本类没有任何更新入口——发现记录有误时追加一条更正记录，而不是改旧行，
  * 否则「学生当年看到的是什么」就再也无法还原。</p>
  */

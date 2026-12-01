@@ -52,7 +52,7 @@ import org.springframework.transaction.support.TransactionTemplate;
 import org.springframework.web.multipart.MultipartFile;
 
 /**
- * 成绩/证书导入实现（F-10）。
+ * 成绩/证书导入实现。
  *
  * <p>成绩按「学生 + 学期」覆盖（旧值改前留快照由 arc_change_log 记录）；
  * 证书一律以 PENDING 入库，等待 COU 认定。COU 只能导入本班，ADMIN 全部班级。</p>

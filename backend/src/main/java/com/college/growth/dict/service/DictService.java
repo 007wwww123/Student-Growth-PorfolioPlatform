@@ -4,7 +4,7 @@ import com.college.growth.dict.dto.DictItemSaveDTO;
 import com.college.growth.dict.vo.DictVO;
 import java.util.List;
 
-/** 数据字典（F-15 / AC-008）。 */
+/** 数据字典。 */
 public interface DictService {
 
     List<DictVO> list();

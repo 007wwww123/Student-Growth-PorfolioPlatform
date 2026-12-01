@@ -19,9 +19,9 @@ import org.springframework.web.bind.annotation.RestController;
  * 板块五 职业规划（CAREER）接口入口。
  *
  * <p>路径与其余板块一致（{@code /sections/career/{studentId}}），前端复用同一套页面外壳与请求封装：
- * 查详情（S-1-03）→ 存草稿（S-1-04）→ 提交（S-1-05）→ 撤回（S-1-09）。</p>
+ * 查详情 → 存草稿 → 提交 → 撤回。</p>
  *
- * <p>注意：本板块只记录「规划意图」，毕业去向的最终值以就业系统为准，不作为统计口径（需求 4.6）。</p>
+ * <p>注意：本板块只记录「规划意图」，毕业去向的最终值以就业系统为准，不作为统计口径。</p>
  */
 @RestController
 @RequestMapping(CareerConstants.API_BASE_PATH)
@@ -33,14 +33,14 @@ public class CareerSectionController {
         this.careerSectionService = careerSectionService;
     }
 
-    /** 查询板块详情（S-1-03）：按 arc_field_def 渲染表单，逐字段计算可见与可编辑。 */
+    /** 查询板块详情：按 arc_field_def 渲染表单，逐字段计算可见与可编辑。 */
     @GetMapping("/{studentId}")
     public Result<CareerSectionVO> detail(@PathVariable Long studentId,
                                           @RequestParam(required = false) String academicYear) {
         return Result.success(careerSectionService.detail(studentId, academicYear));
     }
 
-    /** 保存草稿（S-1-04）：逐字段校验后写入，DRAFT / RETURNED 之外的状态拒绝写入。 */
+    /** 保存草稿：逐字段校验后写入，DRAFT / RETURNED 之外的状态拒绝写入。 */
     @PutMapping("/{studentId}")
     public Result<Void> save(@PathVariable Long studentId,
                              @Valid @RequestBody CareerSectionSaveDTO dto) {
@@ -48,7 +48,7 @@ public class CareerSectionController {
         return Result.success();
     }
 
-    /** 提交板块（S-1-05）：校验必填齐全后由 DRAFT / RETURNED 转为 SUBMITTED。 */
+    /** 提交板块：校验必填齐全后由 DRAFT / RETURNED 转为 SUBMITTED。 */
     @PostMapping("/{studentId}/submit")
     public Result<Void> submit(@PathVariable Long studentId,
                                @RequestParam(required = false) String academicYear) {
@@ -56,7 +56,7 @@ public class CareerSectionController {
         return Result.success();
     }
 
-    /** 撤回提交（S-1-09）：仅学生本人，全生命周期一次；第二次返回 EC-40903。 */
+    /** 撤回提交：仅学生本人，全生命周期一次；第二次返回 EC-40903。 */
     @PostMapping("/{studentId}/withdraw")
     public Result<Void> withdraw(@PathVariable Long studentId,
                                  @RequestParam(required = false) String academicYear) {

@@ -28,7 +28,7 @@ import org.springframework.transaction.annotation.Transactional;
  * 公共档案状态机实现。
  *
  * <p>三类角色在这里被区分对待：学生只能提交与撤回本人的板块，辅导员只能审核本班板块，
- * 管理员不参与业务审核（BR-S03）。数据范围判定统一走 {@link StudentClassService}，
+ * 管理员不参与业务审核。数据范围判定统一走 {@link StudentClassService}，
  * 不在这里重复读 {@code basic.classId}。</p>
  */
 @Service
@@ -104,7 +104,7 @@ public class ProfileWorkflowServiceImpl implements ProfileWorkflowService {
     @Transactional(rollbackFor = Exception.class)
     public void withdraw(ArcProfile profile) {
         CurrentUser user = UserContext.get();
-        // BR-S06：撤回仅限学生本人，辅导员与管理员都不能替学生撤回。
+        // 撤回仅限学生本人，辅导员与管理员都不能替学生撤回。
         if (!user.isStudent() || !profile.getStudentId().equals(user.userId())) {
             throw new BusinessException(ResultCode.DATA_SCOPE_DENIED, "只有学生本人可以撤回本人板块");
         }
@@ -171,7 +171,7 @@ public class ProfileWorkflowServiceImpl implements ProfileWorkflowService {
                     "当前状态为「" + from.getLabel() + "」，只有已提交的板块可以退回");
         }
         String note = reason == null ? "" : reason.trim();
-        // BR-S04：理由必填且不少于 10 字，理由对学生可见，因此不能截断后入库。
+        // 理由必填且不少于 10 字，理由对学生可见，因此不能截断后入库。
         if (note.length() < ReviewConstants.REASON_MIN_LENGTH) {
             throw new BusinessException(ResultCode.RETURN_REASON_TOO_SHORT,
                     "退回理由不少于 " + ReviewConstants.REASON_MIN_LENGTH + " 字",
@@ -209,7 +209,7 @@ public class ProfileWorkflowServiceImpl implements ProfileWorkflowService {
         log.debug("重算完成标记 studentId={} year={} changed={}", studentId, academicYear, changed);
     }
 
-    /** BR-S03：只有该班现任辅导员可以审核；管理员没有业务审核权。 */
+    /** 只有该班现任辅导员可以审核；管理员没有业务审核权。 */
     private void requireCounselor(ArcProfile profile) {
         CurrentUser user = UserContext.get();
         boolean allowed = user.isCounselor()

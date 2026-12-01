@@ -13,7 +13,7 @@ import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
 
 /**
- * 班级台账接口（F-07 / AC-020）。
+ * 班级台账接口。
  *
  * <p>两个端点解决两个问题：{@code /classes} 给顶部班级完成度汇总，
  * {@code /tasks} 给可筛选、可分页的明细。不把两者塞进一个响应，

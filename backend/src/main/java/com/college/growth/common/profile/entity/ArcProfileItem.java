@@ -13,7 +13,7 @@ import lombok.Data;
  * 宽表意味着每次加字段都要改表结构与实体；这里加字段只加一行定义。</p>
  *
  * <p>STU_CFM 字段的修改先写 {@code pendingText/pendingJson}，{@code confirmStatus=PENDING}，
- * 辅导员确认后才替换正式值（BR-F06）。</p>
+ * 辅导员确认后才替换正式值。</p>
  */
 @Data
 @TableName("arc_profile_item")

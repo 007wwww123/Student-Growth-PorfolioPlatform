@@ -10,7 +10,7 @@ import lombok.Data;
  * 字段定义（物理表 {@code arc_field_def}）。
  *
  * <p>六个板块共用一张定义表，用 {@code section_code} 区分。任何表单渲染、校验、权限、
- * 必填统计都必须读本表，禁止在代码里维护第二份字段清单（BR-F02/F03）。</p>
+ * 必填统计都必须读本表，禁止在代码里维护第二份字段清单。</p>
  */
 @Data
 @TableName("arc_field_def")

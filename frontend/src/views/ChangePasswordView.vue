@@ -6,7 +6,7 @@ import { isApiError } from '@/api/http'
 import { clearSession, getUser, saveSession } from '@/auth/session'
 
 /**
- * 修改本人密码（F-01 / BR-A02 / BR-A04）。
+ * 修改本人密码。
  *
  * <p>两个入口共用本页：首次登录被强制跳转（{@code mustChangePassword=true}），
  * 以及顶栏「修改密码」。区别只在文案与是否显示「退出登录」——强制改密时用户

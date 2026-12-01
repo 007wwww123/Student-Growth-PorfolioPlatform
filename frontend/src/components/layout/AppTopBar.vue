@@ -70,7 +70,7 @@ async function onLogout(): Promise<void> {
   }
 }
 
-/** 修改本人密码：与首次登录强制改密共用同一个页面（F-01）。 */
+/** 修改本人密码：与首次登录强制改密共用同一个页面。 */
 function goChangePassword(): void {
   collapse()
   void router.push({ name: 'change-password' })

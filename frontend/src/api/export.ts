@@ -1,6 +1,6 @@
 import http, { request } from './http'
 
-/** 单人档案 PDF 导出（F-12）。 */
+/** 单人档案 PDF 导出。 */
 
 export interface ExportTask {
   id: number

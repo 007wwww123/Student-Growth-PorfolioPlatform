@@ -8,7 +8,7 @@
     1. 班级取值与 StudentClassService、待审列表保持一致：
        COALESCE(stu_student.class_code, basic.classId, '未分班')。
        两处都用同一个表达式，否则「看板里的班」和「待审列表里的班」会对不上。
-    2. 完成标记读 arc_profile.completed（由 S-1-10 维护），不在这里重算六板块规则。
+    2. 完成标记读 arc_profile.completed（由审核流程与定时任务维护），不在这里重算六板块规则。
     3. 只统计本学年有档案的学生：未建档学生没有行，看板用「建档进度」口径表达。
     4. 退回率 = 当前 RETURNED 板块数 / 已提交板块数（SUBMITTED+APPROVED+RETURNED+LOCKED）。
        分子分母都来自同一份班级行，避免两套 SQL 各数一遍。
@@ -16,7 +16,7 @@
        按 TIMESTAMPDIFF(SECOND, submitted_at, reviewed_at) 取秒数；
        班级只返回「已审份数 + 秒数之和」，整体值按秒数加权，绝不能对班级均值再求平均。
        注意：板块被退回后学生重提会刷新 submitted_at，此时 reviewed_at 可能早于它，
-       该行仍按需求口径计入（差值为负），平均值因此可能偏小，口径变更需另立任务。
+       该行仍计入（差值为负），平均值因此可能偏小，口径变更需另立任务。
 
   两条查询共用 scope 片段，保证总数与板块分布出自同一数据范围。
 -->

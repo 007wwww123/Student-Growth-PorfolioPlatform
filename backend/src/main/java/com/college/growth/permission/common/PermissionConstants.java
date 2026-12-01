@@ -5,7 +5,7 @@ package com.college.growth.permission.common;
  *
  * <p>权限配置只解决一个问题：某个板块的某个字段，允许哪些角色直接修改内容。
  * 角色只有学生（STU）与辅导员（COU）两类，管理员永远不在可编辑角色中——
- * 管理员负责配置权限，不参与档案内容编辑（需求文档 2.1）。</p>
+ * 管理员负责配置权限，不参与档案内容编辑。</p>
  */
 public final class PermissionConstants {
 

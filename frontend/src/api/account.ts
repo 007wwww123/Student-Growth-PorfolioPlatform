@@ -1,7 +1,7 @@
 import { request } from './http'
 import type { PageResult, UserRole } from './types'
 
-/** 账号管理（F-03）接口与视图类型。 */
+/** 账号管理接口与视图类型。 */
 
 export interface AccountUser {
   id: number

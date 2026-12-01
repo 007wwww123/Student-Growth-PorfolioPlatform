@@ -14,7 +14,7 @@ public final class BasicSectionUtils {
     /**
      * 生成板块实例唯一键：板块编码 + 学生 + 学年。
      *
-     * <p>建档时用于判重（S-1-01：已存在则跳过，不重复创建）。</p>
+     * <p>建档时用于判重（已存在则跳过，不重复创建）。</p>
      */
     public static String buildSectionKey(Long studentId, String academicYear) {
         return BasicConstants.SECTION_CODE + ":" + studentId + ":" + academicYear;
@@ -30,7 +30,7 @@ public final class BasicSectionUtils {
     }
 
     /**
-     * 身份证号脱敏：保留前 6 位与后 4 位（BR-D05：导出时不得同时展示姓名学号与完整身份证号）。
+     * 身份证号脱敏：保留前 6 位与后 4 位（导出时不得同时展示姓名学号与完整身份证号）。
      *
      * <p>规则已上移到 {@link SensitiveMasker}，六板块共用；本方法保留为板块内调用别名。</p>
      */

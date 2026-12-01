@@ -5,7 +5,7 @@ import { COMMENT_MAX_LENGTH, REASON_MIN_LENGTH } from '@/api/review'
 /**
  * 审核结论弹窗。
  *
- * <p>通过时意见可空；退回时理由必填且不少于 10 字（BR-S04），前端先拦一次，
+ * <p>通过时意见可空；退回时理由必填且不少于 10 字，前端先拦一次，
  * 避免白跑一趟再收 EC-42203，但服务端仍是最终判定方。</p>
  */
 const props = defineProps<{

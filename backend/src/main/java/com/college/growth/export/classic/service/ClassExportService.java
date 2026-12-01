@@ -6,7 +6,7 @@ import com.college.growth.export.classic.vo.SensitiveExportApprovalVO;
 import com.college.growth.export.vo.ExportTaskVO;
 import java.util.List;
 
-/** 班级 Excel 导出与敏感列审批（F-13 / AC-044）。 */
+/** 班级 Excel 导出与敏感列审批。 */
 public interface ClassExportService {
 
     ExportTaskVO create(ClassExportDTO dto);

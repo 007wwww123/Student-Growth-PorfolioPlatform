@@ -48,7 +48,7 @@ import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
 
 /**
- * 完成标记单测（BR-S10）。
+ * 完成标记单测。
  *
  * <p>完成判定是全平台唯一一份实现，因此「什么算完成」「什么时候写库」「谁能重算」
  * 三类口径全部压在这里验证；状态机测试只验证「有没有委托过来」。</p>

@@ -6,7 +6,7 @@ import com.college.growth.ledger.vo.LedgerRowVO;
 import java.util.List;
 
 /**
- * 班级台账（F-07 / AC-020）。
+ * 班级台账。
  *
  * <p>两个查询共用同一套数据范围解析：辅导员只看所带班级，
  * 管理员必须持临时授权，学生与其他角色一律拒绝。

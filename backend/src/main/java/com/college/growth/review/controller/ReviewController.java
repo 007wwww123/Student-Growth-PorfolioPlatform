@@ -17,7 +17,7 @@ import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
 
 /**
- * 档案审核接口（S-1-06 / S-1-07），六个板块共用一套。
+ * 档案审核接口，六个板块共用一套。
  *
  * <p>路径刻意不放在 {@code /sections/basic} 之下：审核是跨板块能力，路径带板块参数即可，
  * 否则六个板块要各复制一遍审核接口。板块差异只体现为 {@code sectionCode} 参数。</p>
@@ -39,7 +39,7 @@ public class ReviewController {
         this.reviewDecisionService = reviewDecisionService;
     }
 
-    /** 待审列表（S-1-06）：辅导员只看本班；管理员需持临时授权。 */
+    /** 待审列表：辅导员只看本班；管理员需持临时授权。 */
     @GetMapping("/tasks")
     public Result<PageResult<ReviewTaskVO>> tasks(
             @RequestParam(required = false) String sectionCode,
@@ -52,7 +52,7 @@ public class ReviewController {
                 academicYear, pageNum, pageSize));
     }
 
-    /** 审核通过（S-1-07 / BR-S03）：仅该班现任辅导员，意见可空。 */
+    /** 审核通过：仅该班现任辅导员，意见可空。 */
     @PostMapping("/{code}/{studentId}/approve")
     public Result<Void> approve(@PathVariable("code") String sectionCode,
                                 @PathVariable Long studentId,
@@ -61,7 +61,7 @@ public class ReviewController {
         return Result.success();
     }
 
-    /** 审核退回（S-1-07 / BR-S04）：理由必填且不少于 10 字，学生可见。 */
+    /** 审核退回：理由必填且不少于 10 字，学生可见。 */
     @PostMapping("/{code}/{studentId}/reject")
     public Result<Void> reject(@PathVariable("code") String sectionCode,
                                @PathVariable Long studentId,

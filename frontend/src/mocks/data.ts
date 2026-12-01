@@ -256,7 +256,7 @@ const SIMPLE_FIELDS: Record<string, MockFieldDef[]> = {
       required: false,
       source: 'STU',
       editableRoles: ['STU'],
-      // 枚举一律存英文码、展示中文标签（需求 5.4）：库里是 HIGH/MID/LOW，
+      // 枚举一律存英文码、展示中文标签：库里是 HIGH/MID/LOW，
       // mock 若用「高/中/低」当值，前端存进去的值后端一个都认不出来
       options: [
         { value: 'HIGH', label: '高' },
@@ -313,7 +313,7 @@ const SIMPLE_FIELDS: Record<string, MockFieldDef[]> = {
       required: true,
       source: 'STU',
       editableRoles: ['STU'],
-      // 原始分值只对学生本人可见（需求 4.5）：辅导员视图里连字段都不下发，只看关注标记
+      // 原始分值只对学生本人可见：辅导员视图里连字段都不下发，只看关注标记
       visibleRoles: ['STU'],
     },
     { key: 'stressSource', name: '压力来源', type: 'MULTI_SELECT', required: false, source: 'STU', editableRoles: ['STU'] },
@@ -330,7 +330,7 @@ const SIMPLE_FIELDS: Record<string, MockFieldDef[]> = {
         { value: 'LOW', label: '低落' },
       ],
     },
-    // 辅导员工作记录：学生端不返回（需求 4.5 要求接口层剔除，不靠前端隐藏）
+    // 辅导员工作记录：学生端不返回（接口层剔除，不靠前端隐藏）
     {
       key: 'majorEvent',
       name: '重大事件备忘',
@@ -351,7 +351,7 @@ const SIMPLE_FIELDS: Record<string, MockFieldDef[]> = {
       required: true,
       source: 'STU',
       editableRoles: ['STU'],
-      // 枚举存英文码、展示中文标签（需求 5.4）：原 mock 把「考研」当值，真实后端按 ENUM 校验会直接拒绝
+      // 枚举存英文码、展示中文标签：原 mock 把「考研」当值，真实后端按 ENUM 校验会直接拒绝
       options: [
         { value: 'EMPLOY', label: '就业' },
         { value: 'POSTGRAD', label: '考研' },
@@ -870,7 +870,7 @@ function fieldMetaOf(section: MockSection, role: UserRole): FieldMeta[] {
 }
 
 /**
- * 派生的关注标记（需求 4.5：由压力自评与情绪算出，不落库、不可手工编辑）。
+ * 派生的关注标记（由压力自评与情绪算出，不落库、不可手工编辑）。
  *
  * <p>取值一律来自正式值而不是脱敏后的视图，理由与后端一致：辅导员看不到压力自评，
  * 若从视图推导，关注标记会永远是 0——那恰好是辅导员唯一能看的结论。</p>
@@ -989,12 +989,12 @@ function validateSectionRules(code: SectionCode, fields: Record<string, unknown>
 }
 
 // ---------------------------------------------------------------------------
-// 板块六 导师寄语：谈话记录子表（需求 4.7）
+// 板块六 导师寄语：谈话记录子表
 // ---------------------------------------------------------------------------
 
 /**
  * 与后端 arc_mentor_note 同构。mock 也用独立数组而不是塞进 section.fields：
- * 需求明确「没有主表字段值，全部内容在子表，一行一次谈话」，
+ * 本板块「没有主表字段值，全部内容在子表，一行一次谈话」，
  * 用固定字段表达不了 N 次谈话，也会让完成度按主表必填字段恒算 0%。
  */
 interface MentorNoteRow {
@@ -1014,7 +1014,7 @@ interface MentorNoteRow {
 
 let mentorNoteSeq = 5000
 
-/** 预置两条谈话，对应验收用例 AC-040「学生已有 2 条谈话，辅导员追加第 3 条」。 */
+/** 预置两条谈话，对应验收用例「学生已有 2 条谈话，辅导员追加第 3 条」。 */
 const MENTOR_NOTES: MentorNoteRow[] = [
   {
     id: 5001, studentId: 1001, academicYear: '2025-2026-1', talkDate: '2026-04-18',
@@ -1223,7 +1223,7 @@ export function submitSection(
   if (section.status !== 'DRAFT' && section.status !== 'RETURNED') {
     throw new MockError('EC-40902', '当前状态不允许提交', 409)
   }
-  // MENTOR 的必填内容在子表（需求 4.7），不能用主表 fields 判空，
+  // MENTOR 的必填内容在子表，不能用主表 fields 判空，
   // 否则「辅导员追加了谈话、学生却永远提交不了」。
   if (code === 'mentor' && mentorCompletenessOf(studentId, academicYear) === 0) {
     throw new MockError('EC-42202', '请至少追加一条完整谈话记录后再提交', 422)
@@ -1509,7 +1509,7 @@ function assertCanReadCompletion(
   }
 }
 
-/** 完成标记：固定六项，缺块显示「未建档」并计入未完成清单（BR-S10）。 */
+/** 完成标记：固定六项，缺块显示「未建档」并计入未完成清单。 */
 export function completionStatus(
   studentId: number,
   academicYear: string,
@@ -1620,7 +1620,7 @@ export function refreshCompletion(
 
 
 /**
- * 首页进度聚合（需求未编号，按「首页进度聚合」实现）。
+ * 首页进度聚合。
  *
  * <p>口径与后端一致：只统计本学年「已建档」学生，完成标记按「六板块全部 APPROVED / LOCKED」现算；
  * 退回率 = 当前退回 / 已提交，平均审核时长按已审板块的秒数之和 / 份数加权。
@@ -1809,7 +1809,7 @@ export function resetStore(): void {
 }
 
 /**
- * 可建档班级（S-1-01）：仅返回当前辅导员带班的班级，与后端数据范围一致。
+ * 可建档班级：仅返回当前辅导员带班的班级，与后端数据范围一致。
  *
  * <p>「已建档」按六板块实例是否齐全判断，不要求已填写；这样重复点「生成」时
  * 页面能明确显示没有可做的事。</p>
@@ -1885,7 +1885,7 @@ export function listStudentOptions(
 }
 
 /**
- * 批量生成六板块空档案（S-1-01 / EX-01）。
+ * 批量生成六板块空档案。
  *
  * <p>与后端一致：逐板块判断是否已存在，缺哪块补哪块；已存在的绝不覆盖。
  * 学生清单只从所选班级的在读学生里取，不接受外部传入的学生 ID。</p>
@@ -1956,7 +1956,7 @@ export function batchCreateProfiles(
   }
 }
 
-/** 归档候选人（S-1-11）：六板块齐全且全部通过才可归档；已归档计入完成。 */
+/** 归档候选人：六板块齐全且全部通过才可归档；已归档计入完成。 */
 export function listArchiveCandidates(
   academicYear: string,
   role: UserRole,
@@ -2029,7 +2029,7 @@ export function listArchiveCandidates(
 }
 
 /**
- * 批量归档（S-1-11 / EX-12）。
+ * 批量归档。
  *
  * <p>先全量校验再统一写库：名单里只要有一个人没完成，整批都不动，
  * 返回未完成清单；成功时把六板块置为 LOCKED。</p>
