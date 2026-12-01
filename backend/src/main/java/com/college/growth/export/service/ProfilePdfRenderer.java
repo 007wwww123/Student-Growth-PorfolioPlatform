@@ -23,8 +23,9 @@ import org.springframework.stereotype.Component;
  *
  * <p>使用 PDFBox 直接绘制：标题、六板块字段、已认定证书/竞赛、五项水印
  * （姓名、学号、导出人、时间、「仅供内部使用」）。中文字体通过
- * {@code growth.export.font-path} 配置，默认 Windows 黑体；缺失时明确失败，
- * 不退回 Helvetica（会得到方框或乱码）。</p>
+ * {@code growth.export.font-path} 配置，默认取仓库内 {@code fonts/NotoSansSC-Regular.ttf}；
+ * 配置路径不存在时按「仓库根目录 / backend 目录」两种常见工作目录回退查找，
+ * 仍然找不到才明确失败，不退回 Helvetica（会得到方框或乱码）。</p>
  */
 @Component
 public class ProfilePdfRenderer {
@@ -43,16 +44,37 @@ public class ProfilePdfRenderer {
 
     private final String fontPath;
 
-    public ProfilePdfRenderer(@Value("${growth.export.font-path:C:/Windows/Fonts/simhei.ttf}") String fontPath) {
+    public ProfilePdfRenderer(@Value("${growth.export.font-path:fonts/NotoSansSC-Regular.ttf}") String fontPath) {
         this.fontPath = fontPath;
     }
 
-    public byte[] render(ProfileExportData data) {
-        File fontFile = new File(fontPath);
-        if (!fontFile.isFile()) {
-            throw new BusinessException(ResultCode.PDF_RENDER_TIMEOUT,
-                    "PDF 中文字体不存在：" + fontPath + "，请配置 growth.export.font-path");
+    /**
+     * 定位中文字体文件。
+     *
+     * <p>配置值是主口径；再按「仓库根目录」「backend 目录」两种常见启动位置回退，
+     * 这样 IDE 直接运行、{@code mvn -f backend/pom.xml} 与容器挂载三种方式都能命中，
+     * 不必为工作目录差异改配置。全部不存在时给出已尝试的路径，便于定位。</p>
+     */
+    private File resolveFont() {
+        List<String> candidates = List.of(
+                fontPath,
+                "fonts/NotoSansSC-Regular.ttf",
+                "../fonts/NotoSansSC-Regular.ttf");
+        List<String> tried = new ArrayList<>();
+        for (String candidate : candidates) {
+            File file = new File(candidate);
+            tried.add(file.getAbsolutePath());
+            if (file.isFile()) {
+                return file;
+            }
         }
+        throw new BusinessException(ResultCode.PDF_RENDER_TIMEOUT,
+                "PDF 中文字体不存在，已尝试：" + String.join("、", tried)
+                        + "；请把字体放到 fonts/ 或配置 growth.export.font-path");
+    }
+
+    public byte[] render(ProfileExportData data) {
+        File fontFile = resolveFont();
         try (PDDocument document = new PDDocument();
              ByteArrayOutputStream out = new ByteArrayOutputStream()) {
             PDType0Font font = PDType0Font.load(document, fontFile);

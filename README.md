@@ -70,7 +70,7 @@ Student-Growth-PorfolioPlatform/
 │   ├── Dockerfile
 │   ├── nginx.conf           # 生产托管 + /api 反代
 │   └── README.md            # 前端说明：职责、页面、依赖、命令
-├── fonts/                   # PDF 导出用中文字体挂载点（字体文件不入库）
+├── fonts/                   # PDF 导出用中文字体（内置 Noto Sans SC，OFL 授权）
 ├── scripts/                 # 跨端工程脚本：契约对齐、Flyway 基线、压测、安全与权限冒烟
 ├── .github/workflows/ci.yml # CI：后端测试 / 前端检查 / compose 校验 / API drift
 ├── openapi.yaml             # 接口契约（OpenAPI 3.0.3，两端共用）
@@ -86,7 +86,7 @@ Student-Growth-PorfolioPlatform/
 | `frontend/` | 前端代码（27 条路由、96 项 mock 断言） | [frontend/README.md](frontend/README.md) |
 | `openapi.yaml` | 接口契约（107 条路径） | 用编辑器或 Swagger 系工具打开 |
 | `scripts/` | 契约对齐、Flyway 基线、压测与安全冒烟 | 见「七、构建与验证」 |
-| `fonts/` | PDF 导出字体挂载点 | [fonts/README.md](fonts/README.md) |
+| `fonts/` | PDF 导出字体（内置 Noto Sans SC + OFL 许可全文） | [fonts/README.md](fonts/README.md) |
 
 这样划分的原因：两端各有独立的构建系统与依赖清单（Maven / npm），把后端构建文件放在根目录会让「根目录」既是项目根又是后端工程根，IDE 导入和 `mvn` 执行的位置都容易搞混。分开后，一个人只需打开自己那一端的目录或构建文件。
 
@@ -180,15 +180,15 @@ npm --prefix frontend run dev
 
 **只看前端**：跳过第 1、2 步，`cd frontend && npm install` 后，在 `.env.local` 写 `VITE_USE_MOCK=true` 再 `npm run dev`；默认（`false`）仍需要后端在 8080，否则页面会提示网络异常。
 
-**首次启动不需要手工建库**：后端启动时 Flyway 会按 `V1 → V4` 自动建表并写入种子数据，`sys_user` 的演示账号也在其中；`backend/src/main/resources/db/sql/` 下的原始脚本保留给手工初始化与排障，见 [backend/README.md](backend/README.md)。
+**首次启动不需要手工建库**：后端启动时 Flyway 会按 `V1 → V5` 自动建表并写入种子数据，`sys_user` 的演示账号也在其中；`backend/src/main/resources/db/sql/` 下的原始脚本保留给手工初始化与排障，见 [backend/README.md](backend/README.md)。
 
-页面会先跳登录页，用 `2024010101`（学生）/ `cou9001`（辅导员）/ `admin0`（无业务授权管理员）或 `admin`（持临时授权，只读），密码统一 `Passw0rd!`（完整清单见 [backend/README.md](backend/README.md)）。
+页面会先跳登录页，用 `2024010101`（学生）/ `cou9001`（辅导员，软件 2401、2402）/ `cou9003`（辅导员，软件 2403）/ `admin0`（无业务授权管理员）或 `admin`（持临时授权，只读），密码统一 `Passw0rd!`（完整清单见 [backend/README.md](backend/README.md)）。种子数据规模为 1 学院 / 2 专业 / 4 班级 / 40 学生 / 3 辅导员。
 
 ### 方式二：整栈容器
 
 ```bash
 cp .env.example .env          # 按需修改口令与密钥
-# 把合法授权的 simhei.ttf 放到 fonts/（PDF 导出需要）
+# 字体已在仓库内（fonts/NotoSansSC-Regular.ttf），无需手动放置；换字体见 fonts/README.md
 docker compose up -d --build
 ```
 
@@ -235,10 +235,12 @@ docker compose up -d --build
 
 ## 八、数据库与迁移
 
-- **Flyway 为唯一建库入口**：`V1__baseline`（脚本 01→29 全量）、`V2__stage_c_schema`（脚本 30）、`V3__auth_session`（脚本 31）、`V4__clear_stale_pending`（脚本 32），共 31 张业务表。
-- **存量库**：`baseline-on-migrate: true` + `baseline-version: 0`，首次启动打基线后继续增量；已发布的迁移不要改，新增变更另起 `V5__*.sql`。
-- **手工脚本**：`backend/src/main/resources/db/sql/01–32` 与迁移内容一致，仅用于排障或逐条核对。
-- **演示数据**：`07` 学生种子、`09` 账号种子、`03/10/12/30` 字段定义（六板块共 51 个字段）。
+- **Flyway 为唯一建库入口**：`V1__baseline`（脚本 01→29 全量）、`V2__stage_c_schema`（脚本 30）、`V3__auth_session`（脚本 31）、`V4__clear_stale_pending`（脚本 32）、`V5__demo_seed_40_students`（脚本 33），共 31 张业务表。
+- **存量库**：`baseline-on-migrate: true` + `baseline-version: 0`，首次启动打基线后继续增量；已发布的迁移不要改，新增变更另起 `V6__*.sql`。
+- **手工脚本**：`backend/src/main/resources/db/sql/01–33` 与迁移内容一致，仅用于排障或逐条核对。
+- **演示数据**：`07` 学生种子、`09` 账号种子、`03/10/12/30` 字段定义（六板块共 51 个字段）；
+  `33`（V5）把规模补到需求 9.3 V6 的 **1 学院 / 2 专业 / 4 班级 / 40 学生 / 3 辅导员**，
+  新学生不预置档案，台账显示「未建档」用于演示批量建档。
 
 ## 九、当前进度
 
@@ -253,7 +255,7 @@ docker compose up -d --build
 | 导出与附件 | **已完成**：单人 PDF（水印、24 小时下载）、班级汇总 Excel（敏感列审批）、附件上传下载（10MB，图片/PDF） |
 | 过程留痕与运营 | **已完成**：变更记录与申诉、审计/登录日志、站内通知、数据字典、临时授权、班级台账、首页看板 |
 | 契约与 mock | **已完成**：`openapi.yaml` 107 条路径；mock 96 项断言、菜单 5 项断言全部通过 |
-| 数据库 | **已完成**：Flyway V1–V4，31 张业务表，六板块 51 个字段 |
+| 数据库 | **已完成**：Flyway V1–V5，31 张业务表，六板块 51 个字段 |
 | 上线工程 | **部分完成**：五容器 compose、CI 四作业、权限/安全/压测脚本与数据核对脚本已就位；完整安全扫描、MinIO 备份恢复演练、三方 UAT 签字未完成 |
 
 ## 十、协作约定
