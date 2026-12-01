@@ -195,7 +195,7 @@ public class MentorSectionServiceImpl implements MentorSectionService {
         ArcProfile profile = ensureProfile(studentId, year);
         if (ProfileStatusEnum.LOCKED.name().equals(profile.getStatus())) {
             throw new BusinessException(ResultCode.STATE_CONFLICT,
-                    "板块已归档，仅可追加更正记录，暂未开放该入口");
+                    "板块已归档，追加入口已关闭；如需更正请在原记录上使用「追加更正」（不覆盖原文）");
         }
 
         Map<String, ArcFieldDef> defs = defMap();

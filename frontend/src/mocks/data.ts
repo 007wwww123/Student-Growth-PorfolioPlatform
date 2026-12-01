@@ -999,6 +999,10 @@ function validateSectionRules(code: SectionCode, fields: Record<string, unknown>
  */
 interface MentorNoteRow {
   id: number
+  /** 更正记录指向的原记录 ID；普通记录为空 */
+  correctsNoteId?: number | null
+  /** 更正原因 */
+  correctionReason?: string | null
   studentId: number
   academicYear: string
   talkDate: string
@@ -1078,6 +1082,8 @@ function mentorNoteView(row: MentorNoteRow, role: UserRole): MentorNoteVO {
     canFeedback: role === 'STU' && row.feedbackAt === null,
     authorLabel: '辅导员',
     createdAt: row.createdAt,
+    correctsNoteId: row.correctsNoteId ?? null,
+    correctionReason: row.correctionReason ?? null,
   }
   if (role === 'COU' || role === 'ADMIN') {
     view.internalRemark = row.internalRemark
@@ -1131,7 +1137,8 @@ export function appendMentorNote(
   }
   const section = getRaw('mentor', studentId, academicYear)
   if (section.status === 'LOCKED') {
-    throw new MockError('EC-40902', '板块已归档，仅可追加更正记录', 409)
+    throw new MockError('EC-40902',
+      '板块已归档，追加入口已关闭；如需更正请在原记录上使用「追加更正」（不覆盖原文）', 409)
   }
 
   const talkDate = String(payload.talkDate ?? '')
@@ -1176,6 +1183,63 @@ export function appendMentorNote(
   }
   MENTOR_NOTES.push(row)
   section.completeness = mentorCompletenessOf(studentId, academicYear)
+  return mentorNoteView(row, role)
+}
+
+/**
+ * 归档后追加更正：仅本班 COU、仅 LOCKED，只新增一条指向原记录的记录。
+ *
+ * <p>与后端 `MentorSectionServiceImpl.correct` 同口径：原文不动、学生既有反馈不受影响，
+ * 原记录不存在返回 EC-40002，未归档返回 EC-40902，长度不符返回 EC-42201。</p>
+ */
+export function correctMentorNote(
+  studentId: number,
+  payload: Record<string, unknown>,
+  role: UserRole,
+  userId: number,
+): MentorNoteVO {
+  if (role !== 'COU') {
+    throw new MockError('EC-40303', '仅该班辅导员可追加更正记录', 403)
+  }
+  ensureSeed()
+  const academicYear = String(payload.academicYear ?? '2025-2026-1')
+  if (CLASS_COUNSELOR[classOfStudent(studentId, academicYear)] !== userId) {
+    throw new MockError('EC-40302', '无权访问该学生的档案', 403)
+  }
+  const section = getRaw('mentor', studentId, academicYear)
+  if (section.status !== 'LOCKED') {
+    throw new MockError('EC-40902', '只有已归档的 MENTOR 板块才能追加更正记录', 409)
+  }
+  const noteId = Number(payload.noteId ?? 0)
+  const original = MENTOR_NOTES.find((item) => item.id === noteId && item.studentId === studentId)
+  if (!original) {
+    throw new MockError('EC-40002', '原谈话记录不存在', 400)
+  }
+  const reason = String(payload.reason ?? '').trim()
+  const advice = String(payload.advice ?? '').trim()
+  if (reason.length < 5 || reason.length > 255) {
+    throw new MockError('EC-42201', '更正原因 5-255 字', 422)
+  }
+  if (!advice || advice.length > MENTOR_ADVICE_MAX) {
+    throw new MockError('EC-42201', '更正内容 1-1000 字', 422)
+  }
+  const row: MentorNoteRow = {
+    id: ++mentorNoteSeq,
+    correctsNoteId: original.id,
+    correctionReason: reason,
+    studentId,
+    academicYear,
+    talkDate: new Date().toISOString().slice(0, 10),
+    topic: original.topic,
+    advice,
+    starLevel: original.starLevel,
+    feedback: null,
+    feedbackAt: null,
+    internalRemark: null,
+    counselorId: userId,
+    createdAt: nowText(),
+  }
+  MENTOR_NOTES.push(row)
   return mentorNoteView(row, role)
 }
 
