@@ -78,11 +78,40 @@ class ChangeAppealServiceTest {
             return 1;
         });
 
-        var vo = service.appeal(7L, "该字段不是本人填写");
+        var vo = service.appeal(7L, "该字段不是我本人填写的，请核实原始记录的来源");
 
         assertEquals(21L, vo.getId());
         assertEquals("PENDING", vo.getStatus());
         assertEquals("basic.phone", vo.getFieldCode());
+    }
+
+    @Test
+    @DisplayName("appeal reason shorter than 5 chars rejected")
+    void appealReasonTooShortRejected() {
+        when(changeLogMapper.selectById(7L)).thenReturn(change(7L, 1001L));
+
+        // 下限 5 字：这里 4 字
+        BusinessException ex = assertThrows(BusinessException.class,
+                () -> service.appeal(7L, "一二三四"));
+        assertEquals(ResultCode.PARAM_INVALID.getCode(), ex.getResultCode().getCode());
+    }
+
+    @Test
+    @DisplayName("appeal reason at 5 chars accepted")
+    void appealReasonAtMinimumAccepted() {
+        when(changeLogMapper.selectById(7L)).thenReturn(change(7L, 1001L));
+        when(approvalMapper.selectCount(any())).thenReturn(0L);
+        when(approvalMapper.insert(any(SysApproval.class))).thenAnswer(invocation -> {
+            SysApproval appeal = invocation.getArgument(0);
+            appeal.setId(22L);
+            return 1;
+        });
+
+        // 边界值：恰好 5 字应放行
+        var vo = service.appeal(7L, "一二三四五");
+
+        assertEquals(22L, vo.getId());
+        assertEquals("PENDING", vo.getStatus());
     }
 
     @Test
@@ -91,7 +120,7 @@ class ChangeAppealServiceTest {
         when(changeLogMapper.selectById(7L)).thenReturn(change(7L, 1002L));
 
         BusinessException ex = assertThrows(BusinessException.class,
-                () -> service.appeal(7L, "该字段不是本人填写"));
+                () -> service.appeal(7L, "该字段不是我本人填写的，请核实原始记录的来源"));
         assertEquals(ResultCode.DATA_SCOPE_DENIED.getCode(), ex.getResultCode().getCode());
     }
 
@@ -102,7 +131,7 @@ class ChangeAppealServiceTest {
         when(approvalMapper.selectCount(any())).thenReturn(1L);
 
         BusinessException ex = assertThrows(BusinessException.class,
-                () -> service.appeal(7L, "该字段不是本人填写"));
+                () -> service.appeal(7L, "该字段不是我本人填写的，请核实原始记录的来源"));
         assertEquals(ResultCode.STATE_CONFLICT.getCode(), ex.getResultCode().getCode());
     }
 
@@ -139,7 +168,7 @@ class ChangeAppealServiceTest {
         appeal.setApplicantId(1001L);
         appeal.setStudentId(1001L);
         appeal.setBizId(7L);
-        appeal.setReason("该字段不是本人填写");
+        appeal.setReason("该字段不是我本人填写的，请核实原始记录的来源");
         appeal.setStatus("PENDING");
         return appeal;
     }

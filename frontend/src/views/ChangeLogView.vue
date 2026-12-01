@@ -30,6 +30,10 @@ const user = getUser()
 const isStudent = computed(() => user?.role === 'STU')
 const isStaff = computed(() => user?.role === 'COU' || user?.role === 'ADMIN')
 
+/** 申诉理由长度口径，与后端 ChangeAppealServiceImpl 的常量保持一致。 */
+const APPEAL_REASON_MIN = 5
+const APPEAL_REASON_MAX = 500
+
 const query = reactive({
   studentId: undefined as number | undefined,
   sectionCode: '',
@@ -84,14 +88,18 @@ function switchTab(next: 'changes' | 'appeals'): void {
 }
 
 async function onAppeal(row: ChangeLog): Promise<void> {
-  const reason = window.prompt('请填写申诉理由（5-500 字）') ?? ''
-  if (reason.trim().length < 5) {
-    message.value = '申诉理由至少 5 个字'
+  const reason = window.prompt(`请填写申诉理由（${APPEAL_REASON_MIN}-${APPEAL_REASON_MAX} 字）`)?.trim() ?? ''
+  if (reason.length < APPEAL_REASON_MIN) {
+    message.value = `申诉理由至少 ${APPEAL_REASON_MIN} 个字`
+    return
+  }
+  if (reason.length > APPEAL_REASON_MAX) {
+    message.value = `申诉理由最多 ${APPEAL_REASON_MAX} 个字`
     return
   }
   error.value = null
   try {
-    await createAppeal(row.id, reason.trim())
+    await createAppeal(row.id, reason)
     message.value = '申诉已提交，等待辅导员处理'
     await loadChanges()
   } catch (e) {
