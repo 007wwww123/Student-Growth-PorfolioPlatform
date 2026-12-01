@@ -22,9 +22,16 @@ jobs:
           distribution: temurin
           java-version: '17'
           cache: maven
-      - name: Maven test
+      # package 已包含 test 阶段，顺带产出 jar 供 api-drift 复用
+      - name: Maven test and package
         working-directory: backend
-        run: mvn -B test
+        run: mvn -B package
+      - name: Upload backend jar
+        uses: actions/upload-artifact@v4
+        with:
+          name: backend-jar
+          path: backend/target/student-growth-platform.jar
+          retention-days: 1
 
   frontend:
     name: Frontend checks
@@ -62,18 +69,22 @@ jobs:
 
   # 前端调了后端没有的接口时，Spring 会当成静态资源抛 404，若被兜底成 500
   # 就表现为「系统繁忙」——线上出现过一次（镜像落后于源码）。这里在合并前拦住。
+  #
+  # 复用 backend job 产出的 jar，而不是自己再 build 一次：此前这里也有
+  # setup-java + cache: maven，与 backend 共用同一个缓存键（按 pom.xml 哈希），
+  # 冷缓存时两个 job 并行各自全量解析依赖，请求量翻倍撞上 Maven Central 的
+  # 429 限流（CI #23 即因此失败）。改成下载产物后不再重复解析，也不会出现
+  # 「检查的 jar 不是被测的那份」。
   api-drift:
     name: API drift
+    needs: backend
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
-      - uses: actions/setup-java@v4
+      - name: Download backend jar
+        uses: actions/download-artifact@v4
         with:
-          distribution: temurin
-          java-version: '17'
-          cache: maven
-      - name: Package backend jar
-        working-directory: backend
-        run: mvn -B -q -DskipTests package
+          name: backend-jar
+          path: backend/target
       - name: Check routes, contract and jar completeness
         run: python3 scripts/check-api-drift.py --jar backend/target/student-growth-platform.jar
