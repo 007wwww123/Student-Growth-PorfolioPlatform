@@ -9,6 +9,17 @@ public class AcademicRecordVO {
 
     private Long studentId;
 
+    private Integer enrollmentYear;
+
+    public record CertificatePreset(String certType, String certName) {}
+
+    private final List<CertificatePreset> certificatePresets = List.of(
+            new CertificatePreset("外语", "大学英语四级（CET-4）"),
+            new CertificatePreset("外语", "大学英语六级（CET-6）"),
+            new CertificatePreset("计算机", "计算机二级"),
+            new CertificatePreset("职业资格", "教师资格证"),
+            new CertificatePreset("职业资格", "驾驶证"));
+
     private List<RankVO> ranks;
 
     private List<CertificateVO> certificates;

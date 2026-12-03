@@ -63,6 +63,16 @@ function inputType(type: string): string {
   return 'text'
 }
 
+function selectedValues(key: string): string[] {
+  return (props.form[key] || '').split(/[,，、]/).map(value => value.trim()).filter(Boolean)
+}
+
+function toggle(key: string, value: string, event: Event) {
+  const values = selectedValues(key).filter(item => item !== value)
+  if ((event.target as HTMLInputElement).checked) values.push(value)
+  props.form[key] = values.join('、')
+}
+
 function disabled(field: RenderField): boolean {
   return props.readonly || !field.editable
 }
@@ -94,6 +104,16 @@ function canReveal(field: RenderField): boolean {
           </option>
         </select>
 
+        <div v-else-if="field.type === 'tags' && field.options?.length" class="field__tags" role="group" :aria-label="field.label">
+          <label v-for="option in field.options.filter(item => !item.disabled)" :key="option.value">
+            <input type="checkbox" :disabled="disabled(field)" :checked="selectedValues(field.key).includes(option.value)"
+                   @change="toggle(field.key, option.value, $event)" />{{ option.label }}
+          </label>
+          <label v-for="old in selectedValues(field.key).filter(value => !field.options?.some(item => !item.disabled && item.value === value))" :key="old">
+            <input type="checkbox" checked :disabled="disabled(field)" @change="toggle(field.key, old, $event)" />{{ old }}
+          </label>
+        </div>
+
         <textarea
           v-else-if="field.type === 'textarea'"
           :id="`field-${field.key}`"
@@ -106,20 +126,22 @@ function canReveal(field: RenderField): boolean {
 
         <div v-else-if="field.type === 'file'" class="file-field">
           <input
+            v-if="!disabled(field)"
             type="file"
             accept="image/jpeg,image/png,image/webp,application/pdf"
-            :disabled="disabled(field) || uploading === field.key"
+            :disabled="uploading === field.key"
             @change="onFile(field, $event)"
           />
           <span v-if="uploading === field.key" class="field__hint">上传中…</span>
           <button
-            v-else-if="fileIdOf(field)"
+            v-if="fileIdOf(field)"
             type="button"
             class="field__file-link"
             @click="onDownload(field)"
           >
             下载附件 #{{ fileIdOf(field) }}
           </button>
+          <span v-else-if="disabled(field)" class="field__hint">未上传附件</span>
         </div>
 
         <input
@@ -156,11 +178,11 @@ function canReveal(field: RenderField): boolean {
       <p v-else-if="canReveal(field)" class="field__hint">
         {{ revealed[field.key] ? '明文已显示，本次查看已记录审计' : '敏感字段，查看明文会记录审计日志' }}
       </p>
-      <p v-else-if="field.type === 'file'" class="field__hint">
+      <p v-else-if="field.type === 'file' && !disabled(field)" class="field__hint">
         支持 JPG/PNG/WebP/PDF，单文件不超过 10MB
       </p>
       <p v-else-if="field.lockHint && !readonly" class="field__hint">{{ field.lockHint }}</p>
-      <p v-else-if="field.type === 'tags'" class="field__hint">多个值用逗号分隔</p>
+      <p v-else-if="field.type === 'tags' && !field.options?.length" class="field__hint">多个值用逗号分隔</p>
     </div>
   </div>
 </template>
@@ -218,6 +240,20 @@ function canReveal(field: RenderField): boolean {
 
 .field__control.has-error {
   border-color: #fca5a5;
+}
+
+.field__tags {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px 18px;
+  padding: 4px 0;
+}
+
+.field__tags label {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  white-space: nowrap;
 }
 
 .field__reveal {

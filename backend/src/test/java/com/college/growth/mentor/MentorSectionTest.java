@@ -74,6 +74,7 @@ class MentorSectionTest {
         assertNull(student.getCounselorId());
         assertEquals("辅导员", student.getAuthorLabel());
         assertEquals("学业规划", student.getTopicLabel());
+        assertEquals("入学适应，有篮球特长，高数需加强", student.getSubject());
         assertTrue(student.getCanFeedback());
 
         MentorNoteVO counselor = MentorSectionUtils.toView(note, true, false, "学业规划");
@@ -169,6 +170,7 @@ class MentorSectionTest {
         note.setStudentId(1001L);
         note.setAcademicYear("2025-2026-1");
         note.setTalkDate(LocalDate.of(2026, 4, 18));
+        note.setSubject("入学适应，有篮球特长，高数需加强");
         note.setTopic("ACADEMIC");
         note.setAdvice("本学期重点补齐算法基础，建议参加校赛练手");
         note.setStarLevel(1);

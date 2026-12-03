@@ -120,7 +120,7 @@ const BASIC_FIELDS: MockFieldDef[] = [
     key: 'idCard',
     name: '身份证号',
     type: 'TEXT',
-    required: true,
+    required: false,
     source: 'SIS',
     sensitive: 2,
     editableRoles: [],
@@ -242,8 +242,27 @@ const SIMPLE_FIELDS: Record<string, MockFieldDef[]> = {
     { key: 'abilityNote', name: '学科能力认定', type: 'TEXTAREA', required: false, source: 'COU', editableRoles: ['COU'] },
   ],
   interest: [
-    { key: 'hobbies', name: '兴趣爱好', type: 'MULTI_SELECT', required: true, source: 'STU', editableRoles: ['STU'] },
-    { key: 'hobbyDesc', name: '兴趣描述', type: 'TEXTAREA', required: false, source: 'STU', editableRoles: ['STU'] },
+    {
+      key: 'categories',
+      name: '兴趣类别',
+      type: 'MULTI_SELECT',
+      required: false,
+      source: 'STU',
+      editableRoles: ['STU'],
+      options: [
+        { value: '文艺', label: '文艺' },
+        { value: '体育', label: '体育' },
+        { value: '科技', label: '科技' },
+        { value: '其他', label: '其他' },
+      ],
+    },
+    { key: 'artHobbies', name: '文艺类具体爱好', type: 'TEXT', required: false, source: 'STU', editableRoles: ['STU'] },
+    { key: 'sportsHobbies', name: '体育类具体爱好', type: 'TEXT', required: false, source: 'STU', editableRoles: ['STU'] },
+    { key: 'techHobbies', name: '科技类具体爱好', type: 'TEXT', required: false, source: 'STU', editableRoles: ['STU'] },
+    { key: 'otherHobbies', name: '其他类具体爱好', type: 'TEXT', required: false, source: 'STU', editableRoles: ['STU'] },
+    // 旧版兴趣标签只读保留，历史值（摄影、音乐等）仍可查看
+    { key: 'hobbies', name: '兴趣爱好（历史标签）', type: 'MULTI_SELECT', required: false, source: 'STU', editableRoles: [] },
+    { key: 'hobbyDesc', name: '具体描述', type: 'TEXTAREA', required: false, source: 'STU', editableRoles: ['STU'] },
     { key: 'skills', name: '技能特长', type: 'TEXTAREA', required: false, source: 'STU', editableRoles: ['STU'] },
     { key: 'ideal', name: '理想描述', type: 'TEXTAREA', required: false, source: 'STU', editableRoles: ['STU'] },
   ],
@@ -256,12 +275,11 @@ const SIMPLE_FIELDS: Record<string, MockFieldDef[]> = {
       required: false,
       source: 'STU',
       editableRoles: ['STU'],
-      // 枚举一律存英文码、展示中文标签：库里是 HIGH/MID/LOW，
-      // mock 若用「高/中/低」当值，前端存进去的值后端一个都认不出来
+      // 枚举一律存英文码、展示中文标签，与后端 arc_field_def 保持一致
       options: [
-        { value: 'HIGH', label: '高' },
-        { value: 'MID', label: '中' },
-        { value: 'LOW', label: '低' },
+        { value: 'CORE', label: '核心骨干' },
+        { value: 'ACTIVE', label: '积极参与' },
+        { value: 'OCCASIONAL', label: '偶尔参与' },
       ],
     },
     {
@@ -272,9 +290,8 @@ const SIMPLE_FIELDS: Record<string, MockFieldDef[]> = {
       source: 'STU',
       editableRoles: ['STU'],
       options: [
-        { value: 'EARLY', label: '早睡早起' },
-        { value: 'NORMAL', label: '规律' },
-        { value: 'LATE', label: '晚睡' },
+        { value: 'REGULAR', label: '规律' },
+        { value: 'LATE_NIGHT', label: '经常熬夜' },
       ],
     },
     {
@@ -285,13 +302,27 @@ const SIMPLE_FIELDS: Record<string, MockFieldDef[]> = {
       source: 'STU',
       editableRoles: ['STU'],
       options: [
-        { value: 'NONE', label: '不运动' },
-        { value: 'LOW', label: '每周 1–2 次' },
-        { value: 'MID', label: '每周 3–4 次' },
-        { value: 'HIGH', label: '每周 5 次以上' },
+        { value: 'LOVE', label: '热爱运动' },
+        { value: 'SOMETIMES', label: '偶尔运动' },
+        { value: 'DISLIKE', label: '不喜欢运动' },
       ],
     },
-    { key: 'personality', name: '个性描述', type: 'TEXTAREA', required: false, source: 'STU', editableRoles: ['STU'] },
+    // 旧版自由文本只读保留
+    { key: 'personality', name: '个性描述（历史）', type: 'TEXTAREA', required: false, source: 'STU', editableRoles: [] },
+    {
+      key: 'personalityType',
+      name: '个性',
+      type: 'SELECT',
+      required: false,
+      source: 'STU',
+      editableRoles: ['STU'],
+      options: [
+        { value: 'EXTROVERT', label: '外向活泼' },
+        { value: 'INTROVERT', label: '内向安静' },
+        { value: 'OTHER', label: '其他' },
+      ],
+    },
+    { key: 'personalityOther', name: '其他个性说明', type: 'TEXT', required: false, source: 'STU', editableRoles: ['STU'] },
     {
       key: 'econSelf',
       name: '经济状况自评',
@@ -300,12 +331,41 @@ const SIMPLE_FIELDS: Record<string, MockFieldDef[]> = {
       source: 'STU',
       editableRoles: ['STU'],
       options: [
-        { value: 'GOOD', label: '良好' },
+        { value: 'WORRY_FREE', label: '无忧' },
         { value: 'NORMAL', label: '一般' },
-        { value: 'TIGHT', label: '紧张' },
+        { value: 'NEED_AID', label: '需资助' },
       ],
     },
-    { key: 'aidSource', name: '资助来源', type: 'MULTI_SELECT', required: false, source: 'COU', editableRoles: ['COU'] },
+    {
+      key: 'aidSource',
+      name: '资助来源',
+      type: 'MULTI_SELECT',
+      required: false,
+      source: 'STU',
+      editableRoles: ['STU', 'COU'],
+      options: [
+        { value: '助学贷款', label: '助学贷款' },
+        { value: '助学金', label: '助学金' },
+        { value: '勤工俭学', label: '勤工俭学' },
+        { value: '国家助学金', label: '国家助学金（历史）' },
+        { value: '勤工助学', label: '勤工助学（历史）' },
+        { value: '临时困难补助', label: '临时困难补助（历史）' },
+      ],
+    },
+    {
+      key: 'aidNeed',
+      name: '资助认定结论',
+      type: 'SELECT',
+      required: false,
+      source: 'COU',
+      editableRoles: ['COU'],
+      visibleRoles: ['STU', 'COU'],
+      options: [
+        { value: 'PENDING', label: '待判断' },
+        { value: 'NEED', label: '需资助' },
+        { value: 'NO_NEED', label: '无需资助' },
+      ],
+    },
     {
       key: 'stressScore',
       name: '压力自评',
@@ -316,7 +376,23 @@ const SIMPLE_FIELDS: Record<string, MockFieldDef[]> = {
       // 原始分值只对学生本人可见：辅导员视图里连字段都不下发，只看关注标记
       visibleRoles: ['STU'],
     },
-    { key: 'stressSource', name: '压力来源', type: 'MULTI_SELECT', required: false, source: 'STU', editableRoles: ['STU'] },
+    {
+      key: 'stressSource',
+      name: '压力来源',
+      type: 'MULTI_SELECT',
+      required: false,
+      source: 'STU',
+      editableRoles: ['STU'],
+      options: [
+        { value: '学业', label: '学业' },
+        { value: '人际', label: '人际' },
+        { value: '经济', label: '经济' },
+        { value: '家庭', label: '家庭' },
+        { value: '就业', label: '就业' },
+        { value: '恋爱', label: '恋爱' },
+        { value: '其他', label: '其他' },
+      ],
+    },
     {
       key: 'mood',
       name: '整体情绪',
@@ -325,20 +401,30 @@ const SIMPLE_FIELDS: Record<string, MockFieldDef[]> = {
       source: 'STU',
       editableRoles: ['STU'],
       options: [
-        { value: 'GOOD', label: '良好' },
-        { value: 'FAIR', label: '一般' },
-        { value: 'LOW', label: '低落' },
+        { value: 'OPTIMISTIC', label: '积极乐观' },
+        { value: 'STABLE', label: '平稳' },
+        { value: 'SOMETIMES_ANXIOUS', label: '偶尔焦虑' },
+        { value: 'LOW', label: '情绪低落' },
       ],
     },
-    // 辅导员工作记录：学生端不返回（接口层剔除，不靠前端隐藏）
+    // 重大事件备忘录：学生填写/上传，修改先进入待确认区，由辅导员确认后生效
     {
       key: 'majorEvent',
-      name: '重大事件备忘',
+      name: '重大事件备忘录',
       type: 'TEXTAREA',
       required: false,
-      source: 'COU',
-      editableRoles: ['COU'],
-      visibleRoles: ['COU'],
+      source: 'STU_CFM',
+      editableRoles: ['STU', 'COU'],
+      visibleRoles: ['STU', 'COU'],
+    },
+    {
+      key: 'majorEventFile',
+      name: '重大事件佐证材料（可选）',
+      type: 'FILE',
+      required: false,
+      source: 'STU_CFM',
+      editableRoles: ['STU', 'COU'],
+      visibleRoles: ['STU', 'COU'],
     },
     // 派生字段：由压力自评与情绪算出，固定不可编辑，值不落库
     { key: 'careFlag', name: '关注标记', type: 'CHECKBOX', required: false, source: 'SYS', editableRoles: [] },
@@ -351,25 +437,29 @@ const SIMPLE_FIELDS: Record<string, MockFieldDef[]> = {
       required: true,
       source: 'STU',
       editableRoles: ['STU'],
-      // 枚举存英文码、展示中文标签：原 mock 把「考研」当值，真实后端按 ENUM 校验会直接拒绝
+      // 枚举存英文码、展示中文标签；CIVIL_SERVICE 对应原表「考公／考编」
       options: [
-        { value: 'EMPLOY', label: '就业' },
-        { value: 'POSTGRAD', label: '考研' },
-        { value: 'OVERSEAS', label: '留学' },
+        { value: 'POSTGRAD', label: '国内考研' },
+        { value: 'OVERSEAS', label: '出国深造' },
+        { value: 'EMPLOY', label: '直接就业' },
+        { value: 'CIVIL_SERVICE', label: '考公／考编' },
         { value: 'STARTUP', label: '创业' },
-        { value: 'UNDECIDED', label: '未定' },
+        { value: 'UNDECIDED', label: '暂未明确' },
       ],
     },
     { key: 'industry', name: '心仪行业', type: 'TEXT', required: false, source: 'STU', editableRoles: ['STU'] },
     { key: 'position', name: '心仪岗位', type: 'TEXT', required: false, source: 'STU', editableRoles: ['STU'] },
+    { key: 'province', name: '意向省份', type: 'TEXT', required: false, source: 'STU', editableRoles: ['STU'] },
+    { key: 'city', name: '意向城市', type: 'TEXT', required: false, source: 'STU', editableRoles: ['STU'] },
     { key: 'plan', name: '已做准备', type: 'TEXTAREA', required: false, source: 'STU', editableRoles: ['STU'] },
     { key: 'support', name: '所需支持', type: 'TEXTAREA', required: false, source: 'STU', editableRoles: ['STU'] },
   ],
   mentor: [
     { key: 'talkDate', name: '谈话日期', type: 'DATE', required: true, source: 'COU', editableRoles: ['COU'] },
+    { key: 'subject', name: '谈话主题／阶段性评价', type: 'TEXTAREA', required: true, source: 'COU', editableRoles: ['COU'] },
     {
       key: 'topic',
-      name: '谈话主题',
+      name: '谈话分类',
       type: 'SELECT',
       required: true,
       source: 'COU',
@@ -866,10 +956,20 @@ function canSee(def: MockFieldDef, role: UserRole): boolean {
   return role === 'ADMIN' || role === 'VIEWER' || roleVisibleOf(def, role)
 }
 
+/** 旧字段是否仍有历史值；空值时不渲染，避免新档案出现空的「（历史）」控件。 */
+function hasFilledValue(value: unknown): boolean {
+  if (Array.isArray(value)) {
+    return value.length > 0
+  }
+  return value != null && String(value).trim() !== ''
+}
+
 function fieldMetaOf(section: MockSection, role: UserRole): FieldMeta[] {
   const code = section.sectionCode.toLowerCase() as SectionCode
+  const legacyKey = code === 'life' ? 'personality' : code === 'interest' ? 'hobbies' : null
   return defsOf(code)
     .filter((def) => canSee(def, role))
+    .filter((def) => def.key !== legacyKey || hasFilledValue(section.fields[def.key]))
     .map((def) => {
       const hasPending = Object.prototype.hasOwnProperty.call(section.pending, def.key)
       return {
@@ -897,7 +997,7 @@ function fieldMetaOf(section: MockSection, role: UserRole): FieldMeta[] {
  */
 function derivedCareFlag(section: MockSection): number {
   const score = Number(section.fields.stressScore)
-  return section.fields.mood === 'LOW' && Number.isFinite(score) && score >= 4 ? 1 : 0
+  return section.fields.mood === 'LOW' && Number.isFinite(score) && score >= 7 ? 1 : 0
 }
 
 /** 对外视图：敏感字段按角色脱敏，不可见字段不下发，派生字段读取时补上。 */
@@ -912,6 +1012,10 @@ function viewOf(section: MockSection, role: UserRole): SectionVO {
   }
   if (code === 'life' && 'careFlag' in fields) {
     fields.careFlag = derivedCareFlag(section)
+  }
+  if (code === 'life' && 'aidNeed' in fields && (fields.aidNeed == null || fields.aidNeed === '')) {
+    // 历史缺失或尚未认定：统一显示「待判断」，不能当成「无需资助」
+    fields.aidNeed = 'PENDING'
   }
   return {
     ...section,
@@ -937,6 +1041,78 @@ export function getSection(
     delete view.reviewedAt
   }
   return view
+}
+
+/**
+ * 生活心理审核期修正与认定：仅本班 COU、仅 SUBMITTED。
+ *
+ * <p>只允许修正资助来源与认定结论；decision 为空表示只保存修正，
+ * APPROVE / REJECT 会同时改变审核状态，与后端同一事务口径一致。</p>
+ */
+export function reviewLifeSection(
+  studentId: number,
+  payload: Record<string, unknown>,
+  role: UserRole,
+  userId: number,
+): SectionVO {
+  if (role !== 'COU') {
+    throw new MockError('EC-40302', '仅本班辅导员可以修正与认定', 403)
+  }
+  ensureSeed()
+  const academicYear = String(payload.academicYear ?? '2025-2026-1')
+  if (CLASS_COUNSELOR[classOfStudent(studentId, academicYear)] !== userId) {
+    throw new MockError('EC-40302', '无权访问该学生的档案', 403)
+  }
+  const section = getRaw('life', studentId, academicYear)
+  if (section.status !== 'SUBMITTED') {
+    throw new MockError('EC-40902', '只有已提交待审的板块可以修正与认定', 409)
+  }
+  const fields = (payload.fields ?? {}) as Record<string, unknown>
+  const decision = payload.decision == null ? undefined : String(payload.decision).toUpperCase()
+  if (decision && decision !== 'APPROVE' && decision !== 'REJECT') {
+    throw new MockError('EC-40003', '审核结论只能是 APPROVE 或 REJECT', 400)
+  }
+  if (Object.keys(fields).length === 0 && !decision) {
+    throw new MockError('EC-40002', '没有需要保存的修正内容', 400)
+  }
+  for (const key of Object.keys(fields)) {
+    if (key !== 'aidSource' && key !== 'aidNeed') {
+      throw new MockError('EC-40301', `审核期只允许修正资助来源与资助认定结论：${key}`, 403)
+    }
+  }
+  if ('aidSource' in fields) {
+    const value = fields.aidSource
+    if (value != null && (!Array.isArray(value)
+      || value.some((item) => typeof item !== 'string' || !item.trim()))) {
+      throw new MockError('EC-42201', '资助来源须为非空文本数组', 422)
+    }
+    section.fields.aidSource = value ?? null
+  }
+  if ('aidNeed' in fields) {
+    const value = fields.aidNeed
+    if (value != null && String(value).trim() !== ''
+      && !['PENDING', 'NEED', 'NO_NEED'].includes(String(value))) {
+      throw new MockError('EC-42201', '资助认定结论只能是待判断 / 需资助 / 无需资助', 422)
+    }
+    section.fields.aidNeed = value == null || value === '' ? 'PENDING' : value
+  }
+  const reason = String(payload.reason ?? '').trim()
+  if (decision === 'REJECT' && reason.length < 10) {
+    throw new MockError('EC-42203', '退回理由不少于 10 字', 422)
+  }
+  if (decision === 'APPROVE') {
+    section.status = 'APPROVED'
+    section.reviewedAt = nowText()
+    section.reviewerId = userId
+    delete section.reviewReason
+  } else if (decision === 'REJECT') {
+    section.status = 'RETURNED'
+    section.reviewReason = reason
+    section.reviewedAt = nowText()
+    section.reviewerId = userId
+  }
+  section.completeness = completeOf(section)
+  return viewOf(section, role)
 }
 
 export function saveSection(
@@ -995,19 +1171,36 @@ export function saveSection(
  * fieldMeta 的控件约束负责。</p>
  */
 function validateSectionRules(code: SectionCode, fields: Record<string, unknown>): void {
+  if (code === 'interest') {
+    const categories = fields.categories
+    if (categories != null) {
+      const allowed = new Set(['文艺', '体育', '科技', '其他'])
+      if (!Array.isArray(categories) || categories.some((item) => typeof item !== 'string' || !allowed.has(item))) {
+        throw new MockError('EC-42201', '兴趣类别只能是文艺 / 体育 / 科技 / 其他', 422)
+      }
+      if (new Set(categories).size !== categories.length) {
+        throw new MockError('EC-42201', '兴趣类别不能重复', 422)
+      }
+    }
+    return
+  }
   if (code !== 'life') {
     return
   }
   const score = fields.stressScore
   if (score != null && String(score).trim() !== '') {
     const numeric = Number(score)
-    if (!Number.isInteger(numeric) || numeric < 1 || numeric > 5) {
-      throw new MockError('EC-42201', '压力自评须为 1–5 的整数', 422)
+    if (!Number.isInteger(numeric) || numeric < 1 || numeric > 10) {
+      throw new MockError('EC-42201', '压力自评须为 1–10 的整数', 422)
     }
   }
   const source = fields.stressSource
-  if (Array.isArray(source) && source.length > 3) {
-    throw new MockError('EC-42201', '压力来源最多选择 3 项', 422)
+  if (Array.isArray(source) && source.length > 7) {
+    throw new MockError('EC-42201', '压力来源最多选择 7 项', 422)
+  }
+  const need = fields.aidNeed
+  if (need != null && String(need).trim() !== '' && !['PENDING', 'NEED', 'NO_NEED'].includes(String(need))) {
+    throw new MockError('EC-42201', '资助认定结论只能是待判断 / 需资助 / 无需资助', 422)
   }
 }
 
@@ -1029,6 +1222,8 @@ interface MentorNoteRow {
   studentId: number
   academicYear: string
   talkDate: string
+  /** 谈话主题／阶段性评价：自由文本，学生可见 */
+  subject: string
   topic: string
   advice: string
   starLevel: number
@@ -1045,12 +1240,14 @@ let mentorNoteSeq = 5000
 const MENTOR_NOTES: MentorNoteRow[] = [
   {
     id: 5001, studentId: 1001, academicYear: '2025-2026-1', talkDate: '2026-04-18',
+    subject: '入学适应，有篮球特长，高数需加强',
     topic: 'ACADEMIC', advice: '本学期重点补齐算法基础，建议参加校赛练手并每周复盘一次',
     starLevel: 1, feedback: null, feedbackAt: null, internalRemark: null,
     counselorId: 9001, createdAt: '2026-04-18T10:00:00',
   },
   {
     id: 5002, studentId: 1001, academicYear: '2025-2026-1', talkDate: '2026-05-20',
+    subject: '职业方向逐渐清晰，开始准备实习',
     topic: 'CAREER', advice: '建议暑期投递实习，简历突出项目经历与量化成果，尽早准备秋招',
     starLevel: 2, feedback: null, feedbackAt: null,
     internalRemark: '已推荐至合作企业实习', counselorId: 9001, createdAt: '2026-05-20T14:30:00',
@@ -1096,6 +1293,7 @@ function mentorNoteView(row: MentorNoteRow, role: UserRole): MentorNoteVO {
   const view: MentorNoteVO = {
     id: row.id,
     talkDate: row.talkDate,
+    subject: row.subject,
     topic: row.topic,
     topicLabel: mentorTopicLabel(row.topic),
     advice: row.advice,
@@ -1133,8 +1331,8 @@ export function getMentorSection(
   })
   view.completeness = mentorCompletenessOf(studentId, academicYear)
   view.notes = mentorRowsOf(studentId, academicYear).map((row) => mentorNoteView(row, role))
+  // 归档后仍可追加：只新增记录，不改已归档原文
   view.canAppend = role === 'COU'
-    && section.status !== 'LOCKED'
     && CLASS_COUNSELOR[classOfStudent(studentId, academicYear)] === userId
   if (section.status !== 'RETURNED') {
     delete view.reviewReason
@@ -1159,20 +1357,21 @@ export function appendMentorNote(
     throw new MockError('EC-40302', '无权访问该学生的档案', 403)
   }
   const section = getRaw('mentor', studentId, academicYear)
-  if (section.status === 'LOCKED') {
-    throw new MockError('EC-40902',
-      '板块已归档，追加入口已关闭；如需更正请在原记录上使用「追加更正」（不覆盖原文）', 409)
-  }
+  // 归档后仍允许追加：新增一条记录并保留已归档原文，作者与时间随新记录留痕。
 
   const talkDate = String(payload.talkDate ?? '')
+  const subject = String(payload.subject ?? '')
   const topic = String(payload.topic ?? '')
   const advice = String(payload.advice ?? '')
   const starLevel = Number(payload.starLevel ?? 0)
   const internalRemark = String(payload.internalRemark ?? '')
 
   // 与后端同一套错误码：长度/枚举/日期 → EC-42201，必填缺失 → EC-42202。
-  if (!talkDate || !topic || !advice) {
-    throw new MockError('EC-42202', '必填内容未填写：谈话日期 / 主题 / 建议与寄语', 422)
+  if (!talkDate || !subject || !topic || !advice) {
+    throw new MockError('EC-42202', '必填内容未填写：谈话日期 / 主题 / 分类 / 建议与寄语', 422)
+  }
+  if (subject.trim().length < 2 || subject.trim().length > 500) {
+    throw new MockError('EC-42201', '谈话主题／阶段性评价为 2–500 字', 422)
   }
   if (talkDate > new Date().toISOString().slice(0, 10) || talkDate < MENTOR_ENROLL_FROM) {
     throw new MockError('EC-42201', '谈话日期不晚于今天且不早于入学日期', 422)
@@ -1195,6 +1394,7 @@ export function appendMentorNote(
     studentId,
     academicYear,
     talkDate,
+    subject: subject.trim(),
     topic,
     advice: advice.trim(),
     starLevel,
@@ -1253,6 +1453,7 @@ export function correctMentorNote(
     studentId,
     academicYear,
     talkDate: new Date().toISOString().slice(0, 10),
+    subject: original.subject || '更正记录',
     topic: original.topic,
     advice,
     starLevel: original.starLevel,

@@ -10,6 +10,7 @@ if (!('location' in globalThis)) {
 }
 
 const { handlers } = await import('../src/mocks/handlers')
+const { semesterRanks } = await import('../src/views/sections/semesterRanks')
 
 const server = setupServer(...handlers)
 server.listen({ onUnhandledRequest: 'error' })
@@ -31,6 +32,7 @@ async function authHeaders(username: string, password: string): Promise<Record<s
 }
 
 const STU_1001 = await authHeaders('2024010101', 'Passw0rd!')
+const STU_1002 = await authHeaders('2024010102', 'Passw0rd!')
 const STU_1004 = await authHeaders('2024010301', 'Passw0rd!')
 const STU_1003 = await authHeaders('2024010201', 'Passw0rd!')
 const COU_9001 = await authHeaders('cou9001', 'Passw0rd!')
@@ -80,6 +82,26 @@ const spoofed = await call(`/review/tasks?academicYear=${YEAR}`, {
   headers: { 'X-User-Id': '9001', 'X-User-Role': 'COU' },
 })
 check('伪造身份请求头无效', spoofed.status === 401, `status=${spoofed.status} code=${spoofed.body.code}`)
+
+// 学业成绩轨迹：按入学年补齐四学年八学期，已有排名原位回填、缺失留空
+const eightTerms = semesterRanks(2024, [{
+  id: 1,
+  academicYear: '2024-2025-1',
+  classRank: 3,
+  majorRank: 5,
+  gpa: 3.5,
+  source: 'IMPORT',
+}])
+check(
+  '学业发展：按入学年补齐四学年八学期并回填已有排名',
+  eightTerms.length === 8 &&
+    eightTerms[0].academicYear === '2024-2025-1' &&
+    eightTerms[7].academicYear === '2027-2028-2' &&
+    eightTerms[0].classRank === 3 &&
+    eightTerms[1].classRank == null &&
+    eightTerms[0].termLabel.includes('第1学年'),
+  `rows=${eightTerms.length} first=${eightTerms[0].academicYear} last=${eightTerms[7].academicYear}`,
+)
 
 // 1. 学生查看自己的草稿：敏感字段脱敏、字段清单来自 fieldMeta
 const detail = await call(`/sections/basic/1001?academicYear=${YEAR}`, { headers: STU_1001 })
@@ -420,6 +442,25 @@ check(
   `archived=${afterArchive.body.data?.[0]?.archived} locked=${afterArchive.body.data?.[0]?.lockedCount}`,
 )
 
+// 归档后仍可追加导师谈话：只新增记录，已归档内容与状态不变
+const archivedAppend = await call('/sections/mentor/1004/notes', json('POST', COU_9002, {
+  academicYear: YEAR,
+  talkDate: '2026-06-02',
+  subject: '归档后追加的阶段评价',
+  topic: 'DAILY',
+  advice: '归档后追加的新记录，已归档原文、作者与时间都保留，不修改旧内容',
+  starLevel: 0,
+}))
+const archivedMentor = await call(`/sections/mentor/1004?academicYear=${YEAR}`, { headers: COU_9002 })
+check(
+  '导师寄语：归档后仍可追加新记录且原文不变',
+  archivedAppend.status === 200 &&
+    archivedMentor.body.data?.status === 'LOCKED' &&
+    archivedMentor.body.data?.notes?.length === 1 &&
+    archivedMentor.body.data?.notes?.[0]?.subject === '归档后追加的阶段评价',
+  `append=${archivedAppend.status} status=${archivedMentor.body.data?.status} notes=${archivedMentor.body.data?.notes?.length}`,
+)
+
 const archiveAgain = await call(
   `/archive/batch`,
   json('POST', COU_9002, { academicYear: YEAR, studentIds: [1004] }),
@@ -581,9 +622,9 @@ check(
   `stu=${permAsStudent.status} cou=${permAsCou.status} admin=${permAsAdmin.status}`,
 )
 check(
-  '权限配置：六板块字段齐全（16/5/4/12/5/6）',
+  '权限配置：六板块字段齐全（16/5/9/16/7/7）',
   permSections.length === 6 &&
-    fieldCounts.join(',') === '16,5,4,12,5,6' &&
+    fieldCounts.join(',') === '16,5,9,16,7,7' &&
     permName?.permissionMode === 'NONE' &&
     permMajor?.locked === true,
   `sections=${permSections.length} counts=${fieldCounts.join(',')} name=${permName?.permissionMode} majorLocked=${permMajor?.locked}`,
@@ -693,12 +734,15 @@ check(
 const lifeDetail = await call(`/sections/life/1001?academicYear=${YEAR}`, { headers: STU_1001 })
 const lifeKeys = Object.keys(lifeDetail.body.data?.fields ?? {})
 check(
-  '生活心理：学生详情含 12 个字段，且不含辅导员专属的重大事件备忘',
+  '生活心理：学生详情含 15 个可填字段，重大事件备忘录可见，旧个性空值不渲染',
   lifeDetail.status === 200 &&
     lifeDetail.body.data?.sectionCode === 'LIFE' &&
-    (lifeDetail.body.data?.fieldMeta ?? []).length === 11 &&
-    !lifeKeys.includes('majorEvent') &&
+    (lifeDetail.body.data?.fieldMeta ?? []).length === 15 &&
+    !(lifeDetail.body.data?.fieldMeta ?? []).some((field: Record<string, any>) => field.key === 'personality') &&
+    lifeKeys.includes('majorEvent') &&
+    lifeKeys.includes('majorEventFile') &&
     lifeKeys.includes('stressScore') &&
+    lifeKeys.includes('aidNeed') &&
     lifeDetail.body.data?.editable === true,
   `meta=${lifeDetail.body.data?.fieldMeta?.length} keys=${lifeKeys.length}`,
 )
@@ -707,12 +751,13 @@ const lifeSave = await call('/sections/life/1001', json('PUT', STU_1001, {
   academicYear: YEAR,
   fields: {
     orgRole: '班级学习委员',
-    orgLevel: 'MID',
-    sleepHabit: 'LATE',
-    exerciseFreq: 'LOW',
-    personality: '偏内向，熟悉后活跃',
-    econSelf: 'TIGHT',
-    stressScore: 4,
+    orgLevel: 'ACTIVE',
+    sleepHabit: 'LATE_NIGHT',
+    exerciseFreq: 'SOMETIMES',
+    personalityType: 'INTROVERT',
+    econSelf: 'NEED_AID',
+    aidSource: ['助学贷款', '助学金'],
+    stressScore: 8,
     stressSource: ['学业', '就业'],
     mood: 'LOW',
   },
@@ -723,17 +768,36 @@ check(
   lifeSave.status === 200 &&
     lifeAfterSave.body.data?.completeness === 100 &&
     Number(lifeAfterSave.body.data?.fields?.careFlag) === 1 &&
-    lifeAfterSave.body.data?.fields?.orgLevel === 'MID',
+    lifeAfterSave.body.data?.fields?.orgLevel === 'ACTIVE' &&
+    JSON.stringify(lifeAfterSave.body.data?.fields?.aidSource) === JSON.stringify(['助学贷款', '助学金']),
   `complete=${lifeAfterSave.body.data?.completeness} careFlag=${lifeAfterSave.body.data?.fields?.careFlag}`,
+)
+
+// 重大事件备忘录：学生保存后进入待确认区，不能直接写正式值
+const MAJOR_MEMO = '2026年5月获校数学建模竞赛一等奖，赛后持续参加算法训练'
+const lifeMajorSave = await call('/sections/life/1001', json('PUT', STU_1001, {
+  academicYear: YEAR,
+  fields: { majorEvent: MAJOR_MEMO },
+}))
+const lifeAfterMajor = await call(`/sections/life/1001?academicYear=${YEAR}`, { headers: STU_1001 })
+const majorPendingMeta = (lifeAfterMajor.body.data?.fieldMeta ?? [])
+  .find((field: Record<string, any>) => field.key === 'majorEvent')
+check(
+  '生活心理：学生提交重大事件备忘录后进入待确认',
+  lifeMajorSave.status === 200 &&
+    majorPendingMeta?.pendingConfirm === true &&
+    majorPendingMeta?.pendingValue === MAJOR_MEMO &&
+    lifeAfterMajor.body.data?.fields?.majorEvent == null,
+  `pending=${majorPendingMeta?.pendingConfirm} value=${majorPendingMeta?.pendingValue}`,
 )
 
 const lifeBadScore = await call('/sections/life/1001', json('PUT', STU_1001, {
   academicYear: YEAR,
-  fields: { stressScore: 6 },
+  fields: { stressScore: 11 },
 }))
 const lifeTooManySources = await call('/sections/life/1001', json('PUT', STU_1001, {
   academicYear: YEAR,
-  fields: { stressSource: ['学业', '就业', '人际', '家庭'] },
+  fields: { stressSource: ['学业', '就业', '人际', '家庭', '经济', '恋爱', '其他', '多余'] },
 }))
 check(
   '生活心理：压力自评越界与压力来源超限都被拦下',
@@ -744,12 +808,13 @@ check(
   `score=${lifeBadScore.body.code} source=${lifeTooManySources.body.code}`,
 )
 
+// 资助来源已改为学生可填；认定结论仍由辅导员填写
 const lifeCouOnlyField = await call('/sections/life/1001', json('PUT', STU_1001, {
   academicYear: YEAR,
-  fields: { aidSource: ['国家助学金'] },
+  fields: { aidNeed: 'NEED' },
 }))
 check(
-  '生活心理：学生改辅导员维护的资助来源被拒',
+  '生活心理：学生不能写辅导员认定结论',
   lifeCouOnlyField.status === 403 && lifeCouOnlyField.body.code === 'EC-40301',
   `status=${lifeCouOnlyField.status} code=${lifeCouOnlyField.body.code}`,
 )
@@ -763,12 +828,22 @@ check(
     !lifeCouMeta.includes('stressScore') &&
     Number(lifeCou.body.data?.fields?.careFlag) === 1 &&
     lifeCouKeys.includes('stressSource') &&
-    lifeCouMeta.includes('majorEvent'),
+    lifeCouMeta.includes('majorEvent') &&
+    lifeCouMeta.includes('majorEventFile') &&
+    lifeCouKeys.includes('aidNeed'),
   `keys=${lifeCouKeys.join(',')}`,
 )
 
 const lifeSubmit = await call(`/sections/life/1001/submit?academicYear=${YEAR}`, { method: 'POST', headers: STU_1001 })
 const lifeAfterSubmit = await call(`/sections/life/1001?academicYear=${YEAR}`, { headers: STU_1001 })
+const lifeApprovePending = await call('/review/life/1001/approve', json('POST', COU_9001, {
+  academicYear: YEAR,
+}))
+check(
+  '生活心理：存在重大事件修改申请时不能直接通过审核',
+  lifeApprovePending.status === 409 && lifeApprovePending.body.code === 'EC-40902',
+  `status=${lifeApprovePending.status} code=${lifeApprovePending.body.code}`,
+)
 const lifeWithdraw = await call(`/sections/life/1001/withdraw?academicYear=${YEAR}`, {
   method: 'POST',
   headers: STU_1001,
@@ -783,6 +858,26 @@ check(
     lifeAfterWithdraw.body.data?.status === 'DRAFT' &&
     lifeAfterWithdraw.body.data?.withdrawCount === 1,
   `submit=${lifeAfterSubmit.body.data?.status} withdraw=${lifeAfterWithdraw.body.data?.status}`,
+)
+
+const majorStuConfirm = await call(
+  `/sections/life/1001/fields/life.majorEvent/confirm?academicYear=${YEAR}`,
+  json('POST', STU_1001),
+)
+const majorConfirm = await call(
+  `/sections/life/1001/fields/life.majorEvent/confirm?academicYear=${YEAR}`,
+  json('POST', COU_9001),
+)
+const lifeAfterMajorConfirm = await call(`/sections/life/1001?academicYear=${YEAR}`, { headers: STU_1001 })
+check(
+  '生活心理：仅辅导员可确认重大事件修改申请，确认后学生可见',
+  majorStuConfirm.status === 403 &&
+    majorConfirm.status === 200 &&
+    lifeAfterMajorConfirm.body.data?.fields?.majorEvent === MAJOR_MEMO &&
+    !(lifeAfterMajorConfirm.body.data?.fieldMeta ?? []).find(
+      (field: Record<string, any>) => field.key === 'majorEvent',
+    )?.pendingConfirm,
+  `stu=${majorStuConfirm.status} cou=${majorConfirm.status} value=${lifeAfterMajorConfirm.body.data?.fields?.majorEvent}`,
 )
 
 const lifeSubmitAgain = await call(`/sections/life/1001/submit?academicYear=${YEAR}`, {
@@ -801,19 +896,100 @@ check(
   `code=${lifeWithdrawTwice.body.code}`,
 )
 
+// 15.1 资助来源与认定相互独立：学生填来源后仍显示待判断，辅导员可留空来源认定需资助
+const LIFE_REVIEW_YEAR = '2024-2025-2'
+await call('/sections/life/1001', json('PUT', STU_1001, {
+  academicYear: LIFE_REVIEW_YEAR,
+  fields: { stressScore: 5, mood: 'STABLE', aidSource: ['助学贷款'] },
+}))
+const lifeReviewBefore = await call(`/sections/life/1001?academicYear=${LIFE_REVIEW_YEAR}`, { headers: STU_1001 })
+check(
+  '生活心理：学生已填资助来源时认定仍为待判断',
+  lifeReviewBefore.body.data?.fields?.aidNeed === 'PENDING' &&
+    JSON.stringify(lifeReviewBefore.body.data?.fields?.aidSource) === JSON.stringify(['助学贷款']),
+  `aidNeed=${lifeReviewBefore.body.data?.fields?.aidNeed} aidSource=${lifeReviewBefore.body.data?.fields?.aidSource}`,
+)
+
+await call(`/sections/life/1001/submit?academicYear=${LIFE_REVIEW_YEAR}`, {
+  method: 'POST',
+  headers: STU_1001,
+})
+const lifeReviewStu = await call('/sections/life/1001/review', json('POST', STU_1001, {
+  academicYear: LIFE_REVIEW_YEAR,
+  fields: { aidNeed: 'NEED' },
+}))
+const lifeReviewCross = await call('/sections/life/1001/review', json('POST', COU_9002, {
+  academicYear: LIFE_REVIEW_YEAR,
+  fields: { aidNeed: 'NEED' },
+}))
+const lifeReviewApprove = await call('/sections/life/1001/review', json('POST', COU_9001, {
+  academicYear: LIFE_REVIEW_YEAR,
+  fields: { aidSource: [], aidNeed: 'NEED' },
+  decision: 'APPROVE',
+  comment: '已与学生核实家庭情况',
+}))
+const lifeReviewAfter = await call(`/sections/life/1001?academicYear=${LIFE_REVIEW_YEAR}`, { headers: STU_1001 })
+check(
+  '生活心理：仅本班辅导员可修正，来源留空仍可认定需资助并通过',
+  lifeReviewStu.status === 403 &&
+    lifeReviewCross.status === 403 &&
+    lifeReviewApprove.status === 200 &&
+    lifeReviewAfter.body.data?.status === 'APPROVED' &&
+    lifeReviewAfter.body.data?.fields?.aidNeed === 'NEED' &&
+    (lifeReviewAfter.body.data?.fields?.aidSource ?? []).length === 0,
+  `stu=${lifeReviewStu.status} cross=${lifeReviewCross.status} approve=${lifeReviewApprove.status} need=${lifeReviewAfter.body.data?.fields?.aidNeed}`,
+)
+
+const lifeReviewAgain = await call('/sections/life/1001/review', json('POST', COU_9001, {
+  academicYear: LIFE_REVIEW_YEAR,
+  fields: { aidNeed: 'NO_NEED' },
+}))
+check(
+  '生活心理：审核完成后不可再次修正',
+  lifeReviewAgain.status === 409 && lifeReviewAgain.body.code === 'EC-40902',
+  `status=${lifeReviewAgain.status} code=${lifeReviewAgain.body.code}`,
+)
+
+// 学生尚未获得任何资助时，来源留空也可以提交；辅导员仍可认定需资助
+await call('/sections/life/1002', json('PUT', STU_1002, {
+  academicYear: LIFE_REVIEW_YEAR,
+  fields: { stressScore: 4, mood: 'STABLE' },
+}))
+const noSourceSubmit = await call(`/sections/life/1002/submit?academicYear=${LIFE_REVIEW_YEAR}`, {
+  method: 'POST',
+  headers: STU_1002,
+})
+const noSourceReview = await call('/sections/life/1002/review', json('POST', COU_9001, {
+  academicYear: LIFE_REVIEW_YEAR,
+  fields: { aidNeed: 'NEED' },
+  decision: 'APPROVE',
+}))
+const noSourceDetail = await call(`/sections/life/1002?academicYear=${LIFE_REVIEW_YEAR}`, {
+  headers: STU_1002,
+})
+check(
+  '生活心理：学生无资助来源也可提交，辅导员仍可认定需资助',
+  noSourceSubmit.status === 200 &&
+    noSourceReview.status === 200 &&
+    noSourceDetail.body.data?.status === 'APPROVED' &&
+    noSourceDetail.body.data?.fields?.aidNeed === 'NEED' &&
+    (noSourceDetail.body.data?.fields?.aidSource ?? []).length === 0,
+  `submit=${noSourceSubmit.status} review=${noSourceReview.status} source=${JSON.stringify(noSourceDetail.body.data?.fields?.aidSource)}`,
+)
+
 // 16. 职业规划：学生保存→提交→撤回、必填拦截、辅导员只读
 const careerDetail = await call(`/sections/career/1001?academicYear=${YEAR}`, { headers: STU_1001 })
 const careerIntention = (careerDetail.body.data?.fieldMeta ?? [])
   .find((field: Record<string, any>) => field.key === 'intention')
 check(
-  '职业规划：学生详情 5 个字段，发展意向为必填且选项为英文码',
+  '职业规划：学生详情 7 个字段，发展意向含考公考编且为必填',
   careerDetail.status === 200 &&
     careerDetail.body.data?.sectionCode === 'CAREER' &&
-    (careerDetail.body.data?.fieldMeta ?? []).length === 5 &&
+    (careerDetail.body.data?.fieldMeta ?? []).length === 7 &&
     careerIntention?.required === true &&
     careerIntention?.editable === true &&
     (careerIntention?.options ?? []).map((option: Record<string, any>) => option.value).join(',') ===
-      'EMPLOY,POSTGRAD,OVERSEAS,STARTUP,UNDECIDED',
+      'POSTGRAD,OVERSEAS,EMPLOY,CIVIL_SERVICE,STARTUP,UNDECIDED',
   `meta=${careerDetail.body.data?.fieldMeta?.length} required=${careerIntention?.required}`,
 )
 
@@ -839,6 +1015,8 @@ const careerSave = await call('/sections/career/1001', json('PUT', STU_1001, {
     intention: 'POSTGRAD',
     industry: '工业软件',
     position: '后端开发工程师',
+    province: '江苏',
+    city: '南京',
     plan: '已完成两个 Spring Boot 项目，刷题 200 道',
     support: '希望获得实习内推与简历修改建议',
   },
@@ -885,6 +1063,7 @@ check(
     ms.notes?.length === 2 &&
     ms.notes[0].talkDate === '2026-05-20' &&
     ms.notes[1].talkDate === '2026-04-18' &&
+    ms.notes[1].subject === '入学适应，有篮球特长，高数需加强' &&
     Object.keys(ms.fields ?? {}).length === 0 &&
     ms.completeness === 100 &&
     ms.canAppend === false,
@@ -911,7 +1090,7 @@ check(
   '导师寄语：辅导员可见内部备注且可追加，主题枚举为英文码',
   mc.canAppend === true &&
     mc.notes?.[0]?.internalRemark === '已推荐至合作企业实习' &&
-    (mc.fieldMeta ?? []).length === 6 &&
+    (mc.fieldMeta ?? []).length === 7 &&
     topicValues === 'ACADEMIC,CAREER,PSYCH,DAILY',
   `canAppend=${mc.canAppend} meta=${(mc.fieldMeta ?? []).length} topics=${topicValues}`,
 )
@@ -919,6 +1098,7 @@ check(
 const NOTE3 = {
   academicYear: YEAR,
   talkDate: '2026-06-01',
+  subject: '作息改善，继续保持运动',
   topic: 'DAILY',
   advice: '近期作息较规律，继续保持运动习惯，有问题随时找辅导员沟通',
   starLevel: 0,
@@ -939,12 +1119,14 @@ check(
 const badShort = await call('/sections/mentor/1001/notes', json('POST', COU_9001, { ...NOTE3, advice: '太短' }))
 const badTopic = await call('/sections/mentor/1001/notes', json('POST', COU_9001, { ...NOTE3, topic: '学业规划' }))
 const badFuture = await call('/sections/mentor/1001/notes', json('POST', COU_9001, { ...NOTE3, talkDate: '2099-01-01' }))
+const badSubject = await call('/sections/mentor/1001/notes', json('POST', COU_9001, { ...NOTE3, subject: 'x' }))
 const badMissing = await call('/sections/mentor/1001/notes', json('POST', COU_9001, { ...NOTE3, advice: '' }))
 check(
-  '导师寄语：建议过短/中文主题/未来日期 → EC-42201，缺必填 → EC-42202',
-  badShort.body.code === 'EC-42201' && badTopic.body.code === 'EC-42201' &&
-    badFuture.body.code === 'EC-42201' && badMissing.body.code === 'EC-42202',
-  `${badShort.body.code},${badTopic.body.code},${badFuture.body.code},${badMissing.body.code}`,
+  '导师寄语：建议过短/主题过短/中文分类/未来日期 → EC-42201，缺必填 → EC-42202',
+  badShort.body.code === 'EC-42201' && badSubject.body.code === 'EC-42201' &&
+    badTopic.body.code === 'EC-42201' && badFuture.body.code === 'EC-42201' &&
+    badMissing.body.code === 'EC-42202',
+  `${badShort.body.code},${badSubject.body.code},${badTopic.body.code},${badFuture.body.code},${badMissing.body.code}`,
 )
 
 const stuAppend = await call('/sections/mentor/1001/notes', json('POST', STU_1001, NOTE3))

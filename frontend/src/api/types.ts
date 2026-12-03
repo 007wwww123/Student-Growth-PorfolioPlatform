@@ -156,6 +156,8 @@ export interface MentorNoteVO {
   /** 更正原因（仅更正记录有值） */
   correctionReason?: string | null
   talkDate: string
+  /** 谈话主题／阶段性评价：自由文本，学生可见；历史记录可能为空 */
+  subject?: string | null
   topic: string
   topicLabel: string
   advice: string

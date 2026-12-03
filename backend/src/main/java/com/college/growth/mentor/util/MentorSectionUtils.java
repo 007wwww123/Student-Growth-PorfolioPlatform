@@ -89,6 +89,7 @@ public final class MentorSectionUtils {
         MentorNoteVO vo = new MentorNoteVO();
         vo.setId(note.getId());
         vo.setTalkDate(note.getTalkDate());
+        vo.setSubject(note.getSubject());
         vo.setTopic(note.getTopic());
         vo.setTopicLabel(topicLabel);
         vo.setAdvice(note.getAdvice());
@@ -114,7 +115,8 @@ public final class MentorSectionUtils {
      * 写进去等于绕过可见性约束。</p>
      */
     public static String noteSummary(ArcMentorNote note) {
-        return "谈话日期=" + note.getTalkDate() + "，主题=" + note.getTopic()
+        return "谈话日期=" + note.getTalkDate() + "，分类=" + note.getTopic()
+                + "，主题长度=" + (note.getSubject() == null ? 0 : note.getSubject().length())
                 + "，建议长度=" + (note.getAdvice() == null ? 0 : note.getAdvice().length());
     }
 }

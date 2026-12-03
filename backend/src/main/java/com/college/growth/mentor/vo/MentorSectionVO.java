@@ -65,6 +65,6 @@ public class MentorSectionVO {
     /** 谈话记录时间线，按 talkDate 倒序；字段按当前角色裁剪。 */
     private List<MentorNoteVO> notes;
 
-    /** 当前角色是否可以追加谈话（仅该班辅导员、且板块未归档）。 */
+    /** 当前角色是否可以追加谈话（仅该班辅导员；归档后仍可追加新记录，不改原文）。 */
     private Boolean canAppend;
 }

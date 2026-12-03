@@ -56,7 +56,7 @@ class CareerSectionTest {
 
     @Test
     void intentionMustBeOneOfDictionaryCodes() {
-        for (String code : List.of("EMPLOY", "POSTGRAD", "OVERSEAS", "STARTUP", "UNDECIDED")) {
+        for (String code : List.of("EMPLOY", "POSTGRAD", "OVERSEAS", "CIVIL_SERVICE", "STARTUP", "UNDECIDED")) {
             assertDoesNotThrow(() -> CareerSectionUtils.validateFields(Map.of("intention", code)));
         }
         // 大小写与首尾空格容忍：前端从下拉取值，历史脚本可能写成小写

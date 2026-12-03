@@ -95,6 +95,10 @@ public class AcademicRecordServiceImpl implements AcademicRecordService {
 
         AcademicRecordVO vo = new AcademicRecordVO();
         vo.setStudentId(studentId);
+        StuStudent student = studentMapper.selectById(studentId);
+        if (student != null) {
+            vo.setEnrollmentYear(student.getEnrollmentYear());
+        }
         vo.setRanks(ranks.stream().map(this::toVO).collect(Collectors.toList()));
         vo.setCertificates(certificates.stream().map(this::toVO).collect(Collectors.toList()));
         vo.setEvents(events.stream().map(this::toVO).collect(Collectors.toList()));

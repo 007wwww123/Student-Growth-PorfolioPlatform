@@ -14,6 +14,7 @@ import { downloadExcel, type ImportResult } from '@/api/import'
 import { isApiError, type ApiError } from '@/api/http'
 import { getUser } from '@/auth/session'
 import { useStudentScope } from '@/auth/studentScope'
+import { semesterRanks } from './semesterRanks'
 import { DEMO_STUDENT_ID } from '@/sectionMeta'
 
 /**
@@ -48,6 +49,16 @@ const importing = ref(false)
 const importResult = ref<ImportResult | null>(null)
 
 const certForm = reactive({ certType: '外语', certName: '', score: '', obtainDate: '' })
+const certPreset = ref('')
+function selectCertificate(): void {
+  const preset = data.value?.certificatePresets?.find(item => item.certName === certPreset.value)
+  certForm.certName = preset?.certName ?? ''
+  certForm.certType = preset?.certType ?? (certPreset.value === '专业技能证书' ? '技能' : '其他')
+  certForm.score = ''
+}
+
+const rankRows = computed(() => semesterRanks(data.value?.enrollmentYear, data.value?.ranks ?? []))
+
 const eventForm = reactive({
   eventType: 'COMPETITION',
   title: '',
@@ -99,6 +110,7 @@ async function submitCert(): Promise<void> {
       score: certForm.score.trim() || undefined,
       obtainDate: certForm.obtainDate,
     })
+    certPreset.value = ''
     certForm.certName = ''
     certForm.score = ''
     showCertForm.value = false
@@ -290,14 +302,14 @@ onMounted(load)
       <table>
         <thead><tr><th>学期</th><th>班级排名</th><th>专业排名</th><th>GPA</th><th>来源</th></tr></thead>
         <tbody>
-          <tr v-for="row in data.ranks" :key="row.id">
-            <td>{{ row.academicYear }}</td>
+          <tr v-for="row in rankRows" :key="row.academicYear">
+            <td>{{ row.termLabel }} {{ row.academicYear }}</td>
             <td>{{ row.classRank ?? '—' }}</td>
             <td>{{ row.majorRank ?? '—' }}</td>
             <td>{{ row.gpa ?? '—' }}</td>
-            <td>{{ row.source === 'IMPORT' ? '教务导入' : '手工' }}</td>
+            <td>{{ !row.source ? '—' : row.source === 'IMPORT' ? '教务导入' : '手工' }}</td>
           </tr>
-          <tr v-if="data.ranks.length === 0"><td colspan="5" class="empty">暂无成绩记录</td></tr>
+          <tr v-if="rankRows.length === 0"><td colspan="5" class="empty">暂无成绩记录</td></tr>
         </tbody>
       </table>
     </div>
@@ -305,11 +317,16 @@ onMounted(load)
     <div v-if="tab === 'certificates' && data">
       <button v-if="isStudent" class="btn btn--small" @click="showCertForm = !showCertForm">新增证书</button>
       <div v-if="showCertForm" class="form">
-        <select v-model="certForm.certType">
+        <select v-model="certPreset" aria-label="证书选项" @change="selectCertificate">
+          <option value="">自定义证书</option>
+          <option v-for="preset in data.certificatePresets" :key="preset.certName">{{ preset.certName }}</option>
+          <option>专业技能证书</option><option>其他证书</option>
+        </select>
+        <select v-model="certForm.certType" aria-label="证书类别" :disabled="!!certPreset">
           <option>外语</option><option>计算机</option><option>职业资格</option><option>技能</option><option>其他</option>
         </select>
-        <input v-model="certForm.certName" placeholder="证书名称，如 大学英语四级（CET-4）" />
-        <input v-model="certForm.score" placeholder="成绩/等级，可空" />
+        <input v-model="certForm.certName" aria-label="证书名称" :readonly="data.certificatePresets?.some(p => p.certName === certPreset)" placeholder="证书名称" />
+        <input v-model="certForm.score" aria-label="成绩或等级" :placeholder="certPreset.includes('CET-') ? '四六级分数' : '成绩或等级'" />
         <input v-model="certForm.obtainDate" type="date" />
         <button class="btn btn--small" @click="submitCert">提交</button>
       </div>

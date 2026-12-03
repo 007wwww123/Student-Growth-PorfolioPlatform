@@ -11,6 +11,7 @@ import com.college.growth.common.enums.SectionCodeEnum;
 import com.college.growth.common.enums.UserRoleEnum;
 import com.college.growth.common.exception.BusinessException;
 import com.college.growth.common.field.FieldOption;
+import com.college.growth.common.field.FieldSourceEnum;
 import com.college.growth.common.field.FieldValues;
 import com.college.growth.common.field.entity.ArcFieldDef;
 import com.college.growth.common.field.service.FieldDefService;
@@ -25,6 +26,7 @@ import com.college.growth.common.result.FieldErrorDetail;
 import com.college.growth.common.result.ResultCode;
 import com.college.growth.common.util.AcademicYearUtils;
 import com.college.growth.review.service.ProfileWorkflowService;
+import java.time.LocalDateTime;
 import java.util.Arrays;
 import java.util.ArrayList;
 import com.college.growth.basic.vo.FieldMetaVO;
@@ -70,10 +72,22 @@ public class SectionFormService {
             if (user.isAdminWithGrant() || user.isViewer() || hasRole(def.getVisibleRoles(), user)) {
                 int level = def.getSensitiveLevel() == null ? 0 : def.getSensitiveLevel();
                 boolean masked = level >= 2 || level == 1 && user.isStudent();
-                Object value = displayValue(def, FieldValueCodec.read(def, items.get(def.getFieldCode())));
+                ArcProfileItem item = items.get(def.getFieldCode());
+                Object value = displayValue(def, FieldValueCodec.read(def, item));
                 fields.put(shortName(def), masked ? SensitiveMasker.maskValue(def.getFieldCode(), value) : value);
-                metadata.add(FieldMetaVO.from(def, writable && !user.isAdminWithGrant() && !user.isViewer()
-                        && hasRole(def.getEditableRoles(), user), masked));
+                FieldMetaVO meta = FieldMetaVO.from(def, writable && !user.isAdminWithGrant()
+                        && !user.isViewer()
+                        && hasRole(def.getEditableRoles(), user), masked);
+                // 学生提交的 STU_CFM 修改申请对外仍显示正式值，候选值单独下发，
+                // 由前端「待确认」区展示并交给辅导员确认/驳回。
+                boolean pending = item != null && item.hasPending();
+                meta.setPendingConfirm(pending);
+                if (pending) {
+                    Object pendingValue = displayValue(def, FieldValueCodec.readPending(def, item));
+                    meta.setPendingValue(masked
+                            ? SensitiveMasker.maskValue(def.getFieldCode(), pendingValue) : pendingValue);
+                }
+                metadata.add(meta);
             }
         }
         return new SectionFormView(status, fields, metadata.stream().anyMatch(FieldMetaVO::getEditable), metadata);
@@ -89,6 +103,12 @@ public class SectionFormService {
         }
         List<FieldOption> options = FieldOption.parse(def.getOptionsJson());
         if (options.isEmpty()) {
+            return value;
+        }
+        // 单选控件按 value 绑定 option：保留原始码，停用项由 option.disabled 标识，
+        // 标签里的「（历史）」由字段配置提供。若在这里改成「标签（已停用）」，
+        // select 的 v-model 就对不上任何 option，历史值会显示成空白。
+        if ("SELECT".equals(def.getFieldType()) || "RADIO".equals(def.getFieldType())) {
             return value;
         }
         Map<String, FieldOption> byValue = options.stream()
@@ -147,7 +167,10 @@ public class SectionFormService {
                 throw new BusinessException(ResultCode.FIELD_VALIDATION_FAILED, "字段值类型错误：" + def.getFieldName());
             }
             boolean listField = "STRING_LIST".equals(def.getValidator());
-            if (value != null && listField != (value instanceof List<?>)) {
+            // 附件字段既接受单个文件 ID（字符串），也接受多个 ID（数组）；其余字段仍按
+            // 「STRING_LIST 必须是数组、非列表字段不能传数组」收口。
+            boolean fileField = "FILE_ID".equals(def.getValidator());
+            if (value != null && !fileField && listField != (value instanceof List<?>)) {
                 throw new BusinessException(ResultCode.FIELD_VALIDATION_FAILED, "字段值类型错误：" + def.getFieldName());
             }
             validate(def, value instanceof String ? FieldValueCodec.toText(value) : value);
@@ -177,7 +200,34 @@ public class SectionFormService {
             item.setProfileId(profile.getId());
             item.setFieldCode(def.getFieldCode());
             item.setUpdatedBy(user.userId());
+
+            // STU_CFM：学生修改不直接生效，先写 pending_*，由本班辅导员确认/驳回；
+            // 辅导员本人修改则直接写正式值并标记已确认（与基本信息板块同一口径）。
+            FieldSourceEnum source = FieldSourceEnum.fromCode(def.getSource());
+            boolean studentRequest = source.requiresConfirmation() && user.isStudent();
+            if (studentRequest) {
+                Object incoming = entry.getValue();
+                if (!item.hasPending() && FieldValueCodec.same(def, before, incoming)) {
+                    continue;
+                }
+                FieldValueCodec.writePending(item, def, incoming);
+                item.setConfirmStatus("PENDING");
+                item.setConfirmedBy(null);
+                item.setConfirmedAt(null);
+                itemService.save(item);
+                history.record(profile, ChangeLogService.BIZ_FIELD_EDIT, def.getFieldCode(),
+                        logValue(def, before), logValue(def, incoming), null, null, "学生提交修改申请");
+                continue;
+            }
+
             FieldValueCodec.write(item, def, entry.getValue());
+            FieldValueCodec.clearPending(item);
+            boolean confirmed = source.requiresConfirmation();
+            item.setConfirmStatus(confirmed ? "APPROVED" : "NONE");
+            if (confirmed) {
+                item.setConfirmedBy(user.userId());
+                item.setConfirmedAt(LocalDateTime.now());
+            }
             itemService.save(item);
             history.record(profile, ChangeLogService.BIZ_FIELD_EDIT, def.getFieldCode(),
                     logValue(def, before), logValue(def, FieldValueCodec.read(def, item)), null, null, null);
@@ -200,7 +250,9 @@ public class SectionFormService {
             throw new BusinessException(ResultCode.STATE_CONFLICT, "板块尚未配置字段");
         }
         for (var def : defs) {
-            var value = FieldValueCodec.read(def, items.get(def.getFieldCode()));
+            // 正式值为空时取待确认值：学生刚提交、辅导员尚未确认的修改申请，
+            // 也应参与提交校验，否则会被误判成「什么都没填」。
+            var value = effectiveValue(def, items.get(def.getFieldCode()));
             if (def.isRequiredFlag() && FieldValues.isEmpty(value)) {
                 throw new BusinessException(ResultCode.REQUIRED_FIELD_MISSING, "必填内容未填写",
                         List.of(new FieldErrorDetail(def.getFieldCode(), "REQUIRED", "必填内容未填写")));
@@ -258,6 +310,15 @@ public class SectionFormService {
 
     private boolean hasRole(String roles, CurrentUser user) {
         return roles != null && Arrays.stream(roles.split(",")).anyMatch(s -> s.trim().equals(user.role().name()));
+    }
+
+    /** 有效值：正式值为空时取待确认值，供提交校验与跨字段规则使用。 */
+    private Object effectiveValue(ArcFieldDef def, ArcProfileItem item) {
+        Object value = FieldValueCodec.read(def, item);
+        if (!FieldValues.isEmpty(value)) {
+            return value;
+        }
+        return FieldValueCodec.readPending(def, item);
     }
 
     private void validate(ArcFieldDef def, Object value) {

@@ -25,7 +25,10 @@ public class MentorNoteCreateDTO {
     /** 谈话日期（mentor.talkDate）：不晚于今天且不早于入学日期。 */
     private LocalDate talkDate;
 
-    /** 谈话主题（mentor.topic），命中字典 talk_topic 的英文码。 */
+    /** 谈话主题／阶段性评价（mentor.subject），自由文本，学生可见，2–500 字。 */
+    private String subject;
+
+    /** 谈话分类（mentor.topic），命中字典 talk_topic 的英文码。 */
     private String topic;
 
     /** 建议与寄语（mentor.advice），20–1000 字，学生可见。 */

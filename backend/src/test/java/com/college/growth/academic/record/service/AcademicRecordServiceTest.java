@@ -88,6 +88,14 @@ class AcademicRecordServiceTest {
     }
 
     @Test
+    void providesEnrollmentYearAndTemplateCertificatesWithoutRankRecords() {
+        var result = service.records(1001L, "2025-2026-1");
+        assertEquals(2024, result.getEnrollmentYear());
+        assertEquals(java.util.List.of("大学英语四级（CET-4）", "大学英语六级（CET-6）", "计算机二级", "教师资格证", "驾驶证"),
+                result.getCertificatePresets().stream().map(item -> item.certName()).toList());
+    }
+
+    @Test
     @DisplayName("student creates own certificate as PENDING")
     void createCertificateAsStudent() {
         when(certificateMapper.selectCount(any())).thenReturn(0L);

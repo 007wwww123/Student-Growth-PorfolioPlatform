@@ -6,6 +6,7 @@ import com.college.growth.common.context.UserContext;
 import com.college.growth.common.enums.ProfileStatusEnum;
 import com.college.growth.common.enums.SectionCodeEnum;
 import com.college.growth.common.exception.BusinessException;
+import com.college.growth.common.field.FieldOption;
 import com.college.growth.common.field.entity.ArcFieldDef;
 import com.college.growth.common.field.mapper.ArcFieldDefMapper;
 import com.college.growth.common.log.service.AuditLogService;
@@ -33,6 +34,7 @@ import com.college.growth.export.service.ProfileExportData;
 import com.college.growth.export.service.ProfileExportService;
 import com.college.growth.export.service.ProfilePdfRenderer;
 import com.college.growth.export.vo.ExportTaskVO;
+import com.fasterxml.jackson.databind.ObjectMapper;
 import java.io.File;
 import java.nio.file.Files;
 import java.nio.file.Path;
@@ -65,6 +67,9 @@ public class ProfileExportServiceImpl implements ProfileExportService {
     private static final String TASK_PROFILE_PDF = "PROFILE_PDF";
 
     private static final DateTimeFormatter TIME = DateTimeFormatter.ofPattern("yyyy-MM-dd HH:mm:ss");
+
+    /** 多选字段值在库内是 JSON 数组，导出前要转成「选项标签、选项标签」。 */
+    private static final ObjectMapper JSON = new ObjectMapper();
 
     private final StuStudentMapper studentMapper;
 
@@ -203,7 +208,6 @@ public class ProfileExportServiceImpl implements ProfileExportService {
         data.setClassName(orgClass == null ? student.getClassCode() : orgClass.getClassName());
         data.setMajorName(orgClass == null ? null : orgClass.getMajorName());
 
-        CurrentUser user = UserContext.get();
         List<ProfileExportData.Section> sections = new ArrayList<>();
         for (SectionCodeEnum section : SectionCodeEnum.values()) {
             ArcProfile profile = profileMapper.selectOne(Wrappers.<ArcProfile>lambdaQuery()
@@ -223,7 +227,7 @@ public class ProfileExportServiceImpl implements ProfileExportService {
             view.setStatus(labelOf(profile.getStatus()));
             view.setCompleteness(profile.getCompleteness() == null ? "0"
                     : profile.getCompleteness().stripTrailingZeros().toPlainString());
-            view.setLines(fieldLines(profile, section, user));
+            view.setLines(fieldLines(profile, section));
             sections.add(view);
         }
         data.setSections(sections);
@@ -243,8 +247,7 @@ public class ProfileExportServiceImpl implements ProfileExportService {
         return data;
     }
 
-    private List<ProfileExportData.Line> fieldLines(ArcProfile profile, SectionCodeEnum section,
-                                                    CurrentUser user) {
+    private List<ProfileExportData.Line> fieldLines(ArcProfile profile, SectionCodeEnum section) {
         List<ArcFieldDef> defs = fieldDefMapper.selectList(Wrappers.<ArcFieldDef>lambdaQuery()
                 .eq(ArcFieldDef::getSectionCode, section.name())
                 .eq(ArcFieldDef::getStatus, 1)
@@ -260,19 +263,61 @@ public class ProfileExportServiceImpl implements ProfileExportService {
         List<ProfileExportData.Line> lines = new ArrayList<>();
         for (ArcFieldDef def : defs) {
             String code = def.getFieldCode();
-            if ("basic.idCard".equals(code) || "mentor.internalRemark".equals(code)) {
-                continue;
-            }
-            if (user.isStudent() && "life.majorEvent".equals(code)) {
+            // 身份证与导师内部备注不进 PDF；附件只存文件 ID，导出为 ID 没有意义，
+            // 重大事件备忘录的正文仍正常导出，学生本人也能看到自己的记录。
+            if ("basic.idCard".equals(code) || "mentor.internalRemark".equals(code)
+                    || "life.majorEventFile".equals(code)) {
                 continue;
             }
             String value = valueByCode.get(code);
+            // 认定结论缺失时按「待判断」导出，避免 PDF 上留下空白被误读成「无需资助」
+            if (TextUtils.isBlank(value) && "life.aidNeed".equals(code)) {
+                value = "PENDING";
+            }
+            value = displayValue(def, value);
             if (TextUtils.isBlank(value)) {
                 continue;
             }
             lines.add(new ProfileExportData.Line(def.getFieldName(), value));
         }
         return lines;
+    }
+
+    /**
+     * 把库内枚举码 / 多选 JSON 转成界面标签。
+     *
+     * <p>导出是给学生和辅导员看的成品文件，直接印 {@code CIVIL_SERVICE}、{@code NEED}
+     * 这类内部码既不直观，也与页面口径不一致。未配置选项或历史值不在选项内时保留原值，
+     * 保证旧档案不会因为字典调整而导不出来。</p>
+     */
+    private String displayValue(ArcFieldDef def, String raw) {
+        if (TextUtils.isBlank(raw) || TextUtils.isBlank(def.getOptionsJson())) {
+            return raw;
+        }
+        List<FieldOption> options = FieldOption.parse(def.getOptionsJson());
+        if (options.isEmpty()) {
+            return raw;
+        }
+        Map<String, FieldOption> byValue = options.stream().collect(Collectors.toMap(
+                FieldOption::value, option -> option, (left, right) -> left));
+        String text = raw.trim();
+        if (text.startsWith("[")) {
+            try {
+                List<?> items = JSON.readValue(text, List.class);
+                return items.stream()
+                        .map(item -> labelOf(byValue, String.valueOf(item)))
+                        .collect(Collectors.joining("、"));
+            } catch (Exception ex) {
+                log.warn("导出字段 {} 的多选值解析失败，按原文输出: {}", def.getFieldCode(), raw);
+                return raw;
+            }
+        }
+        return labelOf(byValue, text);
+    }
+
+    private String labelOf(Map<String, FieldOption> byValue, String value) {
+        FieldOption option = byValue.get(value);
+        return option == null ? value : option.label();
     }
 
     // ------------------------------------------------------------------

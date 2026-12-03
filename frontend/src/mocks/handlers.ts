@@ -24,6 +24,7 @@ import {
   rejectSection,
   resetPermissions,
   revealValue,
+  reviewLifeSection,
   savePermissions,
   roleLabelOf,
   saveSection,
@@ -379,6 +380,23 @@ export const handlers = [
       withdrawSection(code, studentId, academicYear, who.role)
       return ok()
     })
+  }),
+
+  // 生活心理：审核期修正资助来源与认定结论（仅本班辅导员、仅 SUBMITTED）
+  http.post(`${API_BASE_PATH}/sections/life/:studentId/review`, async ({ params, request }) => {
+    const studentId = parseId(params.studentId as string)
+    if (!studentId) {
+      return fail('EC-40003', '学生 ID 必须为正整数', 400)
+    }
+    let body: Record<string, unknown>
+    try {
+      body = (await request.json()) as Record<string, unknown>
+    } catch {
+      return fail('EC-40001', '请求格式不正确，请刷新页面重试', 400)
+    }
+    return withAuth(request, (who) =>
+      ok(reviewLifeSection(studentId, body, who.role, who.userId)),
+    )
   }),
 
   // 板块六 导师寄语：谈话记录子表

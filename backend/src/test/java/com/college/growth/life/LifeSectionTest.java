@@ -43,11 +43,12 @@ class LifeSectionTest {
     }
 
     @Test
-    void stressScoreMustBeIntegerBetweenOneAndFive() {
+    void stressScoreMustBeIntegerBetweenOneAndTen() {
         assertDoesNotThrow(() -> LifeSectionUtils.validateFields(Map.of("stressScore", "1")));
-        assertDoesNotThrow(() -> LifeSectionUtils.validateFields(Map.of("stressScore", 5)));
+        assertDoesNotThrow(() -> LifeSectionUtils.validateFields(Map.of("stressScore", "6")));
+        assertDoesNotThrow(() -> LifeSectionUtils.validateFields(Map.of("stressScore", 10)));
 
-        for (Object invalid : List.of("0", "6", "3.5", "high", -1)) {
+        for (Object invalid : List.of("0", "11", "3.5", "high", -1)) {
             var ex = assertThrows(BusinessException.class,
                     () -> LifeSectionUtils.validateFields(Map.of("stressScore", invalid)),
                     "应拒绝压力自评：" + invalid);
@@ -56,12 +57,12 @@ class LifeSectionTest {
     }
 
     @Test
-    void stressSourceAcceptsAtMostThreeNonBlankItems() {
+    void stressSourceAcceptsAllSevenNonBlankItems() {
         assertDoesNotThrow(() -> LifeSectionUtils.validateFields(
-                Map.of("stressSource", List.of("学业", "就业", "人际"))));
+                Map.of("stressSource", List.of("学业", "人际", "经济", "家庭", "就业", "恋爱", "其他"))));
 
         var tooMany = assertThrows(BusinessException.class, () -> LifeSectionUtils.validateFields(
-                Map.of("stressSource", List.of("学业", "就业", "人际", "家庭"))));
+                Map.of("stressSource", List.of("学业", "人际", "经济", "家庭", "就业", "恋爱", "其他", "多余"))));
         assertEquals("life.stressSource", tooMany.getDetails().get(0).getField());
 
         var blankItem = assertThrows(BusinessException.class, () -> LifeSectionUtils.validateFields(
@@ -87,20 +88,46 @@ class LifeSectionTest {
 
     @Test
     void careFlagIsDerivedFromMoodAndStress() {
-        assertEquals(1, LifeSectionUtils.deriveCareFlag(4, "LOW"));
-        assertEquals(1, LifeSectionUtils.deriveCareFlag(5, "LOW"));
-        assertEquals(0, LifeSectionUtils.deriveCareFlag(3, "LOW"));
-        assertEquals(0, LifeSectionUtils.deriveCareFlag(5, "FAIR"));
+        // 1–10 分制：7 分及以上且情绪低落才标记；旧 4/5 分已由迁移换算为 8/10
+        assertEquals(1, LifeSectionUtils.deriveCareFlag(7, "LOW"));
+        assertEquals(1, LifeSectionUtils.deriveCareFlag(10, "LOW"));
+        assertEquals(0, LifeSectionUtils.deriveCareFlag(6, "LOW"));
+        assertEquals(0, LifeSectionUtils.deriveCareFlag(10, "FAIR"));
         assertEquals(0, LifeSectionUtils.deriveCareFlag(null, "LOW"));
     }
 
     @Test
     void parseStressScoreToleratesStoredTextAndIgnoresNonNumeric() {
         assertEquals(3, LifeSectionUtils.parseStressScore("3"));
+        assertEquals(10, LifeSectionUtils.parseStressScore("10"));
         assertEquals(3, LifeSectionUtils.parseStressScore(3));
         assertNull(LifeSectionUtils.parseStressScore("3.5"));
         assertNull(LifeSectionUtils.parseStressScore(""));
         assertNull(LifeSectionUtils.parseStressScore(null));
+    }
+
+    @Test
+    void aidNeedOnlyAcceptsPendingNeedOrNoNeed() {
+        for (String value : List.of("PENDING", "NEED", "NO_NEED")) {
+            assertDoesNotThrow(() -> LifeSectionUtils.validateAidNeed(value));
+        }
+        assertDoesNotThrow(() -> LifeSectionUtils.validateAidNeed(null));
+        assertDoesNotThrow(() -> LifeSectionUtils.validateAidNeed(" "));
+        var ex = assertThrows(BusinessException.class,
+                () -> LifeSectionUtils.validateAidNeed("UNKNOWN"));
+        assertEquals("life.aidNeed", ex.getDetails().get(0).getField());
+
+        assertEquals("PENDING", LifeSectionUtils.aidNeedOrDefault(null));
+        assertEquals("PENDING", LifeSectionUtils.aidNeedOrDefault("legacy"));
+        assertEquals("NEED", LifeSectionUtils.aidNeedOrDefault("NEED"));
+    }
+
+    @Test
+    void aidSourceMayBeCleared() {
+        // 学生尚未获得任何资助时允许留空，辅导员仍可认定「需资助」
+        assertDoesNotThrow(() -> LifeSectionUtils.validateAidSource(null));
+        assertDoesNotThrow(() -> LifeSectionUtils.validateAidSource(List.of()));
+        assertDoesNotThrow(() -> LifeSectionUtils.validateFields(Map.of("aidNeed", "NEED")));
     }
 
     @Test
