@@ -1,10 +1,14 @@
 package com.college.growth.interest.service.impl;
 
+import com.college.growth.basic.vo.FieldMetaVO;
+import com.college.growth.common.field.FieldValues;
 import com.college.growth.common.profile.service.SectionFormService;
 import com.college.growth.common.util.AcademicYearUtils;
 import com.college.growth.interest.dto.InterestSectionSaveDTO;
 import com.college.growth.interest.service.InterestSectionService;
 import com.college.growth.interest.vo.InterestSectionVO;
+import java.util.ArrayList;
+import java.util.List;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
 import static com.college.growth.common.enums.SectionCodeEnum.INTEREST;
@@ -25,7 +29,12 @@ public class InterestSectionServiceImpl implements InterestSectionService {
         vo.setSectionName(INTEREST.getLabel());
         vo.setStatus(form.status());
         vo.setFields(form.fields());
-        vo.setFieldMeta(form.fieldMeta());
+        List<FieldMetaVO> metas = new ArrayList<>(form.fieldMeta());
+        // 旧兴趣标签只读保留：有历史值才展示，新档案不显示空的「（历史标签）」字段。
+        if (FieldValues.isEmpty(form.fields().get("hobbies"))) {
+            metas.removeIf(meta -> "hobbies".equals(meta.getKey()));
+        }
+        vo.setFieldMeta(metas);
         vo.setEditable(form.editable());
         return vo;
     }

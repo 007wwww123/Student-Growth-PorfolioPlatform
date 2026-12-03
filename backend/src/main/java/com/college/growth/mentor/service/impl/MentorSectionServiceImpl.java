@@ -23,6 +23,7 @@ import com.college.growth.common.result.ResultCode;
 import com.college.growth.common.student.entity.StuStudent;
 import com.college.growth.common.student.service.StudentMasterService;
 import com.college.growth.common.util.AcademicYearUtils;
+import com.college.growth.common.util.TextUtils;
 import com.college.growth.mentor.common.MentorConstants;
 import com.college.growth.mentor.dto.MentorFeedbackDTO;
 import com.college.growth.mentor.dto.MentorNoteCreateDTO;
@@ -137,7 +138,8 @@ public class MentorSectionServiceImpl implements MentorSectionService {
         vo.setFieldMeta(metadata);
         vo.setEditable(metadata.stream().anyMatch(FieldMetaVO::getEditable));
         vo.setNotes(timeline);
-        vo.setCanAppend(user.isCounselor() && !ProfileStatusEnum.LOCKED.name().equals(status));
+        // 归档后仍允许追加：追加只新增记录、不改已归档原文，作者与时间随新记录留痕。
+        vo.setCanAppend(user.isCounselor());
         vo.setCompleteness(profile == null ? BigDecimal.ZERO : completeness.compute(profile));
         vo.setSubmitCount(countOf(profile, true));
         vo.setWithdrawCount(countOf(profile, false));
@@ -193,14 +195,13 @@ public class MentorSectionServiceImpl implements MentorSectionService {
         }
         classes.requireStudentScope(studentId, year, user);
         ArcProfile profile = ensureProfile(studentId, year);
-        if (ProfileStatusEnum.LOCKED.name().equals(profile.getStatus())) {
-            throw new BusinessException(ResultCode.STATE_CONFLICT,
-                    "板块已归档，追加入口已关闭；如需更正请在原记录上使用「追加更正」（不覆盖原文）");
-        }
+        // 归档后仍可追加：新增一条记录并保留已归档原文，而不是修改旧行。
+        boolean archived = ProfileStatusEnum.LOCKED.name().equals(profile.getStatus());
 
         Map<String, ArcFieldDef> defs = defMap();
         Map<String, Object> values = new LinkedHashMap<>();
         values.put("talkDate", dto.getTalkDate() == null ? null : dto.getTalkDate().toString());
+        values.put("subject", dto.getSubject());
         values.put("topic", dto.getTopic());
         values.put("advice", dto.getAdvice());
         values.put("starLevel", String.valueOf(dto.getStarLevel() == null ? 0 : dto.getStarLevel()));
@@ -221,6 +222,7 @@ public class MentorSectionServiceImpl implements MentorSectionService {
         note.setStudentId(studentId);
         note.setAcademicYear(year);
         note.setTalkDate(dto.getTalkDate());
+        note.setSubject(dto.getSubject().trim());
         note.setTopic(dto.getTopic().trim());
         note.setAdvice(dto.getAdvice().trim());
         note.setStarLevel(dto.getStarLevel() == null ? 0 : dto.getStarLevel());
@@ -229,12 +231,16 @@ public class MentorSectionServiceImpl implements MentorSectionService {
         notes.insert(note);
 
         // 完成度按子表现算并写回（走扩展点），避免待审列表拿到过期的 0%。
-        completeness.refresh(profile, Map.of());
+        // 归档档案只追加子表记录，不再回写 arc_profile 元数据，保持归档内容原样。
+        if (!archived) {
+            completeness.refresh(profile, Map.of());
+        }
+        String reason = archived ? "归档后追加谈话记录" : "追加谈话记录";
         history.record(profile, MentorConstants.BIZ_MENTOR_APPEND, MentorConstants.FIELD_NOTE,
-                null, MentorSectionUtils.noteSummary(note), null, null, "追加谈话记录");
+                null, MentorSectionUtils.noteSummary(note), null, null, reason);
         audit.record(MentorConstants.BIZ_MENTOR_APPEND, AuditLogService.TARGET_PROFILE,
                 note.getId(), studentId, MentorConstants.SECTION_CODE, MentorConstants.FIELD_NOTE,
-                MentorConstants.ACTION_APPEND, MentorSectionUtils.noteSummary(note));
+                MentorConstants.ACTION_APPEND, reason + "：" + MentorSectionUtils.noteSummary(note));
 
         ArcFieldDef topicDef = defs.get("topic");
         return MentorSectionUtils.toView(note, true, false,
@@ -263,6 +269,7 @@ public class MentorSectionServiceImpl implements MentorSectionService {
         note.setStudentId(studentId);
         note.setAcademicYear(year);
         note.setTalkDate(java.time.LocalDate.now());
+        note.setSubject(TextUtils.isBlank(original.getSubject()) ? "更正记录" : original.getSubject());
         note.setTopic(original.getTopic());
         note.setAdvice(dto.getAdvice().trim());
         note.setStarLevel(original.getStarLevel() == null ? 0 : original.getStarLevel());

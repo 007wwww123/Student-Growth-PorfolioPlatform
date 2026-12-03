@@ -40,7 +40,10 @@ public class ArcMentorNote {
     /** 谈话日期。 */
     private LocalDate talkDate;
 
-    /** 谈话主题，命中字典 talk_topic。 */
+    /** 谈话主题／阶段性评价：自由文本，学生可见。历史记录可为空串。 */
+    private String subject;
+
+    /** 谈话分类，命中字典 talk_topic。 */
     private String topic;
 
     /** 建议与寄语，学生可见。 */

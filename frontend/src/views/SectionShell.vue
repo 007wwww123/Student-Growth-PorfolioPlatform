@@ -303,14 +303,13 @@ async function load(): Promise<void> {
 function buildPayload(): Record<string, unknown> | null {
   const values: Record<string, unknown> = {}
   for (const field of fields.value) {
-    // 附件上传尚未开放，不提交，避免把已有附件清空
-    if (!field.editable || field.type === 'file') {
+    if (!field.editable) {
       continue
     }
     const raw = (form.value[field.key] ?? '').trim()
     // 脱敏字段（手机、身份证）载入时展示的是掩码值；没改过就代表「保持原值」，
     // 不能把 138****1234 当新值提交，否则会被格式校验拦下或写坏数据。
-    if (field.masked === true && raw === (initialForm.value[field.key] ?? '').trim()) {
+    if (raw === (initialForm.value[field.key] ?? '').trim()) {
       continue
     }
     if (field.type === 'tags') {
@@ -386,6 +385,8 @@ async function onSubmit(): Promise<void> {
   error.value = null
   notice.value = ''
   try {
+    const changes = buildPayload()
+    if (changes) await saveSection(props.code, targetId, changes)
     await submitSection(
       props.code,
       targetId,

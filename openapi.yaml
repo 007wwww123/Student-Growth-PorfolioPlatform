@@ -360,7 +360,7 @@ paths:
                           fieldCode: basic.idCard
                           fieldName: 身份证号
                           fieldType: TEXT
-                          required: true
+                          required: false
                           source: SIS
                           sensitive: 2
                           editable: false
@@ -548,6 +548,46 @@ paths:
         '501':
           $ref: '#/components/responses/NotImplemented'
 
+  /sections/life/{studentId}/review:
+    post:
+      tags: [生活心理]
+      operationId: reviewLifeSection
+      summary: 审核期修正资助来源与认定结论
+      description: |
+        仅该班现任辅导员可调用，板块必须处于 `SUBMITTED`。学生、其他班辅导员、管理员返回
+        `EC-40302` / `EC-40303`；非待审状态返回 `EC-40902`。
+
+        `fields` 只允许 `aidSource` 与 `aidNeed` 两个键，其他字段返回 `EC-40301`。
+        资助来源允许为空数组或 `null`（学生尚未获得任何资助）；认定结论取
+        `PENDING` / `NEED` / `NO_NEED`，未填写时详情按「待判断」展示。
+        认定「需资助」不要求学生已填资助来源。
+
+        `decision` 为空表示只保存修正；为 `APPROVE` / `REJECT` 时，修正、认定、审核状态流转
+        与日志在同一事务中完成，任一步失败全部回滚。退回时 `reason` 必填且不少于 10 字。
+      parameters:
+        - $ref: '#/components/parameters/StudentId'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/LifeReviewCorrectionDTO'
+      responses:
+        '200':
+          description: 修正成功，返回修正后的板块详情
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/SectionDetailResponse'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '422':
+          $ref: '#/components/responses/ValidationFailed'
+
   /sections/mentor/{studentId}/notes:
     post:
       tags: [导师寄语]
@@ -558,7 +598,8 @@ paths:
         本板块没有主表字段值，全部内容在 `arc_mentor_note` 子表，一行一次谈话；
         **只可追加，不可编辑、不可删除**，发现记录有误时追加一条更正记录并注明「更正第 N 条」。
 
-        板块实例（`arc_profile` 中的 MENTOR 行）不存在时自动创建为 DRAFT；`LOCKED` 状态拒绝追加。
+        板块实例（`arc_profile` 中的 MENTOR 行）不存在时自动创建为 DRAFT。
+        归档（`LOCKED`）后仍可追加新记录：只新增行，已归档原文、作者与时间都不改动。
         必填、长度、枚举、日期区间由 `arc_field_def` 与板块规则执行，错误码 `EC-42201` / `EC-42202`。
         追加后重算完成度并同时写 `arc_change_log` 与 `sys_audit_log`（与业务同一事务）。
       parameters:
@@ -3853,23 +3894,44 @@ components:
 
     InterestSectionSaveDTO:
       type: object
-      description: 兴趣特长保存请求，对应 `InterestSectionSaveDTO`
+      description: |
+        兴趣特长保存请求，对应 `InterestSectionSaveDTO`。
+        新填报使用文艺 / 体育 / 科技 / 其他四类与各自的「具体爱好」；
+        旧字段 `hobbies` 只读保留，历史值（摄影、音乐等）仍可读。
       required: [academicYear]
       properties:
         academicYear:
           type: string
           example: 2025-2026-1
+        categories:
+          type: array
+          description: 兴趣类别，四选多
+          items:
+            type: string
+            enum: [文艺, 体育, 科技, 其他]
+        artHobbies:
+          type: string
+          description: 文艺类具体爱好
+        sportsHobbies:
+          type: string
+          description: 体育类具体爱好
+        techHobbies:
+          type: string
+          description: 科技类具体爱好
+        otherHobbies:
+          type: string
+          description: 其他类具体爱好
         hobbies:
           type: array
-          description: 兴趣标签
+          description: 旧版兴趣标签，只读保留
           items:
             type: string
         hobbyDesc:
           type: string
-          description: 兴趣描述
+          description: 具体描述
         skills:
           type: string
-          description: 特长技能
+          description: 技能特长
         ideal:
           type: string
           description: 理想状态
@@ -3893,14 +3955,47 @@ components:
           additionalProperties: true
           example:
             orgRole: 班级学习委员
-            orgLevel: MID
-            sleepHabit: NORMAL
-            exerciseFreq: MID
-            personality: 偏内向，熟悉后活跃
+            orgLevel: ACTIVE
+            sleepHabit: REGULAR
+            exerciseFreq: SOMETIMES
+            personalityType: INTROVERT
             econSelf: NORMAL
-            stressScore: 3
-            stressSource: [学业, 就业]
-            mood: FAIR
+            aidSource: [助学贷款, 助学金]
+            aidNeed: PENDING
+            stressScore: 6
+            stressSource: [学业, 就业, 经济]
+            mood: STABLE
+
+    LifeReviewCorrectionDTO:
+      type: object
+      description: |
+        辅导员审核期修正与认定入参。`fields` 只允许 `aidSource` 与 `aidNeed`；
+        `decision` 为空表示只保存修正，`APPROVE` / `REJECT` 会在同一事务内同时完成审核结论。
+        `fields` 与 `decision` 至少提供一个。
+      required: [academicYear]
+      properties:
+        academicYear:
+          type: string
+          example: 2025-2026-1
+        fields:
+          type: object
+          description: 只允许 aidSource 与 aidNeed；值为 null 表示清空
+          additionalProperties: true
+          example:
+            aidSource: [助学贷款, 助学金]
+            aidNeed: NEED
+        decision:
+          type: string
+          enum: [APPROVE, REJECT]
+          description: 审核结论；为空表示只保存修正
+        comment:
+          type: string
+          maxLength: 255
+          description: 审核意见，通过时可空
+        reason:
+          type: string
+          maxLength: 255
+          description: 退回理由，退回时必填且不少于 10 字
 
     CareerSectionSaveDTO:
       type: object
@@ -3920,9 +4015,11 @@ components:
           description: 字段短名 → 值；值为 `null` 表示清空该字段
           additionalProperties: true
           example:
-            intention: POSTGRAD
+            intention: CIVIL_SERVICE
             industry: 工业软件
             position: 后端开发工程师
+            province: 江苏
+            city: 南京
             plan: 已完成两个 Spring Boot 项目，刷题 200 道
             support: 希望获得实习内推与简历修改建议
 
@@ -3953,9 +4050,9 @@ components:
       description: |
         追加一条谈话记录（仅本班辅导员，`archive:mentor:append`）。
         只追加、不提供修改/删除。必填与长度由 `arc_field_def` 的
-        `mentor.talkDate` / `mentor.topic` / `mentor.advice` 等字段定义执行，
+        `mentor.talkDate` / `mentor.subject` / `mentor.topic` / `mentor.advice` 等字段定义执行，
         错误码统一为 `EC-42201` / `EC-42202`。
-      required: [academicYear, talkDate, topic, advice]
+      required: [academicYear, talkDate, subject, topic, advice]
       properties:
         academicYear:
           type: string
@@ -3965,9 +4062,13 @@ components:
           format: date
           description: 谈话日期，不晚于今天且不早于入学日期
           example: '2026-04-18'
+        subject:
+          type: string
+          description: 谈话主题／阶段性评价，自由文本，2–500 字，学生可见
+          example: 入学适应，有篮球特长，高数需加强
         topic:
           type: string
-          description: 主题英文码，命中字典 talk_topic
+          description: 谈话分类英文码，命中字典 talk_topic
           enum: [ACADEMIC, CAREER, PSYCH, DAILY]
           example: ACADEMIC
         advice:
@@ -4012,6 +4113,10 @@ components:
           type: string
           format: date
           example: '2026-04-18'
+        subject:
+          type: string
+          description: 谈话主题／阶段性评价，学生可见；历史记录可能为空
+          example: 入学适应，有篮球特长，高数需加强
         topic:
           type: string
           example: ACADEMIC

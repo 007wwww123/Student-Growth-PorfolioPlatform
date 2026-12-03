@@ -123,6 +123,9 @@ public class AuditLogService {
     /** 动作：从学生主数据重新同步。 */
     public static final String ACTION_SYNC = "SYNC";
 
+    /** 动作：审核期修正字段（保留原值与修正值）。 */
+    public static final String ACTION_CORRECT = "CORRECT";
+
     /** 动作：恢复字段默认权限。 */
     public static final String ACTION_RESET = "RESET";
 

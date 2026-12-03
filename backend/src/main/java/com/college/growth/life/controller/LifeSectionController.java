@@ -2,6 +2,7 @@ package com.college.growth.life.controller;
 
 import com.college.growth.common.result.Result;
 import com.college.growth.life.common.LifeConstants;
+import com.college.growth.life.dto.LifeReviewCorrectionDTO;
 import com.college.growth.life.dto.LifeSectionSaveDTO;
 import com.college.growth.life.service.LifeSectionService;
 import com.college.growth.life.vo.LifeSectionVO;
@@ -62,5 +63,17 @@ public class LifeSectionController {
                                  @RequestParam(required = false) String academicYear) {
         lifeSectionService.withdraw(studentId, academicYear);
         return Result.success();
+    }
+
+    /**
+     * 审核期修正与认定：仅本班辅导员，板块须为 SUBMITTED。
+     *
+     * <p>只允许修正资助来源与资助认定结论；可选同时通过 / 退回。
+     * 修正、认定、状态流转与日志同一事务，任一步失败全部回滚。</p>
+     */
+    @PostMapping("/{studentId}/review")
+    public Result<LifeSectionVO> reviewCorrect(@PathVariable Long studentId,
+                                               @Valid @RequestBody LifeReviewCorrectionDTO dto) {
+        return Result.success(lifeSectionService.reviewCorrect(studentId, dto));
     }
 }

@@ -28,6 +28,8 @@ export function appendMentorNote(
   payload: {
     academicYear: string
     talkDate: string
+    /** 谈话主题／阶段性评价，学生可见 */
+    subject: string
     topic: string
     advice: string
     starLevel?: number

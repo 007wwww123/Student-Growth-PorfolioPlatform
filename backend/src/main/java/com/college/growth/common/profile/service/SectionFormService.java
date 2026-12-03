@@ -91,6 +91,12 @@ public class SectionFormService {
         if (options.isEmpty()) {
             return value;
         }
+        // 单选控件按 value 绑定 option：保留原始码，停用项由 option.disabled 标识，
+        // 标签里的「（历史）」由字段配置提供。若在这里改成「标签（已停用）」，
+        // select 的 v-model 就对不上任何 option，历史值会显示成空白。
+        if ("SELECT".equals(def.getFieldType()) || "RADIO".equals(def.getFieldType())) {
+            return value;
+        }
         Map<String, FieldOption> byValue = options.stream()
                 .collect(Collectors.toMap(FieldOption::value, option -> option, (a, b) -> a));
         if (value instanceof String text) {

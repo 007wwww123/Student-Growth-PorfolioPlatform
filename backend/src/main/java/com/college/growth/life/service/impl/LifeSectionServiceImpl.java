@@ -3,25 +3,43 @@ package com.college.growth.life.service.impl;
 import com.college.growth.common.context.CurrentUser;
 import com.college.growth.common.context.UserContext;
 import com.college.growth.common.enums.ProfileStatusEnum;
+import com.college.growth.common.exception.BusinessException;
+import com.college.growth.common.field.FieldValues;
+import com.college.growth.common.field.entity.ArcFieldDef;
+import com.college.growth.common.field.service.FieldDefService;
+import com.college.growth.common.field.validation.FieldValidatorRegistry;
+import com.college.growth.common.log.service.AuditLogService;
 import com.college.growth.common.log.service.ChangeLogService;
 import com.college.growth.basic.vo.FieldMetaVO;
+import com.college.growth.common.org.service.StudentClassService;
+import com.college.growth.common.profile.FieldValueCodec;
 import com.college.growth.common.profile.entity.ArcProfile;
 import com.college.growth.common.profile.entity.ArcProfileItem;
 import com.college.growth.common.profile.service.ProfileCompletenessService;
 import com.college.growth.common.profile.service.ProfileItemService;
 import com.college.growth.common.profile.service.ProfileLocator;
 import com.college.growth.common.profile.service.SectionFormService;
+import com.college.growth.common.result.FieldErrorDetail;
+import com.college.growth.common.result.ResultCode;
 import com.college.growth.common.util.AcademicYearUtils;
+import com.college.growth.common.util.TextUtils;
+import com.college.growth.life.dto.LifeReviewCorrectionDTO;
 import com.college.growth.life.dto.LifeSectionSaveDTO;
 import com.college.growth.life.service.LifeSectionService;
 import com.college.growth.life.util.LifeSectionUtils;
 import com.college.growth.life.vo.LifeSectionVO;
+import com.college.growth.review.service.ProfileWorkflowService;
 import java.math.BigDecimal;
+import java.util.ArrayList;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.Optional;
+import java.util.Set;
+import java.util.stream.Collectors;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
 import static com.college.growth.common.enums.SectionCodeEnum.LIFE;
 
 /**
@@ -46,6 +64,9 @@ public class LifeSectionServiceImpl implements LifeSectionService {
 
     private static final String MOOD_CODE = "life.mood";
 
+    /** 审核期允许辅导员修正的字段短名。 */
+    private static final Set<String> REVIEW_CORRECTABLE_KEYS = Set.of("aidSource", "aidNeed");
+
     private final SectionFormService forms;
 
     private final ProfileLocator locator;
@@ -55,6 +76,16 @@ public class LifeSectionServiceImpl implements LifeSectionService {
     private final ProfileCompletenessService completeness;
 
     private final ChangeLogService history;
+
+    private final FieldDefService definitions;
+
+    private final FieldValidatorRegistry validators;
+
+    private final StudentClassService classes;
+
+    private final ProfileWorkflowService workflow;
+
+    private final AuditLogService audit;
 
     @Override
     public LifeSectionVO detail(Long studentId, String academicYear) {
@@ -73,8 +104,15 @@ public class LifeSectionServiceImpl implements LifeSectionService {
         vo.setSectionCode(LIFE.name());
         vo.setSectionName(LIFE.getLabel());
         vo.setStatus(form.status());
-        vo.setFields(withCareFlag(form.fields(), form.fieldMeta(), profile));
-        vo.setFieldMeta(form.fieldMeta());
+        Map<String, Object> fields = withCareFlag(form.fields(), form.fieldMeta(), profile);
+        List<FieldMetaVO> metas = new ArrayList<>(form.fieldMeta());
+        // 旧个性描述只读保留：有历史值才展示，新档案不必看到一个空的「（历史）」输入框。
+        if (FieldValues.isEmpty(fields.get("personality"))) {
+            fields.remove("personality");
+            metas.removeIf(meta -> "personality".equals(meta.getKey()));
+        }
+        vo.setFields(withDerivedValues(fields));
+        vo.setFieldMeta(metas);
         vo.setEditable(form.editable());
         // 完成度按当前库里的值现算：学工导入与辅导员代填都不经过保存接口，
         // 只读 arc_profile.completeness 会拿到过期百分比。
@@ -99,6 +137,150 @@ public class LifeSectionServiceImpl implements LifeSectionService {
     @Override
     public void withdraw(Long studentId, String academicYear) {
         forms.withdraw(studentId, academicYear, LIFE);
+    }
+
+    @Override
+    @Transactional(rollbackFor = Exception.class)
+    public LifeSectionVO reviewCorrect(Long studentId, LifeReviewCorrectionDTO dto) {
+        if (dto == null) {
+            throw new BusinessException(ResultCode.PARAM_MISSING, "缺少审核修正内容");
+        }
+        String year = AcademicYearUtils.resolve(dto.getAcademicYear());
+        CurrentUser user = UserContext.get();
+        // 数据范围与审核一致：必须是该班现任辅导员；学生、其他班辅导员、管理员都不能走这条通道。
+        if (!user.isCounselor() || user.userId() == null
+                || !classes.isCounselorOf(studentId, year, user.userId())) {
+            throw new BusinessException(ResultCode.DATA_SCOPE_DENIED, "仅该班现任辅导员可以修正与认定");
+        }
+        ArcProfile profile = locator.find(studentId, LIFE.name(), year);
+        if (profile == null) {
+            throw new BusinessException(ResultCode.PARAM_MISSING,
+                    "该学生本学年「生活心理」板块尚未建档");
+        }
+        ProfileStatusEnum current = ProfileStatusEnum.valueOf(profile.getStatus());
+        if (current != ProfileStatusEnum.SUBMITTED) {
+            throw new BusinessException(ResultCode.STATE_CONFLICT,
+                    "当前状态为「" + current.getLabel() + "」，只有已提交待审的板块可以修正与认定");
+        }
+
+        String decision = TextUtils.isBlank(dto.getDecision())
+                ? null : dto.getDecision().trim().toUpperCase();
+        if (decision != null && !"APPROVE".equals(decision) && !"REJECT".equals(decision)) {
+            throw new BusinessException(ResultCode.PARAM_INVALID, "审核结论只能是 APPROVE 或 REJECT");
+        }
+        Map<String, Object> corrections = dto.getFields() == null ? Map.of() : dto.getFields();
+        if (corrections.isEmpty() && decision == null) {
+            throw new BusinessException(ResultCode.PARAM_MISSING, "没有需要保存的修正内容");
+        }
+
+        if (!corrections.isEmpty()) {
+            applyCorrections(profile, corrections, user);
+        }
+        // 修正与结论在同一事务：任一步失败，字段值、审核状态与认定结果一起回滚。
+        if ("APPROVE".equals(decision)) {
+            workflow.approve(profile, dto.getComment());
+        } else if ("REJECT".equals(decision)) {
+            workflow.reject(profile, dto.getReason());
+        }
+        return detail(studentId, year);
+    }
+
+    /**
+     * 写入审核期修正值。
+     *
+     * <p>只接受字段白名单内的两个字段；每个字段都走「字段定义 + 校验器」的同一套校验，
+     * 避免出现「页面能改、后端按另一套规格存」的第二份规则。</p>
+     */
+    private void applyCorrections(ArcProfile profile, Map<String, Object> corrections, CurrentUser user) {
+        Map<String, ArcFieldDef> defs = definitions.listActive(LIFE.name()).stream()
+                .collect(Collectors.toMap(this::shortName, def -> def, (left, right) -> left,
+                        LinkedHashMap::new));
+        Map<String, ArcProfileItem> items = itemService.loadByProfile(profile.getId());
+        for (Map.Entry<String, Object> entry : corrections.entrySet()) {
+            String key = entry.getKey();
+            if (!REVIEW_CORRECTABLE_KEYS.contains(key)) {
+                throw new BusinessException(ResultCode.FIELD_NOT_EDITABLE,
+                        "审核期只允许修正资助来源与资助认定结论：" + key);
+            }
+            ArcFieldDef def = defs.get(key);
+            if (def == null) {
+                throw new BusinessException(ResultCode.FIELD_VALIDATION_FAILED,
+                        "字段不存在或已停用：" + key);
+            }
+            Object value = entry.getValue();
+            if ("aidSource".equals(key)) {
+                LifeSectionUtils.validateAidSource(value);
+            } else {
+                LifeSectionUtils.validateAidNeed(value);
+            }
+            if (value != null) {
+                Optional<String> message = validators.validate(def, value);
+                if (message.isPresent()) {
+                    throw fieldError(def, message.get());
+                }
+            }
+            ArcProfileItem item = items.computeIfAbsent(def.getFieldCode(),
+                    code -> newItem(profile, def));
+            Object before = FieldValueCodec.read(def, item);
+            if (FieldValueCodec.same(def, before, value)) {
+                continue;
+            }
+            FieldValueCodec.write(item, def, value);
+            FieldValueCodec.clearPending(item);
+            item.setConfirmStatus("NONE");
+            item.setConfirmedBy(null);
+            item.setConfirmedAt(null);
+            item.setUpdatedBy(user.userId());
+            itemService.save(item);
+            history.record(profile, ChangeLogService.BIZ_REVIEW, def.getFieldCode(),
+                    logValue(before), logValue(value), null, null, "辅导员审核修正");
+            audit.record(AuditLogService.BIZ_REVIEW, AuditLogService.TARGET_PROFILE,
+                    profile.getId(), profile.getStudentId(), LIFE.name(), def.getFieldCode(),
+                    AuditLogService.ACTION_CORRECT, "审核期修正：" + def.getFieldName());
+        }
+    }
+
+    private ArcProfileItem newItem(ArcProfile profile, ArcFieldDef def) {
+        ArcProfileItem item = new ArcProfileItem();
+        item.setProfileId(profile.getId());
+        item.setFieldCode(def.getFieldCode());
+        item.setConfirmStatus("NONE");
+        return item;
+    }
+
+    private String shortName(ArcFieldDef def) {
+        return def.getFieldCode().substring(def.getFieldCode().indexOf('.') + 1);
+    }
+
+    private BusinessException fieldError(ArcFieldDef def, String message) {
+        return new BusinessException(ResultCode.FIELD_VALIDATION_FAILED, message,
+                List.of(new FieldErrorDetail(def.getFieldCode(), def.getValidator(), message)));
+    }
+
+    /** 变更日志值：多选用顿号连接，超长截断；本板块两个可修正字段都不是敏感字段。 */
+    private String logValue(Object value) {
+        if (FieldValues.isEmpty(value)) {
+            return null;
+        }
+        if (value instanceof List<?> list) {
+            return FieldValues.truncate(
+                    list.stream().map(String::valueOf).collect(Collectors.joining("、")), 500);
+        }
+        return FieldValues.truncate(String.valueOf(value), 500);
+    }
+
+    /**
+     * 回填派生/默认展示值。
+     *
+     * <p>认定结论为空时显示「待判断」，而不是让前端把空白当成「无需资助」。
+     * 只有字段定义确实下发了该字段时才补，避免对不可见角色凭空多出一个值。</p>
+     */
+    private Map<String, Object> withDerivedValues(Map<String, Object> values) {
+        Map<String, Object> merged = new LinkedHashMap<>(values);
+        if (merged.containsKey("aidNeed")) {
+            merged.put("aidNeed", LifeSectionUtils.aidNeedOrDefault(merged.get("aidNeed")));
+        }
+        return merged;
     }
 
     /**

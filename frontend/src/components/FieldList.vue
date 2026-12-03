@@ -63,6 +63,16 @@ function inputType(type: string): string {
   return 'text'
 }
 
+function selectedValues(key: string): string[] {
+  return (props.form[key] || '').split(/[,，、]/).map(value => value.trim()).filter(Boolean)
+}
+
+function toggle(key: string, value: string, event: Event) {
+  const values = selectedValues(key).filter(item => item !== value)
+  if ((event.target as HTMLInputElement).checked) values.push(value)
+  props.form[key] = values.join('、')
+}
+
 function disabled(field: RenderField): boolean {
   return props.readonly || !field.editable
 }
@@ -93,6 +103,16 @@ function canReveal(field: RenderField): boolean {
             {{ option.label }}
           </option>
         </select>
+
+        <div v-else-if="field.type === 'tags' && field.options?.length" class="field__tags" role="group" :aria-label="field.label">
+          <label v-for="option in field.options.filter(item => !item.disabled)" :key="option.value">
+            <input type="checkbox" :disabled="disabled(field)" :checked="selectedValues(field.key).includes(option.value)"
+                   @change="toggle(field.key, option.value, $event)" />{{ option.label }}
+          </label>
+          <label v-for="old in selectedValues(field.key).filter(value => !field.options?.some(item => !item.disabled && item.value === value))" :key="old">
+            <input type="checkbox" checked :disabled="disabled(field)" @change="toggle(field.key, old, $event)" />{{ old }}
+          </label>
+        </div>
 
         <textarea
           v-else-if="field.type === 'textarea'"
@@ -160,7 +180,7 @@ function canReveal(field: RenderField): boolean {
         支持 JPG/PNG/WebP/PDF，单文件不超过 10MB
       </p>
       <p v-else-if="field.lockHint && !readonly" class="field__hint">{{ field.lockHint }}</p>
-      <p v-else-if="field.type === 'tags'" class="field__hint">多个值用逗号分隔</p>
+      <p v-else-if="field.type === 'tags' && !field.options?.length" class="field__hint">多个值用逗号分隔</p>
     </div>
   </div>
 </template>
@@ -218,6 +238,20 @@ function canReveal(field: RenderField): boolean {
 
 .field__control.has-error {
   border-color: #fca5a5;
+}
+
+.field__tags {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px 18px;
+  padding: 4px 0;
+}
+
+.field__tags label {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  white-space: nowrap;
 }
 
 .field__reveal {

@@ -39,6 +39,8 @@ export interface AcademicEvent {
 }
 
 export interface AcademicRecords {
+  enrollmentYear?: number
+  certificatePresets: Array<{ certType: string; certName: string }>
   studentId: number
   ranks: Rank[]
   certificates: Certificate[]

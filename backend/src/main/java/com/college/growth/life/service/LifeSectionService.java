@@ -1,5 +1,6 @@
 package com.college.growth.life.service;
 
+import com.college.growth.life.dto.LifeReviewCorrectionDTO;
 import com.college.growth.life.dto.LifeSectionSaveDTO;
 import com.college.growth.life.vo.LifeSectionVO;
 
@@ -42,4 +43,16 @@ public interface LifeSectionService {
      * @param academicYear 学年
      */
     void withdraw(Long studentId, String academicYear);
+
+    /**
+     * 审核期修正与认定：仅本班辅导员，板块必须处于 SUBMITTED。
+     *
+     * <p>只允许修正资助来源与资助认定结论；可同时给出通过 / 退回结论。
+     * 修正、认定、状态流转与日志在同一事务中完成。</p>
+     *
+     * @param studentId 学生 ID
+     * @param dto       修正字段与审核结论
+     * @return 修正后的板块详情
+     */
+    LifeSectionVO reviewCorrect(Long studentId, LifeReviewCorrectionDTO dto);
 }

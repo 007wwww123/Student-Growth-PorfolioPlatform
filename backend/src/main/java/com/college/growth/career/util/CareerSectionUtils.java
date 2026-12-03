@@ -16,9 +16,9 @@ import java.util.Set;
  */
 public final class CareerSectionUtils {
 
-    /** 发展意向字典值。 */
+    /** 发展意向字典值；CIVIL_SERVICE 对应原表「考公／考编」。 */
     private static final Set<String> INTENTION_CODES =
-            Set.of("EMPLOY", "POSTGRAD", "OVERSEAS", "STARTUP", "UNDECIDED");
+            Set.of("EMPLOY", "POSTGRAD", "OVERSEAS", "CIVIL_SERVICE", "STARTUP", "UNDECIDED");
 
     /** 本平台按四年制本科计算毕业学年。 */
     private static final int ACADEMIC_YEARS = 4;

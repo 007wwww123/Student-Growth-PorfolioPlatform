@@ -32,7 +32,10 @@ public class MentorNoteVO {
     /** 谈话日期，时间线按此倒序。 */
     private LocalDate talkDate;
 
-    /** 谈话主题，字典英文码，如 ACADEMIC。 */
+    /** 谈话主题／阶段性评价：自由文本，学生可见；历史记录可能为空。 */
+    private String subject;
+
+    /** 谈话分类，字典英文码，如 ACADEMIC。 */
     private String topic;
 
     /** 主题中文标签，来自 {@code arc_field_def.options_json}，避免前端再存一份字典。 */

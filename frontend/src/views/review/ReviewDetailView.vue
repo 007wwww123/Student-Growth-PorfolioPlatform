@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { computed, onMounted, reactive, ref, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
+import AidReviewPanel from '@/components/AidReviewPanel.vue'
 import DecisionDialog from '@/components/DecisionDialog.vue'
 import FieldList from '@/components/FieldList.vue'
 import PageHeader from '@/components/PageHeader.vue'
@@ -62,7 +63,9 @@ const statusLabel = computed(() =>
   section.value ? (STATUS_LABELS[section.value.status] ?? section.value.status) : '',
 )
 
-const canDecide = computed(() => section.value?.status === 'SUBMITTED')
+/** 生活心理的结论与修正在专用卡片中完成，避免同一页面出现两套审核按钮。 */
+const isLife = computed(() => code.value === 'life')
+const canDecide = computed(() => section.value?.status === 'SUBMITTED' && !isLife.value)
 
 const studentName = computed(
   () => String(route.query.name ?? form.value.name ?? `学生 ${studentId.value}`),
@@ -298,6 +301,16 @@ onMounted(load)
         @reject="onRejectPending"
       />
 
+      <!-- 生活心理：资助来源可修正、认定结论可保存；修正与审核结论同一事务 -->
+      <AidReviewPanel
+        v-if="isLife"
+        :section="section"
+        :student-id="studentId"
+        :academic-year="academicYear"
+        allow-decision
+        @updated="load"
+      />
+
       <div class="card">
         <div class="card__head">
           <h2 class="card__title">六板块完成标记</h2>
@@ -351,7 +364,12 @@ onMounted(load)
       </div>
 
       <div class="actions">
-        <template v-if="canDecide">
+        <template v-if="isLife && section.status === 'SUBMITTED'">
+          <span class="actions__locked">
+            生活心理的修正与认定请在上方「资助填报与认定」卡片完成；修正、认定与审核结论在同一事务提交。
+          </span>
+        </template>
+        <template v-else-if="canDecide">
           <button type="button" class="btn btn--primary" :disabled="pendingItems.length > 0" @click="openDialog('approve')">
             审核通过
           </button>

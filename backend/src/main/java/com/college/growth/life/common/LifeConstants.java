@@ -22,6 +22,21 @@ public final class LifeConstants {
     /** 本板块涉及的物理表。 */
     public static final String TABLE_PROFILE = "arc_profile";
 
+    /** 资助来源字段编码（学生填报、辅导员审核修正）。 */
+    public static final String FIELD_AID_SOURCE = "life.aidSource";
+
+    /** 资助认定结论字段编码（仅辅导员填写）。 */
+    public static final String FIELD_AID_NEED = "life.aidNeed";
+
+    /** 认定结论：待判断（未填写时的展示值）。 */
+    public static final String AID_NEED_PENDING = "PENDING";
+
+    /** 认定结论：需资助。 */
+    public static final String AID_NEED_NEED = "NEED";
+
+    /** 认定结论：无需资助。 */
+    public static final String AID_NEED_NO_NEED = "NO_NEED";
+
     private LifeConstants() {
     }
 }

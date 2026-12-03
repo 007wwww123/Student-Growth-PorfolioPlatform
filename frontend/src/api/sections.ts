@@ -35,6 +35,39 @@ export function saveSection(
   })
 }
 
+/**
+ * 生活心理审核期修正与认定入参。
+ *
+ * <p>只允许修正资助来源与资助认定结论；decision 为空表示只保存修正。
+ * 修正、认定与审核状态流转由后端在同一事务内完成。</p>
+ */
+export interface LifeReviewCorrectionPayload {
+  academicYear: string
+  fields: {
+    aidSource?: string[] | null
+    aidNeed?: string | null
+  }
+  decision?: 'APPROVE' | 'REJECT'
+  comment?: string
+  reason?: string
+}
+
+/**
+ * 生活心理审核期修正与认定（仅本班辅导员，板块须为 SUBMITTED）。
+ *
+ * <p>返回修正后的板块详情，调用方据此刷新页面。</p>
+ */
+export function reviewLifeSection(
+  studentId: number,
+  payload: LifeReviewCorrectionPayload,
+): Promise<SectionVO> {
+  return request<SectionVO>({
+    url: `/sections/life/${studentId}/review`,
+    method: 'POST',
+    data: payload,
+  })
+}
+
 /** 提交板块，由 DRAFT / RETURNED 转为 SUBMITTED。 */
 export function submitSection(
   code: SectionCode,

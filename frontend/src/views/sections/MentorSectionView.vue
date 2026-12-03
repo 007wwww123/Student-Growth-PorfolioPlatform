@@ -51,6 +51,7 @@ const notice = ref('')
 const today = new Date().toISOString().slice(0, 10)
 const draft = reactive({
   talkDate: today,
+  subject: '',
   topic: 'ACADEMIC',
   advice: '',
   starLevel: 0,
@@ -82,7 +83,7 @@ const completenessText = computed(
 )
 const canWithdraw = computed(() => isStudent.value && section.value?.status === 'SUBMITTED')
 const withdrawUsed = computed(() => (section.value?.withdrawCount ?? 0) >= 1)
-/** 归档后追加入口关闭，只剩「更正」通道（BR-S07 / AC-027 的 MENTOR 侧）。 */
+/** 归档后仍可追加新记录；对已有记录有误时走「更正」通道，原文不动（BR-S07 / AC-027 的 MENTOR 侧）。 */
 const isLocked = computed(() => section.value?.status === 'LOCKED')
 const canCorrect = computed(() => isCounselor.value && isLocked.value)
 const canSubmit = computed(
@@ -144,6 +145,7 @@ async function onAppend(): Promise<void> {
     await appendMentorNote(targetId, {
       academicYear: academicYear.value,
       talkDate: draft.talkDate,
+      subject: draft.subject,
       topic: draft.topic,
       advice: draft.advice,
       starLevel: Number(draft.starLevel),
@@ -151,6 +153,7 @@ async function onAppend(): Promise<void> {
     })
     notice.value = '谈话记录已追加。记录只可追加，发现有误请再追加一条更正记录。'
     draft.talkDate = today
+    draft.subject = ''
     draft.topic = 'ACADEMIC'
     draft.advice = ''
     draft.starLevel = 0
@@ -340,12 +343,16 @@ load()
               <input v-model="draft.talkDate" type="date" :max="today" required />
             </label>
             <label class="mentor__field">
-              <span>谈话主题 <em>*</em></span>
+              <span>谈话分类 <em>*</em></span>
               <select v-model="draft.topic" required>
                 <option v-for="option in topicOptions" :key="option.value" :value="option.value">
                   {{ option.label }}
                 </option>
               </select>
+            </label>
+            <label class="mentor__field mentor__field--wide">
+              <span>谈话主题／阶段性评价 <em>*</em>（2–500 字，学生可见）</span>
+              <textarea v-model="draft.subject" rows="2" minlength="2" maxlength="500" required />
             </label>
             <label class="mentor__field mentor__field--wide">
               <span>建议与寄语 <em>*</em>（20–1000 字，学生可见）</span>
@@ -371,8 +378,8 @@ load()
 
         <h2 class="mentor__subtitle">谈话时间线（{{ section.notes.length }} 条）</h2>
         <p v-if="canCorrect" class="mentor__hint">
-          板块已归档：追加入口已关闭。如发现记录有误，请在对应记录上使用「追加更正」，
-          更正会新增一条指向原记录的说明，原文与学生已提交的反馈都不会被覆盖。
+          板块已归档：新增内容仍以「追加记录」方式写入，已归档原文与追加记录的作者、时间都会保留；
+          如发现已有记录有误，也可在对应记录上使用「追加更正」。
         </p>
         <p v-if="section.notes.length === 0" class="mentor__empty">
           暂无谈话记录。{{ isCounselor ? '可在上方追加第一条。' : '辅导员追加后会显示在这里。' }}
@@ -386,6 +393,7 @@ load()
               <span class="mentor__stars">{{ stars(note.starLevel) }}</span>
               <span class="mentor__author">{{ note.authorLabel }}</span>
             </div>
+            <p v-if="note.subject && !note.correctsNoteId" class="mentor__subject">{{ note.subject }}</p>
             <p class="mentor__advice">{{ note.advice }}</p>
 
             <!-- 更正记录：标明它针对哪一条，原文仍然保留在时间线里 -->
@@ -522,6 +530,11 @@ load()
 .mentor__topic { padding: 2px 8px; border-radius: 999px; background: #eff6ff; color: #1d4ed8; font-size: 12px; }
 .mentor__stars { color: #f59e0b; font-size: 13px; }
 .mentor__author { margin-left: auto; color: var(--text-muted, #6b7280); font-size: 12px; }
+.mentor__subject {
+  margin: 0 0 8px; padding: 8px 10px; border-radius: 6px;
+  background: #f8fafc; color: var(--color-text, #111827);
+  font-size: 13px; font-weight: 600; line-height: 1.7; white-space: pre-wrap;
+}
 .mentor__advice { margin: 0; font-size: 13px; line-height: 1.8; white-space: pre-wrap; }
 .mentor__internal {
   margin: 10px 0 0; padding: 8px 10px; border-radius: 6px;

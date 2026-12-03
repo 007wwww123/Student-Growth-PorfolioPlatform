@@ -36,4 +36,18 @@ class InterestSectionTest {
                 InterestSectionUtils.validateFields(Map.of("hobbies", List.of("运动", false))));
         assertEquals("interest.hobbies", ex.getDetails().get(0).getField());
     }
+
+    @Test
+    void categoriesAcceptFourTypesAndRejectUnknownOrDuplicate() {
+        assertDoesNotThrow(() -> InterestSectionUtils.validateFields(
+                Map.of("categories", List.of("文艺", "体育", "科技", "其他"))));
+
+        var unknown = assertThrows(BusinessException.class, () ->
+                InterestSectionUtils.validateFields(Map.of("categories", List.of("电竞"))));
+        assertEquals("interest.categories", unknown.getDetails().get(0).getField());
+
+        var duplicate = assertThrows(BusinessException.class, () ->
+                InterestSectionUtils.validateFields(Map.of("categories", List.of("文艺", "文艺"))));
+        assertEquals("interest.categories", duplicate.getDetails().get(0).getField());
+    }
 }
