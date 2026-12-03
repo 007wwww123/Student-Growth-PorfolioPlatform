@@ -10,14 +10,14 @@ import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
 
 /**
- * 辅导员端学生选择接口。
+ * 学生选择 / 全院学生列表接口。
  *
- * <p>六大板块详情以 {@code studentId} 为路径参数，辅导员登录后没有这个 ID，
- * 因此先由本接口给出「我班上有哪些学生」，页面选定后再加载板块内容。
- * 这里只返回导航所需的最小字段，不返回任何档案值。</p>
+ * <p>六大板块详情以 {@code studentId} 为路径参数，辅导员与查阅员登录后没有这个 ID，
+ * 因此先由本接口给出可选学生，页面选定后再加载板块内容。
+ * 这里只返回导航与筛选所需的最小字段，不返回任何档案值。</p>
  *
- * <p>数据范围由服务端按登录身份收口：辅导员只看带班，管理员需持临时授权，
- * 学生只回本人；无权时 {@code EC-40302}。前端不传「看谁的数据」。</p>
+ * <p>数据范围由服务端按登录身份收口：辅导员只看带班，查阅员可看全院，
+ * 管理员需持临时授权，学生只回本人；无权时 {@code EC-40302}。前端不传「看谁的数据」。</p>
  */
 @RestController
 @RequestMapping("/students")

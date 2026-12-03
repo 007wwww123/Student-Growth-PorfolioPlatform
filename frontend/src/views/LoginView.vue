@@ -70,7 +70,7 @@ function fill(account: string, pwd: string): void {
     <div class="login__card">
       <header class="login__head">
         <h1 class="login__title">登录学生成长档案平台</h1>
-        <p class="login__subtitle">学生填写档案，辅导员审核，管理员维护配置</p>
+        <p class="login__subtitle">学生填写档案，辅导员审核，教务处 / 学院领导全院只读查阅</p>
       </header>
 
       <form class="login__form" @submit.prevent="onSubmit">
@@ -81,7 +81,7 @@ function fill(account: string, pwd: string): void {
             class="login__input"
             type="text"
             autocomplete="username"
-            placeholder="学生填学号，辅导员填 cou+工号"
+            placeholder="学生填学号，辅导员 / 查阅员填账号"
           />
         </label>
 
@@ -106,16 +106,24 @@ function fill(account: string, pwd: string): void {
       </form>
 
       <details class="login__demo">
-        <summary>演示账号（点击自动填入）</summary>
+        <summary>演示账号（含角色说明，点击自动填入）</summary>
         <ul class="login__accounts">
           <li v-for="item in DEMO_ACCOUNTS" :key="item.username">
             <button type="button" class="login__account" @click="fill(item.username, item.password)">
-              <span class="login__account-name">{{ item.label }}</span>
-              <span class="login__account-user">{{ item.username }}</span>
+              <span class="login__account-main">
+                <span class="login__account-name">{{ item.label }}</span>
+                <span class="login__account-note">{{ item.roleNote }}</span>
+              </span>
+              <span class="login__account-meta">
+                <span class="login__account-user">{{ item.username }}</span>
+                <span class="login__account-pwd">{{ item.password }}</span>
+              </span>
             </button>
           </li>
         </ul>
-        <p class="login__demo-tip">统一密码 {{ DEMO_ACCOUNTS[0]?.password }}，仅开发环境有效。</p>
+        <p class="login__demo-tip">
+          账号与学生学号 / 辅导员工号 / 查阅员工号一致，统一密码 {{ DEMO_ACCOUNTS[0]?.password }}，仅开发与验收环境有效。
+        </p>
       </details>
     </div>
   </div>
@@ -129,7 +137,7 @@ function fill(account: string, pwd: string): void {
 }
 
 .login__card {
-  width: min(420px, 100%);
+  width: min(560px, 100%);
   padding: 26px 24px;
   border: 1px solid var(--color-border);
   border-radius: var(--radius);
@@ -235,9 +243,11 @@ function fill(account: string, pwd: string): void {
 
 .login__account {
   display: flex;
+  align-items: flex-start;
   justify-content: space-between;
+  gap: 12px;
   width: 100%;
-  padding: 6px 8px;
+  padding: 7px 9px;
   border: 1px solid transparent;
   border-radius: 6px;
   background: #f9fafb;
@@ -251,9 +261,41 @@ function fill(account: string, pwd: string): void {
   background: #eff6ff;
 }
 
-.login__account-user {
+.login__account-main {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+}
+
+.login__account-name {
+  font-weight: 500;
+}
+
+.login__account-note {
+  color: var(--color-text-muted);
+  font-size: 11.5px;
+  line-height: 1.5;
+}
+
+.login__account-meta {
+  display: flex;
+  flex: none;
+  flex-direction: column;
+  align-items: flex-end;
+  gap: 2px;
+}
+
+.login__account-user,
+.login__account-pwd {
   color: var(--color-text-muted);
   font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+  font-size: 11.5px;
+}
+
+.login__account-pwd::before {
+  content: '密码 ';
+  color: #9ca3af;
 }
 
 .login__demo-tip {

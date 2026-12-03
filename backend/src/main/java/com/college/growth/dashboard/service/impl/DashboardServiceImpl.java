@@ -107,7 +107,7 @@ public class DashboardServiceImpl implements DashboardService {
     /**
      * 解析数据范围。
      *
-     * @return 辅导员 ID（只看带班）；null 表示不限（仅持临时授权的管理员）
+     * @return 辅导员 ID（只看带班）；null 表示不限（持临时授权的管理员、查阅员）
      */
     private Long resolveCounselorScope(CurrentUser user) {
         if (user.isCounselor()) {
@@ -116,7 +116,8 @@ public class DashboardServiceImpl implements DashboardService {
             }
             return user.userId();
         }
-        if (user.isAdminWithGrant()) {
+        // 查阅员的数据范围是全院学生，与持授权管理员的「不限班级」同口径。
+        if (user.isAdminWithGrant() || user.isViewer()) {
             return null;
         }
         if (user.isStudent()) {
@@ -144,6 +145,9 @@ public class DashboardServiceImpl implements DashboardService {
         if (targetClass != null) {
             return TextUtils.isBlank(targetClass.getClassName())
                     ? targetClass.getClassCode() : targetClass.getClassName();
+        }
+        if (user.isViewer()) {
+            return DashboardConstants.SCOPE_COLLEGE;
         }
         return user.isCounselor() ? DashboardConstants.SCOPE_MY_CLASSES : DashboardConstants.SCOPE_SCHOOL;
     }

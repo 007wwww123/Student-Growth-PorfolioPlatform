@@ -40,9 +40,10 @@ function Login($u, $p) {
 $stu = Login '2024010101' 'Passw0rd!'
 $cou = Login 'cou9001' 'Passw0rd!'
 $otherCou = Login 'cou9002' 'Passw0rd!'
+$viewer = Login 'viewer9001' 'Passw0rd!'
 $admin0 = Login 'admin0' 'Passw0rd!'
 $admin1 = Login 'admin1' 'Passw0rd!'
-$loginOk = $stu -and $cou -and $admin0 -and $admin1
+$loginOk = $stu -and $cou -and $admin0 -and $admin1 -and $viewer
 Check 'T00 login roles' ([pscustomobject]@{ Status = 200; Code = if ($loginOk) { '0' } else { 'x' } }) 200 '0'
 
 Check 'T01 student reads own profile' (Req 'GET' '/sections/basic/1001?academicYear=2025-2026-1' $stu $null) 200 '0'
@@ -65,6 +66,12 @@ Check 'T09 student cannot export class excel' (Req 'POST' '/export/class' $stu @
 Check 'T10 COU exports own class excel' (Req 'POST' '/export/class' $cou @{ classCode = 'RJ2401'; academicYear = '2025-2026-1' }) 200 '0'
 Check 'T11 student cannot read login logs' (Req 'GET' '/audit/login-logs' $stu $null) 403 'EC-40303'
 Check 'T12 anonymous gets 401' (Req 'GET' '/sections/basic/1001' $null $null) 401 ''
+
+# 查阅员（VIEWER）：全院只读。可读任意学生，写请求一律 403。
+Check 'T13 VIEWER reads any student profile' (Req 'GET' '/sections/basic/1004?academicYear=2025-2026-1' $viewer $null) 200 '0'
+Check 'T14 VIEWER lists whole college students' (Req 'GET' '/students/options' $viewer $null) 200 '0'
+Check 'T15 VIEWER cannot update profile' (Req 'PUT' '/sections/basic/1004' $viewer @{ academicYear = '2025-2026-1'; fields = @{ phone = '13800000000' } }) 403 'EC-40303'
+Check 'T16 VIEWER cannot create college' (Req 'POST' '/org/colleges' $viewer @{ collegeCode = 'X'; collegeName = 'X' }) 403 'EC-40303'
 
 Write-Host ""
 Write-Host "TOTAL PASS=$PASS FAIL=$FAIL"

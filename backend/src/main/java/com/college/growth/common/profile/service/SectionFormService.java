@@ -67,12 +67,12 @@ public class SectionFormService {
         var metadata = new ArrayList<FieldMetaVO>();
         boolean writable = ProfileStatusEnum.valueOf(status).isWritable();
         for (var def : definitions.listActive(section.name())) {
-            if (user.isAdminWithGrant() || hasRole(def.getVisibleRoles(), user)) {
+            if (user.isAdminWithGrant() || user.isViewer() || hasRole(def.getVisibleRoles(), user)) {
                 int level = def.getSensitiveLevel() == null ? 0 : def.getSensitiveLevel();
                 boolean masked = level >= 2 || level == 1 && user.isStudent();
                 Object value = displayValue(def, FieldValueCodec.read(def, items.get(def.getFieldCode())));
                 fields.put(shortName(def), masked ? SensitiveMasker.maskValue(def.getFieldCode(), value) : value);
-                metadata.add(FieldMetaVO.from(def, writable && !user.isAdminWithGrant()
+                metadata.add(FieldMetaVO.from(def, writable && !user.isAdminWithGrant() && !user.isViewer()
                         && hasRole(def.getEditableRoles(), user), masked));
             }
         }
@@ -113,6 +113,7 @@ public class SectionFormService {
         String year = AcademicYearUtils.resolve(academicYear);
         CurrentUser user = UserContext.get();
         denyAdminContentEdit(user);
+        denyViewerContentEdit(user);
         classes.requireStudentScope(studentId, year, user);
         if (fields.isEmpty()) {
             throw new BusinessException(ResultCode.PARAM_MISSING, "没有需要保存的字段");
@@ -233,6 +234,14 @@ public class SectionFormService {
         if (user.role() == UserRoleEnum.ADMIN) {
             throw new BusinessException(ResultCode.PERMISSION_DENIED,
                     "管理员只负责配置字段权限，不能修改档案内容");
+        }
+    }
+
+    /** 查阅员是全院只读角色：任何写操作都必须拒绝，即使绕过了路由入口。 */
+    private void denyViewerContentEdit(CurrentUser user) {
+        if (user.isViewer()) {
+            throw new BusinessException(ResultCode.PERMISSION_DENIED,
+                    "查阅员为只读角色，不能修改档案内容");
         }
     }
 

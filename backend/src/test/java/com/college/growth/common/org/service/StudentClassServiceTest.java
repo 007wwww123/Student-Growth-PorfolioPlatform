@@ -1,8 +1,10 @@
 package com.college.growth.common.org.service;
 
+import static org.junit.jupiter.api.Assertions.assertDoesNotThrow;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertNull;
+import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.Mockito.never;
@@ -11,12 +13,16 @@ import static org.mockito.Mockito.when;
 
 import com.baomidou.mybatisplus.core.MybatisConfiguration;
 import com.baomidou.mybatisplus.core.metadata.TableInfoHelper;
+import com.college.growth.common.context.CurrentUser;
+import com.college.growth.common.enums.UserRoleEnum;
+import com.college.growth.common.exception.BusinessException;
 import com.college.growth.common.org.entity.OrgClass;
 import com.college.growth.common.org.mapper.OrgClassMapper;
 import com.college.growth.common.profile.entity.ArcProfile;
 import com.college.growth.common.profile.entity.ArcProfileItem;
 import com.college.growth.common.profile.mapper.ArcProfileItemMapper;
 import com.college.growth.common.profile.mapper.ArcProfileMapper;
+import com.college.growth.common.result.ResultCode;
 import com.college.growth.common.student.service.StudentMasterService;
 import org.apache.ibatis.builder.MapperBuilderAssistant;
 import org.junit.jupiter.api.BeforeEach;
@@ -126,6 +132,29 @@ class StudentClassServiceTest {
         when(profileMapper.selectOne(any())).thenReturn(null);
 
         assertFalse(service.isCounselorOf(STUDENT_ID, YEAR, COUNSELOR_ID));
+    }
+
+    @Test
+    @DisplayName("查阅员：数据范围是全院学生，不按带班关系收口")
+    void viewerCanReadAnyStudent() {
+        CurrentUser viewer = new CurrentUser(9007L, UserRoleEnum.VIEWER, false);
+
+        assertDoesNotThrow(() -> service.requireStudentScope(STUDENT_ID, YEAR, viewer));
+        assertTrue(viewer.isViewer());
+        assertTrue(viewer.canReadBusinessData());
+    }
+
+    @Test
+    @DisplayName("辅导员：非本班学生仍然拒绝（查阅员的口子不能外溢）")
+    void counselorStillDeniedForOtherClass() {
+        when(studentMasterService.findClassCode(STUDENT_ID)).thenReturn("RJ2401");
+        when(orgClassMapper.selectOne(any())).thenReturn(orgClass());
+        CurrentUser counselor = new CurrentUser(9002L, UserRoleEnum.COU, false);
+
+        BusinessException ex = assertThrows(BusinessException.class,
+                () -> service.requireStudentScope(STUDENT_ID, YEAR, counselor));
+
+        assertEquals(ResultCode.DATA_SCOPE_DENIED, ex.getResultCode());
     }
 
     // ------------------------------------------------------------------

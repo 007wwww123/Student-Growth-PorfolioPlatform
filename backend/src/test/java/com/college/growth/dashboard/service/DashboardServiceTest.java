@@ -213,6 +213,21 @@ class DashboardServiceTest {
     }
 
     @Test
+    @DisplayName("查阅员：全院范围，范围文案为「全院」")
+    void overviewForViewer() {
+        UserContext.set(new CurrentUser(9007L, UserRoleEnum.VIEWER, false));
+        when(dashboardMapper.selectClassRows(YEAR, null, null))
+                .thenReturn(List.of(classRow("RJ2401", "软件2401", 3, 1, 2, 0, 0)));
+        when(dashboardMapper.selectSectionRows(YEAR, null, null)).thenReturn(List.of());
+
+        DashboardOverviewVO vo = dashboard.overview(YEAR, null);
+
+        assertEquals("全院", vo.getScopeLabel());
+        assertEquals(2, vo.getPendingReview());
+        verify(dashboardMapper).selectClassRows(YEAR, null, null);
+    }
+
+    @Test
     @DisplayName("管理员无临时授权：EC-40302，且不查任何数据")
     void overviewRejectedForAdminWithoutGrant() {
         UserContext.set(new CurrentUser(9004L, UserRoleEnum.ADMIN, false));

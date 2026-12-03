@@ -35,6 +35,7 @@ const STU_1004 = await authHeaders('2024010301', 'Passw0rd!')
 const STU_1003 = await authHeaders('2024010201', 'Passw0rd!')
 const COU_9001 = await authHeaders('cou9001', 'Passw0rd!')
 const COU_9002 = await authHeaders('cou9002', 'Passw0rd!')
+const VIEWER_9007 = await authHeaders('viewer9001', 'Passw0rd!')
 const ADMIN = await authHeaders('admin0', 'Passw0rd!')
 const ADMIN_GRANT = await authHeaders('admin', 'Passw0rd!')
 
@@ -1005,15 +1006,33 @@ check(
   `${mSubmit.body.code},${mWithdraw.body.code}`,
 )
 
-// 辅导员端「选择学生档案」：清单只含导航字段，数据范围按角色收口
+// 学生清单：只含导航与筛选字段，数据范围按角色收口
 const optionsCou = await call('/students/options', { headers: COU_9001 })
 check(
   '学生清单：辅导员只拿到带班学生，且只含导航字段',
   optionsCou.body.code === '0' && optionsCou.body.data.length === 3 &&
     optionsCou.body.data.every((item: any) => item.classCode !== 'DZ2401') &&
     Object.keys(optionsCou.body.data[0]).sort().join(',') ===
-      'classCode,className,studentId,studentName,studentNo',
+      'classCode,className,collegeCode,collegeName,gradeYear,majorName,studentId,studentName,studentNo',
   `count=${optionsCou.body.data?.length} keys=${Object.keys(optionsCou.body.data?.[0] ?? {}).join(',')}`,
+)
+
+const optionsViewer = await call('/students/options', { headers: VIEWER_9007 })
+check(
+  '学生清单：查阅员拿到全院学生（跨辅导员班级），并带回学院/专业',
+  optionsViewer.body.code === '0' && optionsViewer.body.data.length === 4 &&
+    optionsViewer.body.data.some((item: any) => item.classCode === 'DZ2401') &&
+    optionsViewer.body.data[0].collegeName === '卓越工程师学院' &&
+    optionsViewer.body.data[0].majorName.length > 0,
+  `count=${optionsViewer.body.data?.length}`,
+)
+
+const optionsViewerClass = await call('/students/options?classCode=DZ2401', { headers: VIEWER_9007 })
+check(
+  '学生清单：查阅员可按班级收窄全院范围',
+  optionsViewerClass.body.code === '0' && optionsViewerClass.body.data.length === 1 &&
+    optionsViewerClass.body.data[0].classCode === 'DZ2401',
+  `count=${optionsViewerClass.body.data?.length}`,
 )
 
 const optionsForeign = await call('/students/options?classCode=DZ2401', { headers: COU_9001 })
@@ -1036,6 +1055,25 @@ check(
   '学生清单：无临时授权的管理员默认无业务数据权限',
   optionsNoGrant.status === 403 && optionsNoGrant.body.code === 'EC-40302',
   `status=${optionsNoGrant.status} code=${optionsNoGrant.body.code}`,
+)
+
+// 查阅员：全院只读（可读任意学生，写入口一律 403）
+const viewerDetail = await call(`/sections/basic/1001?academicYear=${YEAR}`, { headers: VIEWER_9007 })
+check(
+  '查阅员：可读全院学生档案，editable 恒为 false',
+  viewerDetail.body.code === '0' && viewerDetail.body.data.editable === false &&
+    Object.keys(viewerDetail.body.data.fields ?? {}).length > 0,
+  `code=${viewerDetail.body.code} editable=${viewerDetail.body.data?.editable}`,
+)
+
+const viewerWrite = await call(
+  `/sections/basic/1001?academicYear=${YEAR}`,
+  json('PUT', VIEWER_9007, { academicYear: YEAR, fields: { name: '被篡改' } }),
+)
+check(
+  '查阅员：写接口被拒 EC-40303',
+  viewerWrite.status === 403 && viewerWrite.body.code === 'EC-40303',
+  `status=${viewerWrite.status} code=${viewerWrite.body.code}`,
 )
 
 console.log(results.join('\n'))

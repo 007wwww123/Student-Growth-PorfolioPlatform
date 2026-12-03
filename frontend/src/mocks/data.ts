@@ -453,11 +453,26 @@ const ACCOUNTS: MockAccount[] = [
   { username: '2024010301', password: 'Passw0rd!', userId: 1004, role: 'STU', displayName: '赵敏', studentId: 1004, tempGrant: false },
   { username: 'cou9001', password: 'Passw0rd!', userId: 9001, role: 'COU', displayName: '辅导员·软件', tempGrant: false },
   { username: 'cou9002', password: 'Passw0rd!', userId: 9002, role: 'COU', displayName: '辅导员·电子', tempGrant: false },
+  { username: 'viewer9001', password: 'Passw0rd!', userId: 9007, role: 'VIEWER', displayName: '教务处·查阅员', tempGrant: false },
   { username: 'admin', password: 'Passw0rd!', userId: 9003, role: 'ADMIN', displayName: '系统管理员', tempGrant: true },
   { username: 'admin0', password: 'Passw0rd!', userId: 9004, role: 'ADMIN', displayName: '管理员·无授权', tempGrant: false },
 ]
 
-const ROLE_LABELS: Record<UserRole, string> = { STU: '学生', COU: '辅导员', ADMIN: '管理员' }
+const ROLE_LABELS: Record<UserRole, string> = {
+  STU: '学生',
+  COU: '辅导员',
+  ADMIN: '管理员',
+  VIEWER: '查阅员',
+}
+
+/** mock 组织归属：单学院部署，与种子数据一致，供「全院学生」按学院 / 班级筛选。 */
+const COLLEGE_NAME = '卓越工程师学院'
+const COLLEGE_CODE = 'ZJGCS'
+const CLASS_MAJOR: Record<string, string> = {
+  RJ2401: '软件工程',
+  RJ2402: '软件工程',
+  DZ2401: '电子信息工程',
+}
 
 /** 请求身份，等价于后端 CurrentUser。 */
 export interface MockIdentity {
@@ -686,6 +701,10 @@ function canEdit(def: MockFieldDef, role: UserRole, status: ProfileStatus): bool
     // 管理员只配置权限，不参与内容编辑
     return false
   }
+  if (role === 'VIEWER') {
+    // 查阅员为全院只读角色，即使字段被误配为可编辑也不放行
+    return false
+  }
   if (status !== 'DRAFT' && status !== 'RETURNED') {
     return false
   }
@@ -843,7 +862,8 @@ export function resetPermissions(code: SectionCode, role: UserRole): PermissionS
  * 由页面只读展示。</p>
  */
 function canSee(def: MockFieldDef, role: UserRole): boolean {
-  return role === 'ADMIN' || roleVisibleOf(def, role)
+  // 查阅员需要看到六个板块的全部字段，不按 visible_roles 裁剪
+  return role === 'ADMIN' || role === 'VIEWER' || roleVisibleOf(def, role)
 }
 
 function fieldMetaOf(section: MockSection, role: UserRole): FieldMeta[] {
@@ -897,7 +917,7 @@ function viewOf(section: MockSection, role: UserRole): SectionVO {
     ...section,
     fields,
     fieldMeta: fieldMetaOf(section, role),
-    editable: section.status === 'DRAFT' || section.status === 'RETURNED',
+    editable: role !== 'VIEWER' && (section.status === 'DRAFT' || section.status === 'RETURNED'),
     completeness: completeOf(section),
   }
 }
@@ -928,6 +948,9 @@ export function saveSection(
 ): SectionVO {
   if (role === 'ADMIN') {
     throw new MockError('EC-40303', '管理员只负责配置字段权限，不能修改档案内容', 403)
+  }
+  if (role === 'VIEWER') {
+    throw new MockError('EC-40303', '查阅员为只读角色，不能修改档案内容', 403)
   }
   ensureSeed()
   const section = getRaw(code, studentId, academicYear)
@@ -1085,7 +1108,7 @@ function mentorNoteView(row: MentorNoteRow, role: UserRole): MentorNoteVO {
     correctsNoteId: row.correctsNoteId ?? null,
     correctionReason: row.correctionReason ?? null,
   }
-  if (role === 'COU' || role === 'ADMIN') {
+  if (role === 'COU' || role === 'ADMIN' || role === 'VIEWER') {
     view.internalRemark = row.internalRemark
     view.counselorId = row.counselorId
   }
@@ -1106,7 +1129,7 @@ export function getMentorSection(
   view.fields = {}
   view.fieldMeta = (view.fieldMeta ?? []).filter((meta) => {
     const def = defs.find((item) => item.key === meta.key)
-    return (def?.visibleRoles ?? ['STU', 'COU']).includes(role)
+    return role === 'VIEWER' || (def?.visibleRoles ?? ['STU', 'COU']).includes(role)
   })
   view.completeness = mentorCompletenessOf(studentId, academicYear)
   view.notes = mentorRowsOf(studentId, academicYear).map((row) => mentorNoteView(row, role))
@@ -1556,6 +1579,10 @@ function assertCanReadCompletion(
   userId: number,
   tempGrant: boolean,
 ): void {
+  if (role === 'VIEWER') {
+    // 查阅员的数据范围是全院学生
+    return
+  }
   if (role === 'STU') {
     if (studentId !== userId) {
       throw new MockError('EC-40302', '只能查看本人档案的完成标记', 403)
@@ -1836,7 +1863,9 @@ export function dashboardOverview(
 
   return {
     academicYear,
-    scopeLabel: classCode ? CLASS_NAMES[classCode] : role === 'COU' ? '我的班级' : '全校',
+    scopeLabel: classCode
+      ? CLASS_NAMES[classCode]
+      : role === 'VIEWER' ? '全院' : role === 'COU' ? '我的班级' : '全校',
     studentTotal,
     completedStudents,
     completionRate: percent(completedStudents, studentTotal),
@@ -1907,7 +1936,12 @@ export function listEnrollClasses(
   })
 }
 
-/** 辅导员端可选学生：与后端一致，只返回数据范围内的学生（不带任何档案内容）。 */
+/**
+ * 可选学生：与后端一致，只返回数据范围内的学生（不带任何档案内容）。
+ *
+ * <p>辅导员只返回带班学生；查阅员返回全院学生（附带学院 / 专业归属，供筛选）；
+ * 持临时授权的管理员返回全部；学生不适用。</p>
+ */
 export function listStudentOptions(
   keyword: string | undefined,
   classCode: string | undefined,
@@ -1919,7 +1953,7 @@ export function listStudentOptions(
   if (role === 'ADMIN' && !tempGrant) {
     throw new MockError('EC-40302', '管理员默认无业务数据权限', 403)
   }
-  if (role !== 'COU' && role !== 'ADMIN') {
+  if (role !== 'COU' && role !== 'ADMIN' && role !== 'VIEWER') {
     throw new MockError('EC-40302', '学生请在各板块页面查看本人档案', 403)
   }
   const scoped = role === 'COU'
@@ -1945,6 +1979,10 @@ export function listStudentOptions(
       studentNo: student.no,
       classCode: student.classId,
       className: CLASS_NAMES[student.classId] ?? student.classId,
+      majorName: CLASS_MAJOR[student.classId],
+      collegeCode: COLLEGE_CODE,
+      collegeName: COLLEGE_NAME,
+      gradeYear: 2024,
     }))
 }
 
