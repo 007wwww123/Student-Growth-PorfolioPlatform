@@ -208,7 +208,6 @@ public class ProfileExportServiceImpl implements ProfileExportService {
         data.setClassName(orgClass == null ? student.getClassCode() : orgClass.getClassName());
         data.setMajorName(orgClass == null ? null : orgClass.getMajorName());
 
-        CurrentUser user = UserContext.get();
         List<ProfileExportData.Section> sections = new ArrayList<>();
         for (SectionCodeEnum section : SectionCodeEnum.values()) {
             ArcProfile profile = profileMapper.selectOne(Wrappers.<ArcProfile>lambdaQuery()
@@ -228,7 +227,7 @@ public class ProfileExportServiceImpl implements ProfileExportService {
             view.setStatus(labelOf(profile.getStatus()));
             view.setCompleteness(profile.getCompleteness() == null ? "0"
                     : profile.getCompleteness().stripTrailingZeros().toPlainString());
-            view.setLines(fieldLines(profile, section, user));
+            view.setLines(fieldLines(profile, section));
             sections.add(view);
         }
         data.setSections(sections);
@@ -248,8 +247,7 @@ public class ProfileExportServiceImpl implements ProfileExportService {
         return data;
     }
 
-    private List<ProfileExportData.Line> fieldLines(ArcProfile profile, SectionCodeEnum section,
-                                                    CurrentUser user) {
+    private List<ProfileExportData.Line> fieldLines(ArcProfile profile, SectionCodeEnum section) {
         List<ArcFieldDef> defs = fieldDefMapper.selectList(Wrappers.<ArcFieldDef>lambdaQuery()
                 .eq(ArcFieldDef::getSectionCode, section.name())
                 .eq(ArcFieldDef::getStatus, 1)
@@ -265,10 +263,10 @@ public class ProfileExportServiceImpl implements ProfileExportService {
         List<ProfileExportData.Line> lines = new ArrayList<>();
         for (ArcFieldDef def : defs) {
             String code = def.getFieldCode();
-            if ("basic.idCard".equals(code) || "mentor.internalRemark".equals(code)) {
-                continue;
-            }
-            if (user.isStudent() && "life.majorEvent".equals(code)) {
+            // 身份证与导师内部备注不进 PDF；附件只存文件 ID，导出为 ID 没有意义，
+            // 重大事件备忘录的正文仍正常导出，学生本人也能看到自己的记录。
+            if ("basic.idCard".equals(code) || "mentor.internalRemark".equals(code)
+                    || "life.majorEventFile".equals(code)) {
                 continue;
             }
             String value = valueByCode.get(code);

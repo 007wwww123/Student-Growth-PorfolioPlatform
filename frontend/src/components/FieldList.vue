@@ -126,20 +126,22 @@ function canReveal(field: RenderField): boolean {
 
         <div v-else-if="field.type === 'file'" class="file-field">
           <input
+            v-if="!disabled(field)"
             type="file"
             accept="image/jpeg,image/png,image/webp,application/pdf"
-            :disabled="disabled(field) || uploading === field.key"
+            :disabled="uploading === field.key"
             @change="onFile(field, $event)"
           />
           <span v-if="uploading === field.key" class="field__hint">上传中…</span>
           <button
-            v-else-if="fileIdOf(field)"
+            v-if="fileIdOf(field)"
             type="button"
             class="field__file-link"
             @click="onDownload(field)"
           >
             下载附件 #{{ fileIdOf(field) }}
           </button>
+          <span v-else-if="disabled(field)" class="field__hint">未上传附件</span>
         </div>
 
         <input
@@ -176,7 +178,7 @@ function canReveal(field: RenderField): boolean {
       <p v-else-if="canReveal(field)" class="field__hint">
         {{ revealed[field.key] ? '明文已显示，本次查看已记录审计' : '敏感字段，查看明文会记录审计日志' }}
       </p>
-      <p v-else-if="field.type === 'file'" class="field__hint">
+      <p v-else-if="field.type === 'file' && !disabled(field)" class="field__hint">
         支持 JPG/PNG/WebP/PDF，单文件不超过 10MB
       </p>
       <p v-else-if="field.lockHint && !readonly" class="field__hint">{{ field.lockHint }}</p>

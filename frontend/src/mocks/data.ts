@@ -407,15 +407,24 @@ const SIMPLE_FIELDS: Record<string, MockFieldDef[]> = {
         { value: 'LOW', label: '情绪低落' },
       ],
     },
-    // 辅导员工作记录：学生端不返回（接口层剔除，不靠前端隐藏）
+    // 重大事件备忘录：学生填写/上传，修改先进入待确认区，由辅导员确认后生效
     {
       key: 'majorEvent',
-      name: '重大事件备忘',
+      name: '重大事件备忘录',
       type: 'TEXTAREA',
       required: false,
-      source: 'COU',
-      editableRoles: ['COU'],
-      visibleRoles: ['COU'],
+      source: 'STU_CFM',
+      editableRoles: ['STU', 'COU'],
+      visibleRoles: ['STU', 'COU'],
+    },
+    {
+      key: 'majorEventFile',
+      name: '重大事件佐证材料（可选）',
+      type: 'FILE',
+      required: false,
+      source: 'STU_CFM',
+      editableRoles: ['STU', 'COU'],
+      visibleRoles: ['STU', 'COU'],
     },
     // 派生字段：由压力自评与情绪算出，固定不可编辑，值不落库
     { key: 'careFlag', name: '关注标记', type: 'CHECKBOX', required: false, source: 'SYS', editableRoles: [] },

@@ -1,5 +1,6 @@
 package com.college.growth.life.controller;
 
+import com.college.growth.common.profile.vo.PendingFieldVO;
 import com.college.growth.common.result.Result;
 import com.college.growth.life.common.LifeConstants;
 import com.college.growth.life.dto.LifeReviewCorrectionDTO;
@@ -75,5 +76,27 @@ public class LifeSectionController {
     public Result<LifeSectionVO> reviewCorrect(@PathVariable Long studentId,
                                                @Valid @RequestBody LifeReviewCorrectionDTO dto) {
         return Result.success(lifeSectionService.reviewCorrect(studentId, dto));
+    }
+
+    /**
+     * 确认待确认值：仅该班现任辅导员。
+     *
+     * <p>重大事件备忘录等字段由学生提交修改申请后进入待确认区，
+     * 辅导员确认后新值生效，板块才能通过审核。</p>
+     */
+    @PostMapping("/{studentId}/fields/{fieldCode}/confirm")
+    public Result<PendingFieldVO> confirmField(@PathVariable Long studentId,
+                                               @PathVariable String fieldCode,
+                                               @RequestParam(required = false) String academicYear) {
+        return Result.success(lifeSectionService.confirmField(studentId, fieldCode, academicYear));
+    }
+
+    /** 驳回待确认值：丢弃学生的修改申请，正式值保持不变。 */
+    @PostMapping("/{studentId}/fields/{fieldCode}/reject")
+    public Result<Void> rejectField(@PathVariable Long studentId,
+                                    @PathVariable String fieldCode,
+                                    @RequestParam(required = false) String academicYear) {
+        lifeSectionService.rejectField(studentId, fieldCode, academicYear);
+        return Result.success();
     }
 }

@@ -11,6 +11,7 @@ import com.college.growth.common.exception.BusinessException;
 import com.college.growth.common.field.entity.ArcFieldDef;
 import com.college.growth.common.field.service.FieldDefService;
 import com.college.growth.common.field.validation.FieldValidatorRegistry;
+import com.college.growth.common.field.validation.validator.FileIdValidator;
 import com.college.growth.common.field.validation.validator.TextLengthValidator;
 import com.college.growth.common.log.service.ChangeLogService;
 import com.college.growth.common.org.service.StudentClassService;
@@ -39,7 +40,7 @@ class SectionFormServiceTest {
     private final ProfileWorkflowService workflow = mock(ProfileWorkflowService.class);
     private final ChangeLogService history = mock(ChangeLogService.class);
     private final SectionFormService service = new SectionFormService(locator, profiles, items, defs,
-            new FieldValidatorRegistry(List.of(new TextLengthValidator())), workflow,
+            new FieldValidatorRegistry(List.of(new TextLengthValidator(), new FileIdValidator())), workflow,
             mock(StudentClassService.class, CALLS_REAL_METHODS), history,
             new ProfileCompletenessService(defs, items, profiles));
 
@@ -121,6 +122,49 @@ class SectionFormServiceTest {
     }
 
     @Test
+    void studentChangeToStuCfmFieldGoesToPendingAndShowsInDetail() {
+        var profile = existing("DRAFT");
+        var values = new HashMap<String, ArcProfileItem>();
+        when(items.loadByProfile(7L)).thenReturn(values);
+        when(defs.listActive("ACADEMIC")).thenReturn(List.of(stuCfmDef()));
+        when(profiles.updateById(any(ArcProfile.class))).thenReturn(1);
+
+        String memo = "2026年5月获校数学建模竞赛一等奖";
+        service.save(STUDENT, YEAR, ACADEMIC, Map.of("majorEvent", memo));
+
+        var item = values.get("academic.majorEvent");
+        assertNotNull(item);
+        assertNull(item.getValueText(), "学生修改不直接生效");
+        assertEquals(memo, item.getPendingText());
+        assertEquals("PENDING", item.getConfirmStatus());
+        verify(history).record(profile, ChangeLogService.BIZ_FIELD_EDIT, "academic.majorEvent",
+                null, memo, null, null, "学生提交修改申请");
+
+        var view = service.detail(STUDENT, YEAR, ACADEMIC);
+        assertNull(view.fields().get("majorEvent"), "对外仍显示正式值");
+        var meta = view.fieldMeta().get(0);
+        assertTrue(meta.getPendingConfirm());
+        assertEquals(memo, meta.getPendingValue());
+    }
+
+    @Test
+    void stuCfmFileFieldAcceptsMultipleFileIds() {
+        existing("DRAFT");
+        var values = new HashMap<String, ArcProfileItem>();
+        when(items.loadByProfile(7L)).thenReturn(values);
+        when(defs.listActive("ACADEMIC")).thenReturn(List.of(stuCfmFileDef()));
+        when(profiles.updateById(any(ArcProfile.class))).thenReturn(1);
+
+        service.save(STUDENT, YEAR, ACADEMIC, Map.of("majorEventFile", List.of("1", "2")));
+
+        var item = values.get("academic.majorEventFile");
+        assertNotNull(item);
+        assertNull(item.getValueJson(), "学生上传先进待确认区");
+        assertEquals("[\"1\",\"2\"]", item.getPendingJson());
+        assertEquals("PENDING", item.getConfirmStatus());
+    }
+
+    @Test
     void studentCannotAccessAnotherStudentsForm() {
         assertEquals(ResultCode.DATA_SCOPE_DENIED, assertThrows(BusinessException.class,
                 () -> service.detail(1002L, YEAR, ACADEMIC)).getResultCode());
@@ -152,6 +196,32 @@ class SectionFormServiceTest {
         def.setEditableRoles("STU");
         def.setValidator("TEXT_LEN");
         def.setRuleJson("{\"minLen\":20,\"maxLen\":200}");
+        return def;
+    }
+
+    private ArcFieldDef stuCfmDef() {
+        var def = new ArcFieldDef();
+        def.setFieldCode("academic.majorEvent");
+        def.setFieldType("TEXTAREA");
+        def.setRequired(0);
+        def.setVisibleRoles("STU,COU");
+        def.setSource("STU_CFM");
+        def.setEditableRoles("STU,COU");
+        def.setValidator("TEXT_LEN");
+        def.setRuleJson("{\"maxLen\":1000}");
+        return def;
+    }
+
+    private ArcFieldDef stuCfmFileDef() {
+        var def = new ArcFieldDef();
+        def.setFieldCode("academic.majorEventFile");
+        def.setFieldType("FILE");
+        def.setRequired(0);
+        def.setVisibleRoles("STU,COU");
+        def.setSource("STU_CFM");
+        def.setEditableRoles("STU,COU");
+        def.setValidator("FILE_ID");
+        def.setRuleJson("{\"maxCount\":5}");
         return def;
     }
 }

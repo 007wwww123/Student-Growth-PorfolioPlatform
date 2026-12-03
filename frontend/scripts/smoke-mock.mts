@@ -621,9 +621,9 @@ check(
   `stu=${permAsStudent.status} cou=${permAsCou.status} admin=${permAsAdmin.status}`,
 )
 check(
-  '权限配置：六板块字段齐全（16/5/9/15/7/7）',
+  '权限配置：六板块字段齐全（16/5/9/16/7/7）',
   permSections.length === 6 &&
-    fieldCounts.join(',') === '16,5,9,15,7,7' &&
+    fieldCounts.join(',') === '16,5,9,16,7,7' &&
     permName?.permissionMode === 'NONE' &&
     permMajor?.locked === true,
   `sections=${permSections.length} counts=${fieldCounts.join(',')} name=${permName?.permissionMode} majorLocked=${permMajor?.locked}`,
@@ -733,12 +733,13 @@ check(
 const lifeDetail = await call(`/sections/life/1001?academicYear=${YEAR}`, { headers: STU_1001 })
 const lifeKeys = Object.keys(lifeDetail.body.data?.fields ?? {})
 check(
-  '生活心理：学生详情含 13 个可填字段，旧个性空值不渲染，且不含重大事件备忘',
+  '生活心理：学生详情含 15 个可填字段，重大事件备忘录可见，旧个性空值不渲染',
   lifeDetail.status === 200 &&
     lifeDetail.body.data?.sectionCode === 'LIFE' &&
-    (lifeDetail.body.data?.fieldMeta ?? []).length === 13 &&
+    (lifeDetail.body.data?.fieldMeta ?? []).length === 15 &&
     !(lifeDetail.body.data?.fieldMeta ?? []).some((field: Record<string, any>) => field.key === 'personality') &&
-    !lifeKeys.includes('majorEvent') &&
+    lifeKeys.includes('majorEvent') &&
+    lifeKeys.includes('majorEventFile') &&
     lifeKeys.includes('stressScore') &&
     lifeKeys.includes('aidNeed') &&
     lifeDetail.body.data?.editable === true,
@@ -769,6 +770,24 @@ check(
     lifeAfterSave.body.data?.fields?.orgLevel === 'ACTIVE' &&
     JSON.stringify(lifeAfterSave.body.data?.fields?.aidSource) === JSON.stringify(['助学贷款', '助学金']),
   `complete=${lifeAfterSave.body.data?.completeness} careFlag=${lifeAfterSave.body.data?.fields?.careFlag}`,
+)
+
+// 重大事件备忘录：学生保存后进入待确认区，不能直接写正式值
+const MAJOR_MEMO = '2026年5月获校数学建模竞赛一等奖，赛后持续参加算法训练'
+const lifeMajorSave = await call('/sections/life/1001', json('PUT', STU_1001, {
+  academicYear: YEAR,
+  fields: { majorEvent: MAJOR_MEMO },
+}))
+const lifeAfterMajor = await call(`/sections/life/1001?academicYear=${YEAR}`, { headers: STU_1001 })
+const majorPendingMeta = (lifeAfterMajor.body.data?.fieldMeta ?? [])
+  .find((field: Record<string, any>) => field.key === 'majorEvent')
+check(
+  '生活心理：学生提交重大事件备忘录后进入待确认',
+  lifeMajorSave.status === 200 &&
+    majorPendingMeta?.pendingConfirm === true &&
+    majorPendingMeta?.pendingValue === MAJOR_MEMO &&
+    lifeAfterMajor.body.data?.fields?.majorEvent == null,
+  `pending=${majorPendingMeta?.pendingConfirm} value=${majorPendingMeta?.pendingValue}`,
 )
 
 const lifeBadScore = await call('/sections/life/1001', json('PUT', STU_1001, {
@@ -809,12 +828,21 @@ check(
     Number(lifeCou.body.data?.fields?.careFlag) === 1 &&
     lifeCouKeys.includes('stressSource') &&
     lifeCouMeta.includes('majorEvent') &&
+    lifeCouMeta.includes('majorEventFile') &&
     lifeCouKeys.includes('aidNeed'),
   `keys=${lifeCouKeys.join(',')}`,
 )
 
 const lifeSubmit = await call(`/sections/life/1001/submit?academicYear=${YEAR}`, { method: 'POST', headers: STU_1001 })
 const lifeAfterSubmit = await call(`/sections/life/1001?academicYear=${YEAR}`, { headers: STU_1001 })
+const lifeApprovePending = await call('/review/life/1001/approve', json('POST', COU_9001, {
+  academicYear: YEAR,
+}))
+check(
+  '生活心理：存在重大事件修改申请时不能直接通过审核',
+  lifeApprovePending.status === 409 && lifeApprovePending.body.code === 'EC-40902',
+  `status=${lifeApprovePending.status} code=${lifeApprovePending.body.code}`,
+)
 const lifeWithdraw = await call(`/sections/life/1001/withdraw?academicYear=${YEAR}`, {
   method: 'POST',
   headers: STU_1001,
@@ -829,6 +857,26 @@ check(
     lifeAfterWithdraw.body.data?.status === 'DRAFT' &&
     lifeAfterWithdraw.body.data?.withdrawCount === 1,
   `submit=${lifeAfterSubmit.body.data?.status} withdraw=${lifeAfterWithdraw.body.data?.status}`,
+)
+
+const majorStuConfirm = await call(
+  `/sections/life/1001/fields/life.majorEvent/confirm?academicYear=${YEAR}`,
+  json('POST', STU_1001),
+)
+const majorConfirm = await call(
+  `/sections/life/1001/fields/life.majorEvent/confirm?academicYear=${YEAR}`,
+  json('POST', COU_9001),
+)
+const lifeAfterMajorConfirm = await call(`/sections/life/1001?academicYear=${YEAR}`, { headers: STU_1001 })
+check(
+  '生活心理：仅辅导员可确认重大事件修改申请，确认后学生可见',
+  majorStuConfirm.status === 403 &&
+    majorConfirm.status === 200 &&
+    lifeAfterMajorConfirm.body.data?.fields?.majorEvent === MAJOR_MEMO &&
+    !(lifeAfterMajorConfirm.body.data?.fieldMeta ?? []).find(
+      (field: Record<string, any>) => field.key === 'majorEvent',
+    )?.pendingConfirm,
+  `stu=${majorStuConfirm.status} cou=${majorConfirm.status} value=${lifeAfterMajorConfirm.body.data?.fields?.majorEvent}`,
 )
 
 const lifeSubmitAgain = await call(`/sections/life/1001/submit?academicYear=${YEAR}`, {

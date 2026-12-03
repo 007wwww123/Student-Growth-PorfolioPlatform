@@ -12,6 +12,7 @@ import com.college.growth.common.log.service.AuditLogService;
 import com.college.growth.common.log.service.ChangeLogService;
 import com.college.growth.common.org.service.StudentClassService;
 import com.college.growth.common.profile.entity.ArcProfile;
+import com.college.growth.common.profile.service.PendingFieldService;
 import com.college.growth.common.profile.service.ProfileCompletenessService;
 import com.college.growth.common.profile.service.ProfileItemService;
 import com.college.growth.common.profile.service.ProfileLocator;
@@ -89,6 +90,9 @@ class LifeReviewCorrectionServiceTest {
     @Mock
     private AuditLogService audit;
 
+    @Mock
+    private PendingFieldService pendingFieldService;
+
     private LifeSectionServiceImpl service;
 
     private ArcProfile profile;
@@ -96,7 +100,7 @@ class LifeReviewCorrectionServiceTest {
     @BeforeEach
     void setUp() {
         service = new LifeSectionServiceImpl(forms, locator, itemService, completeness, history,
-                definitions, validators, classes, workflow, audit);
+                definitions, validators, classes, workflow, audit, pendingFieldService);
         profile = new ArcProfile();
         profile.setId(3001L);
         profile.setStudentId(STUDENT_ID);

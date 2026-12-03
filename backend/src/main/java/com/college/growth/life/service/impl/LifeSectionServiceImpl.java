@@ -15,10 +15,12 @@ import com.college.growth.common.org.service.StudentClassService;
 import com.college.growth.common.profile.FieldValueCodec;
 import com.college.growth.common.profile.entity.ArcProfile;
 import com.college.growth.common.profile.entity.ArcProfileItem;
+import com.college.growth.common.profile.service.PendingFieldService;
 import com.college.growth.common.profile.service.ProfileCompletenessService;
 import com.college.growth.common.profile.service.ProfileItemService;
 import com.college.growth.common.profile.service.ProfileLocator;
 import com.college.growth.common.profile.service.SectionFormService;
+import com.college.growth.common.profile.vo.PendingFieldVO;
 import com.college.growth.common.result.FieldErrorDetail;
 import com.college.growth.common.result.ResultCode;
 import com.college.growth.common.util.AcademicYearUtils;
@@ -86,6 +88,8 @@ public class LifeSectionServiceImpl implements LifeSectionService {
     private final ProfileWorkflowService workflow;
 
     private final AuditLogService audit;
+
+    private final PendingFieldService pendingFieldService;
 
     @Override
     public LifeSectionVO detail(Long studentId, String academicYear) {
@@ -183,6 +187,18 @@ public class LifeSectionServiceImpl implements LifeSectionService {
             workflow.reject(profile, dto.getReason());
         }
         return detail(studentId, year);
+    }
+
+    @Override
+    @Transactional(rollbackFor = Exception.class)
+    public PendingFieldVO confirmField(Long studentId, String fieldCode, String academicYear) {
+        return pendingFieldService.confirm(studentId, LIFE.name(), fieldCode, academicYear);
+    }
+
+    @Override
+    @Transactional(rollbackFor = Exception.class)
+    public void rejectField(Long studentId, String fieldCode, String academicYear) {
+        pendingFieldService.reject(studentId, LIFE.name(), fieldCode, academicYear);
     }
 
     /**

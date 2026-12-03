@@ -87,7 +87,7 @@ export const SECTIONS: SectionMeta[] = [
       { key: 'stressScore', label: '压力自评', type: 'number' },
       { key: 'stressSource', label: '压力来源', type: 'tags' },
       { key: 'mood', label: '整体情绪', type: 'text' },
-      { key: 'majorEvent', label: '重大事件备忘', type: 'textarea' },
+      { key: 'majorEvent', label: '重大事件备忘录', type: 'textarea' },
       { key: 'careFlag', label: '关注标记', type: 'text' },
     ],
   },

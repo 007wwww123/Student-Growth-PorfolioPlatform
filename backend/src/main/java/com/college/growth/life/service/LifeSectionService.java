@@ -1,5 +1,6 @@
 package com.college.growth.life.service;
 
+import com.college.growth.common.profile.vo.PendingFieldVO;
 import com.college.growth.life.dto.LifeReviewCorrectionDTO;
 import com.college.growth.life.dto.LifeSectionSaveDTO;
 import com.college.growth.life.vo.LifeSectionVO;
@@ -55,4 +56,14 @@ public interface LifeSectionService {
      * @return 修正后的板块详情
      */
     LifeSectionVO reviewCorrect(Long studentId, LifeReviewCorrectionDTO dto);
+
+    /**
+     * 确认待确认值：仅该班现任辅导员，新值自此生效。
+     *
+     * <p>用于重大事件备忘录等 STU_CFM 字段的学生修改申请。</p>
+     */
+    PendingFieldVO confirmField(Long studentId, String fieldCode, String academicYear);
+
+    /** 驳回待确认值：丢弃学生的修改申请，正式值保持不变。 */
+    void rejectField(Long studentId, String fieldCode, String academicYear);
 }
