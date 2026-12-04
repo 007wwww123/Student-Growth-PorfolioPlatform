@@ -115,6 +115,20 @@ chmod 600 .env
 
 > `ID_CARD_KEY` 上线后**不可更换**：换了历史身份证密文全部解不开。生成后单独存一份到密码管理器/学院密钥库。
 
+### 5.1 可选：启用 AI 简历与现状总结
+
+在 `/opt/growth/.env` 追加以下四行（密钥只放服务端，不要提交）：
+
+```bash
+AI_ENABLED=true
+AI_BASE_URL=https://maas-api.simple-server.cn/v1
+AI_API_KEY=<你的模型密钥>
+AI_MODEL=qwen3.8-flash
+```
+
+然后只重建后端：`docker compose up -d --build backend`。不需要新增数据库迁移。
+未开启时两个 AI 接口返回 `EC-50301`，其它功能不受影响；开启后学生简历会发送到该外部模型服务，启用前请确认学校的数据合规口径。
+
 ---
 
 ## 六、启动与自检

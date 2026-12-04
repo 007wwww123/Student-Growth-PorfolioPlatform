@@ -87,6 +87,11 @@ services:
       ID_CARD_KEY: ${ID_CARD_KEY:?请在 .env 中设置 ID_CARD_KEY}
       FILE_DIR: /data/files
       EXPORT_DIR: /data/export
+      # AI 可选能力：默认关闭，在 .env 设置 AI_ENABLED/AI_API_KEY 后重建 backend
+      AI_ENABLED: ${AI_ENABLED:-false}
+      AI_BASE_URL: ${AI_BASE_URL:-https://maas-api.simple-server.cn/v1}
+      AI_API_KEY: ${AI_API_KEY:-}
+      AI_MODEL: ${AI_MODEL:-qwen3.8-flash}
       # 6G 机器，且与 DSH 共用：堆 1.4G，单人/班级 Excel 导出串行执行即可
       JAVA_TOOL_OPTIONS: "-Xms1g -Xmx1408m -XX:MaxMetaspaceSize=224m -XX:ReservedCodeCacheSize=128m -XX:+ExitOnOutOfMemoryError -Duser.timezone=Asia/Shanghai"
     volumes:
