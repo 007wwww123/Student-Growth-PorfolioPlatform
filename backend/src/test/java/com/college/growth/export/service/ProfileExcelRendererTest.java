@@ -70,6 +70,31 @@ class ProfileExcelRendererTest {
         }
     }
 
+    @Test
+    @DisplayName("only selected modules get their own sheets")
+    void rendersOnlySelectedModules() throws Exception {
+        ProfileExportData data = sampleData();
+        data.setCertificates(List.of());
+        data.setEvents(List.of());
+        ProfileExportData.Section academic = new ProfileExportData.Section();
+        academic.setName("学业发展");
+        academic.setStatus("已通过");
+        academic.setCompleteness("100");
+        academic.setLines(List.of(new ProfileExportData.Line("短期学业目标", "考研")));
+        data.setSections(List.of(data.getSections().get(0), academic));
+
+        byte[] bytes = new ProfileExcelRenderer().render(data);
+
+        try (XSSFWorkbook workbook = new XSSFWorkbook(new ByteArrayInputStream(bytes))) {
+            assertEquals(3, workbook.getNumberOfSheets());
+            assertNotNull(workbook.getSheet("档案概览"));
+            assertNotNull(workbook.getSheet("基本信息"));
+            assertNotNull(workbook.getSheet("学业发展"));
+            assertNull(workbook.getSheet("兴趣特长"));
+            assertNull(workbook.getSheet("已认定成果"));
+        }
+    }
+
     private ProfileExportData sampleData() {
         ProfileExportData data = new ProfileExportData();
         data.setStudentName("李明");

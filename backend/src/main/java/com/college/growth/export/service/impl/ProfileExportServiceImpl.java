@@ -42,8 +42,11 @@ import java.nio.file.Paths;
 import java.time.LocalDateTime;
 import java.time.format.DateTimeFormatter;
 import java.util.ArrayList;
+import java.util.Arrays;
+import java.util.EnumSet;
 import java.util.List;
 import java.util.Map;
+import java.util.Set;
 import java.util.stream.Collectors;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
@@ -124,16 +127,17 @@ public class ProfileExportServiceImpl implements ProfileExportService {
     }
 
     @Override
-    public ExportTaskVO create(Long studentId, String academicYear) {
+    public ExportTaskVO create(Long studentId, String academicYear, List<String> sections) {
         CurrentUser user = UserContext.get();
         String year = AcademicYearUtils.resolve(academicYear);
+        List<SectionCodeEnum> selected = resolveSections(sections);
         studentClassService.requireStudentScope(studentId, year, user);
         if (user.isStudent()) {
-            requireAllApproved(studentId, year);
+            requireAllApproved(studentId, year, selected);
         }
         StuStudent student = requireStudent(studentId);
         SysUser exporter = userMapper.selectById(user.userId());
-        ProfileExportData data = buildData(student, year, exporter);
+        ProfileExportData data = buildData(student, year, exporter, selected);
         byte[] bytes;
         try {
             bytes = renderer.render(data);
@@ -164,7 +168,8 @@ public class ProfileExportServiceImpl implements ProfileExportService {
             taskMapper.updateById(task);
             throw new BusinessException(ResultCode.STORAGE_UNAVAILABLE, "文件保存失败，请稍后重试");
         }
-        audit(task, AuditLogService.ACTION_EXPORT, "导出单人档案 Excel：" + student.getStudentNo());
+        audit(task, AuditLogService.ACTION_EXPORT, "导出单人档案 Excel：" + student.getStudentNo()
+                + "；模块=" + selected.stream().map(SectionCodeEnum::getLabel).collect(Collectors.joining("、")));
         log.info("Excel 导出成功 studentId={} taskId={} operator={}", studentId, task.getId(), user.userId());
         return toVO(task);
     }
@@ -196,7 +201,8 @@ public class ProfileExportServiceImpl implements ProfileExportService {
     // 构建渲染数据
     // ------------------------------------------------------------------
 
-    private ProfileExportData buildData(StuStudent student, String year, SysUser exporter) {
+    private ProfileExportData buildData(StuStudent student, String year, SysUser exporter,
+                                        List<SectionCodeEnum> selected) {
         ProfileExportData data = new ProfileExportData();
         data.setStudentName(student.getName());
         data.setStudentNo(student.getStudentNo());
@@ -209,7 +215,7 @@ public class ProfileExportServiceImpl implements ProfileExportService {
         data.setMajorName(orgClass == null ? null : orgClass.getMajorName());
 
         List<ProfileExportData.Section> sections = new ArrayList<>();
-        for (SectionCodeEnum section : SectionCodeEnum.values()) {
+        for (SectionCodeEnum section : selected) {
             ArcProfile profile = profileMapper.selectOne(Wrappers.<ArcProfile>lambdaQuery()
                     .eq(ArcProfile::getStudentId, student.getId())
                     .eq(ArcProfile::getSectionCode, section.name())
@@ -232,18 +238,24 @@ public class ProfileExportServiceImpl implements ProfileExportService {
         }
         data.setSections(sections);
 
-        data.setCertificates(certificateMapper.selectList(Wrappers.<ArcCertificate>lambdaQuery()
-                        .eq(ArcCertificate::getStudentId, student.getId())
-                        .eq(ArcCertificate::getVerifyStatus, "PASSED")
-                        .orderByDesc(ArcCertificate::getId))
-                .stream().map(item -> item.getCertName() + "（" + item.getCertType() + "）")
-                .collect(Collectors.toList()));
-        data.setEvents(eventMapper.selectList(Wrappers.<ArcEvent>lambdaQuery()
-                        .eq(ArcEvent::getStudentId, student.getId())
-                        .eq(ArcEvent::getVerifyStatus, "PASSED")
-                        .orderByDesc(ArcEvent::getId))
-                .stream().map(item -> item.getTitle() + "（" + item.getLevel() + "）")
-                .collect(Collectors.toList()));
+        // 证书/竞赛属于「学业发展」的明细；未勾选该模块时不得出现在导出结果里
+        if (selected.contains(SectionCodeEnum.ACADEMIC)) {
+            data.setCertificates(certificateMapper.selectList(Wrappers.<ArcCertificate>lambdaQuery()
+                            .eq(ArcCertificate::getStudentId, student.getId())
+                            .eq(ArcCertificate::getVerifyStatus, "PASSED")
+                            .orderByDesc(ArcCertificate::getId))
+                    .stream().map(item -> item.getCertName() + "（" + item.getCertType() + "）")
+                    .collect(Collectors.toList()));
+            data.setEvents(eventMapper.selectList(Wrappers.<ArcEvent>lambdaQuery()
+                            .eq(ArcEvent::getStudentId, student.getId())
+                            .eq(ArcEvent::getVerifyStatus, "PASSED")
+                            .orderByDesc(ArcEvent::getId))
+                    .stream().map(item -> item.getTitle() + "（" + item.getLevel() + "）")
+                    .collect(Collectors.toList()));
+        } else {
+            data.setCertificates(List.of());
+            data.setEvents(List.of());
+        }
         return data;
     }
 
@@ -324,13 +336,46 @@ public class ProfileExportServiceImpl implements ProfileExportService {
     // 内部方法
     // ------------------------------------------------------------------
 
-    private void requireAllApproved(Long studentId, String year) {
+    /**
+     * 解析导出模块。
+     *
+     * <p>空参数按「全部六个」处理，兼容旧前端；显式传入时只导出所选模块，
+     * 并统一按枚举顺序去重，保证工作表顺序稳定。支持逗号分隔与重复参数两种写法。</p>
+     */
+    private List<SectionCodeEnum> resolveSections(List<String> requested) {
+        if (requested == null || requested.isEmpty()) {
+            return List.of(SectionCodeEnum.values());
+        }
+        Set<SectionCodeEnum> selected = EnumSet.noneOf(SectionCodeEnum.class);
+        for (String raw : requested) {
+            if (TextUtils.isBlank(raw)) {
+                continue;
+            }
+            for (String part : raw.split(",")) {
+                String value = part.trim();
+                if (value.isEmpty()) {
+                    continue;
+                }
+                SectionCodeEnum section = SectionCodeEnum.tryFromCode(value);
+                if (section == null) {
+                    throw new BusinessException(ResultCode.PARAM_INVALID, "不支持的导出模块：" + value);
+                }
+                selected.add(section);
+            }
+        }
+        if (selected.isEmpty()) {
+            throw new BusinessException(ResultCode.PARAM_MISSING, "请至少选择一个导出模块");
+        }
+        return Arrays.stream(SectionCodeEnum.values()).filter(selected::contains).toList();
+    }
+
+    private void requireAllApproved(Long studentId, String year, List<SectionCodeEnum> selected) {
         List<ArcProfile> profiles = profileMapper.selectList(Wrappers.<ArcProfile>lambdaQuery()
                 .eq(ArcProfile::getStudentId, studentId)
                 .eq(ArcProfile::getAcademicYear, year));
         Map<String, String> statusBySection = profiles.stream().collect(Collectors.toMap(
                 ArcProfile::getSectionCode, ArcProfile::getStatus, (a, b) -> a));
-        for (SectionCodeEnum section : SectionCodeEnum.values()) {
+        for (SectionCodeEnum section : selected) {
             String status = statusBySection.get(section.name());
             if (!"APPROVED".equals(status) && !"LOCKED".equals(status)) {
                 throw new BusinessException(ResultCode.EXPORT_NOT_READY,
