@@ -6,6 +6,7 @@ import com.college.growth.ai.service.AiGuard;
 import com.college.growth.ai.service.AiPrompts;
 import com.college.growth.ai.service.AiService;
 import com.college.growth.ai.service.ResumeDataCollector;
+import com.college.growth.ai.service.ResumeDocxRenderer;
 import com.college.growth.ai.service.ResumeFacts;
 import com.college.growth.ai.vo.AiResumeVO;
 import com.college.growth.ai.vo.AiSummaryVO;
@@ -14,6 +15,7 @@ import com.college.growth.common.context.UserContext;
 import com.college.growth.common.exception.BusinessException;
 import com.college.growth.common.result.ResultCode;
 import com.college.growth.common.util.AcademicYearUtils;
+import com.college.growth.common.util.TextUtils;
 import com.college.growth.dashboard.service.DashboardService;
 import com.college.growth.dashboard.vo.DashboardOverviewVO;
 import java.time.LocalDateTime;
@@ -43,19 +45,47 @@ public class AiServiceImpl implements AiService {
 
     private final ResumeDataCollector resumeDataCollector;
 
+    private final ResumeDocxRenderer docxRenderer;
+
     private final DashboardService dashboardService;
 
     public AiServiceImpl(AiProperties properties, AiClient aiClient, AiGuard guard,
-                         ResumeDataCollector resumeDataCollector, DashboardService dashboardService) {
+                         ResumeDataCollector resumeDataCollector,
+                         ResumeDocxRenderer docxRenderer, DashboardService dashboardService) {
         this.properties = properties;
         this.aiClient = aiClient;
         this.guard = guard;
         this.resumeDataCollector = resumeDataCollector;
+        this.docxRenderer = docxRenderer;
         this.dashboardService = dashboardService;
     }
 
     @Override
     public AiResumeVO resume(String academicYear) {
+        ResumeGeneration generation = buildResume(academicYear);
+
+        AiResumeVO vo = new AiResumeVO();
+        vo.setStudentId(generation.studentId());
+        vo.setAcademicYear(generation.academicYear());
+        vo.setModel(properties.getModel());
+        vo.setCached(generation.generated().cached());
+        vo.setGeneratedAt(LocalDateTime.now().format(GENERATED_AT));
+        vo.setContent(generation.generated().content());
+        return vo;
+    }
+
+    @Override
+    public ResumeDocx resumeDocx(String academicYear) {
+        ResumeGeneration generation = buildResume(academicYear);
+        String studentNo = generation.facts().header().get("学号");
+        String suffix = TextUtils.isBlank(studentNo) ? String.valueOf(generation.studentId()) : studentNo.trim();
+        byte[] bytes = docxRenderer.render(generation.facts().header().get("姓名"),
+                generation.generated().content());
+        return new ResumeDocx(bytes, "resume-" + suffix + ".docx");
+    }
+
+    /** 简历生成共用流程：角色 → 配置 → 采集 → 提示词 → 缓存/配额/模型。 */
+    private ResumeGeneration buildResume(String academicYear) {
         CurrentUser user = UserContext.get();
         if (!user.isStudent() || user.userId() == null || user.userId() <= 0) {
             throw new BusinessException(ResultCode.PERMISSION_DENIED, "仅学生本人可生成个人简历");
@@ -72,15 +102,7 @@ public class AiServiceImpl implements AiService {
 
         AiPrompts.Prompt prompt = AiPrompts.resume(facts);
         Generated generated = generate(prompt, user.userId());
-
-        AiResumeVO vo = new AiResumeVO();
-        vo.setStudentId(user.userId());
-        vo.setAcademicYear(year);
-        vo.setModel(properties.getModel());
-        vo.setCached(generated.cached());
-        vo.setGeneratedAt(LocalDateTime.now().format(GENERATED_AT));
-        vo.setContent(generated.content());
-        return vo;
+        return new ResumeGeneration(user.userId(), year, facts, generated);
     }
 
     @Override
@@ -117,6 +139,10 @@ public class AiServiceImpl implements AiService {
 
     /** 一次生成结果：正文 + 是否来自缓存（命中时不占配额）。 */
     private record Generated(String content, boolean cached) {
+    }
+
+    /** 简历生成上下文：Word 导出要复用同一份事实与正文。 */
+    private record ResumeGeneration(Long studentId, String academicYear, ResumeFacts facts, Generated generated) {
     }
 
     /** 缓存优先，未命中才占配额并调用模型。 */

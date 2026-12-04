@@ -15,7 +15,9 @@ import static org.mockito.Mockito.when;
 import com.college.growth.ai.client.AiClient;
 import com.college.growth.ai.config.AiProperties;
 import com.college.growth.ai.service.AiGuard;
+import com.college.growth.ai.service.AiService;
 import com.college.growth.ai.service.ResumeDataCollector;
+import com.college.growth.ai.service.ResumeDocxRenderer;
 import com.college.growth.ai.service.ResumeFacts;
 import com.college.growth.ai.vo.AiResumeVO;
 import com.college.growth.ai.vo.AiSummaryVO;
@@ -59,6 +61,9 @@ class AiServiceImplTest {
     private ResumeDataCollector resumeDataCollector;
 
     @Mock
+    private ResumeDocxRenderer docxRenderer;
+
+    @Mock
     private DashboardService dashboardService;
 
     private AiProperties properties;
@@ -70,7 +75,8 @@ class AiServiceImplTest {
         properties = new AiProperties();
         properties.setEnabled(true);
         properties.setApiKey("test-key");
-        service = new AiServiceImpl(properties, aiClient, guard, resumeDataCollector, dashboardService);
+        service = new AiServiceImpl(properties, aiClient, guard, resumeDataCollector,
+                docxRenderer, dashboardService);
     }
 
     @AfterEach
@@ -110,6 +116,22 @@ class AiServiceImplTest {
         assertTrue(result.isCached());
         verify(aiClient, never()).complete(anyString(), anyString());
         verify(guard, never()).acquire(anyLong());
+    }
+
+    @Test
+    @DisplayName("导出简历 Word：复用缓存正文并生成 docx 文件名")
+    void resumeDocxGeneratesFile() {
+        UserContext.set(new CurrentUser(STUDENT_ID, UserRoleEnum.STU, false));
+        when(resumeDataCollector.collect(STUDENT_ID, YEAR)).thenReturn(facts());
+        when(guard.digest(anyString())).thenReturn("docx-key");
+        when(guard.cached("docx-key")).thenReturn("简历正文");
+        when(docxRenderer.render("李明", "简历正文")).thenReturn(new byte[]{1, 2, 3});
+
+        AiService.ResumeDocx file = service.resumeDocx(YEAR);
+
+        assertEquals("resume-2024010101.docx", file.fileName());
+        assertEquals(3, file.bytes().length);
+        verify(docxRenderer).render("李明", "简历正文");
     }
 
     @Test
@@ -183,7 +205,7 @@ class AiServiceImplTest {
     }
 
     private ResumeFacts facts() {
-        return new ResumeFacts(Map.of("姓名", "李明"),
+        return new ResumeFacts(Map.of("姓名", "李明", "学号", "2024010101"),
                 List.of(new ResumeFacts.FactSection("学业发展", List.of("短期学业目标：考研"))));
     }
 

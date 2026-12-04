@@ -5,6 +5,11 @@ import com.college.growth.ai.service.AiService;
 import com.college.growth.ai.vo.AiResumeVO;
 import com.college.growth.ai.vo.AiSummaryVO;
 import com.college.growth.common.result.Result;
+import java.nio.charset.StandardCharsets;
+import org.springframework.http.ContentDisposition;
+import org.springframework.http.HttpHeaders;
+import org.springframework.http.MediaType;
+import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RequestParam;
@@ -24,6 +29,9 @@ import org.springframework.web.bind.annotation.RestController;
 @RequestMapping(AiConstants.API_BASE_PATH)
 public class AiController {
 
+    private static final MediaType DOCX = MediaType.parseMediaType(
+            "application/vnd.openxmlformats-officedocument.wordprocessingml.document");
+
     private final AiService aiService;
 
     public AiController(AiService aiService) {
@@ -34,6 +42,18 @@ public class AiController {
     @GetMapping("/resume")
     public Result<AiResumeVO> resume(@RequestParam(required = false) String academicYear) {
         return Result.success(aiService.resume(academicYear));
+    }
+
+    /** 学生生成本人简历并下载 Word 文档。 */
+    @GetMapping("/resume/docx")
+    public ResponseEntity<byte[]> resumeDocx(@RequestParam(required = false) String academicYear) {
+        AiService.ResumeDocx file = aiService.resumeDocx(academicYear);
+        ContentDisposition disposition = ContentDisposition.attachment()
+                .filename(file.fileName(), StandardCharsets.UTF_8).build();
+        return ResponseEntity.ok()
+                .header(HttpHeaders.CONTENT_DISPOSITION, disposition.toString())
+                .contentType(DOCX)
+                .body(file.bytes());
     }
 
     /** 辅导员 / 查阅员 / 持授权管理员生成范围内现状总结。 */

@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import { ref } from 'vue'
 import PageHeader from '@/components/PageHeader.vue'
-import { generateResume, type AiResume } from '@/api/ai'
+import { downloadResumeDocx, generateResume, type AiResume } from '@/api/ai'
 import { isApiError } from '@/api/http'
 import { DEMO_ACADEMIC_YEAR, currentAcademicYear } from '@/sectionMeta'
 
@@ -21,11 +21,16 @@ const resume = ref<AiResume | null>(null)
 const loading = ref(false)
 const error = ref('')
 const errorCode = ref('')
+const exporting = ref(false)
+const exportError = ref('')
+const exportErrorCode = ref('')
 
 async function generate(): Promise<void> {
   loading.value = true
   error.value = ''
   errorCode.value = ''
+  exportError.value = ''
+  exportErrorCode.value = ''
   try {
     resume.value = await generateResume(academicYear.value)
   } catch (e) {
@@ -41,14 +46,34 @@ async function generate(): Promise<void> {
   }
 }
 
+/** 导出 Word：服务端复用同一条生成链路，命中缓存时不会重复调用模型。 */
+async function exportWord(): Promise<void> {
+  if (exporting.value) {
+    return
+  }
+  exporting.value = true
+  exportError.value = ''
+  exportErrorCode.value = ''
+  try {
+    await downloadResumeDocx(academicYear.value)
+  } catch (e) {
+    if (isApiError(e)) {
+      exportError.value = e.message
+      exportErrorCode.value = e.code
+    } else {
+      exportError.value = '导出失败，请稍后重试'
+    }
+  } finally {
+    exporting.value = false
+  }
+}
+
 function onYearChange(): void {
   resume.value = null
   error.value = ''
   errorCode.value = ''
-}
-
-function printResume(): void {
-  window.print()
+  exportError.value = ''
+  exportErrorCode.value = ''
 }
 </script>
 
@@ -56,7 +81,7 @@ function printResume(): void {
   <section class="resume">
     <PageHeader
       title="我的简历"
-      desc="依据本人成长档案生成简历草稿。AI 只改写已填写内容，不会补造经历；投递前请逐条核对。"
+      desc="依据本人成长档案生成简历草稿，可导出 Word 文档继续编辑。AI 只改写已填写内容，不会补造经历；投递前请逐条核对。"
     />
 
     <div class="resume__toolbar">
@@ -69,10 +94,14 @@ function printResume(): void {
       <button type="button" class="resume__generate" :disabled="loading" @click="generate">
         {{ loading ? '生成中…（约 10–30 秒）' : resume ? '重新生成' : '生成简历' }}
       </button>
-      <button type="button" class="resume__print" :disabled="!resume" @click="printResume">
-        打印 / 导出 PDF
+      <button type="button" class="resume__export" :disabled="exporting" @click="exportWord">
+        {{ exporting ? '导出中…' : '导出 Word 文档' }}
       </button>
     </div>
+
+    <p v-if="exportError" class="resume__error">
+      {{ exportError }}<span v-if="exportErrorCode" class="resume__code">{{ exportErrorCode }}</span>
+    </p>
 
     <p v-if="error" class="resume__error">
       {{ error }}<span v-if="errorCode" class="resume__code">{{ errorCode }}</span>
@@ -90,7 +119,7 @@ function printResume(): void {
         <span v-if="resume.cached" class="resume__cached">缓存结果（档案未变）</span>
       </header>
       <pre class="resume__content">{{ resume.content }}</pre>
-      <p class="resume__note">本页由 AI 依据档案生成，仅供草稿参考；对外投递前请核对事实并补充联系方式。</p>
+      <p class="resume__note">本页由 AI 依据档案生成，仅供草稿参考；对外投递前请核对事实并补充联系方式。可导出 Word 文档继续编辑。</p>
     </article>
 
     <div v-else class="resume__empty">
@@ -134,7 +163,7 @@ function printResume(): void {
 }
 
 .resume__generate,
-.resume__print {
+.resume__export {
   padding: 8px 16px;
   border: 1px solid var(--color-primary);
   border-radius: 6px;
@@ -151,17 +180,17 @@ function printResume(): void {
   background: var(--color-primary-dark);
 }
 
-.resume__print {
+.resume__export {
   background: #fff;
   color: var(--color-primary);
 }
 
-.resume__print:hover:not(:disabled) {
+.resume__export:hover:not(:disabled) {
   background: #eff6ff;
 }
 
 .resume__generate:disabled,
-.resume__print:disabled {
+.resume__export:disabled {
   opacity: 0.6;
   cursor: not-allowed;
 }
@@ -243,34 +272,5 @@ function printResume(): void {
 
 .resume__empty-hint {
   font-size: 12.5px;
-}
-
-/* 打印时只留简历正文：隐藏固定菜单、顶栏与操作区，去掉纸张边框 */
-@media print {
-  :global(.topbar),
-  :global(.side) {
-    display: none;
-  }
-
-  :global(.app__main) {
-    margin: 0;
-    padding: 0;
-  }
-
-  .resume {
-    max-width: none;
-  }
-
-  .resume__toolbar,
-  .resume__error,
-  .resume__hint {
-    display: none;
-  }
-
-  .resume__paper {
-    padding: 0;
-    border: none;
-    box-shadow: none;
-  }
 }
 </style>

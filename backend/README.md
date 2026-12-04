@@ -232,6 +232,7 @@ DRAFT（草稿） → SUBMITTED（已提交） → APPROVED（已通过） → L
 | POST | `/completion/refresh?studentId=&academicYear=` | 手动重算；省略 `studentId` 即整学年（仅持授权管理员） |
 | GET | `/dashboard/overview?academicYear=&classCode=` | 首页进度聚合 |
 | GET | `/ai/resume?academicYear=` | 学生本人简历（AI，仅 STU；未启用返回 `EC-50301`） |
+| GET | `/ai/resume/docx?academicYear=` | 学生本人简历 Word 下载（复用生成与缓存） |
 | GET | `/ai/summary?academicYear=&classCode=` | 学院/班级现状总结（AI；COU/VIEWER/持授权 ADMIN） |
 | GET | `/students/options?classCode=&keyword=` | 数据范围内可选学生 |
 | GET | `/ledger/classes` | 台账班级列表与进度 |
