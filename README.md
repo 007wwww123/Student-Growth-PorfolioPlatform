@@ -46,7 +46,7 @@
 四点需要说明：
 
 - **浏览器只与 `/api` 通信**，不直连数据库。后端 `context-path` 就是 `/api`，前端开发代理原样转发，不做路径重写。
-- **`openapi.yaml` 是唯一契约**，字段名、错误码、分页、鉴权头都写在这里，共 105 条路径。契约一改，前端 mock 与后端 DTO 必须同步。
+- **`openapi.yaml` 是唯一契约**，字段名、错误码、分页、鉴权头都写在这里，共 110 条路径。契约一改，前端 mock 与后端 DTO 必须同步。
 - **Redis 已在用**：登出时把令牌 `jti` 写入吊销名单（TTL 为剩余有效期）；Redis 不可用时放行不阻断业务，令牌最多活到自然过期。
 - **MinIO 容器已编排但后端尚未接入**：附件当前落本地私有目录（`FILE_DIR`），MinIO 预留给后续备份/对象存储演练。
 
@@ -61,7 +61,7 @@ Student-Growth-PorfolioPlatform/
 │   ├── src/
 │   │   ├── main/java/com/college/growth/   # 业务模块 + 平台公共层（见第五节）
 │   │   ├── main/resources/                 # application.yml、Flyway 迁移、建表脚本、Mapper XML
-│   │   └── test/java/                      # 50 个测试类
+│   │   └── test/java/                      # 58 个测试类
 │   ├── Dockerfile
 │   └── README.md            # 后端说明：职责、分层、接口、配置、命令
 ├── frontend/                # 前端（独立 npm 工程）
@@ -81,9 +81,9 @@ Student-Growth-PorfolioPlatform/
 
 | 位置 | 内容 | 详细说明 |
 |---|---|---|
-| `backend/` | 后端代码（366 个主代码类、32 个 Controller、50 个测试类） | [backend/README.md](backend/README.md) |
-| `frontend/` | 前端代码（28 条路由、109 项 mock 断言） | [frontend/README.md](frontend/README.md) |
-| `openapi.yaml` | 接口契约（105 条路径） | 用编辑器或 Swagger 系工具打开 |
+| `backend/` | 后端代码（382 个主代码类、33 个 Controller、58 个测试类） | [backend/README.md](backend/README.md) |
+| `frontend/` | 前端代码（29 条路由、112 项 mock 断言） | [frontend/README.md](frontend/README.md) |
+| `openapi.yaml` | 接口契约（110 条路径） | 用编辑器或 Swagger 系工具打开 |
 | `scripts/` | 契约对齐、Flyway 基线、压测与安全冒烟 | 见「七、构建与验证」 |
 
 这样划分的原因：两端各有独立的构建系统与依赖清单（Maven / npm），把后端构建文件放在根目录会让「根目录」既是项目根又是后端工程根，IDE 导入和 `mvn` 执行的位置都容易搞混。分开后，一个人只需打开自己那一端的目录或构建文件。
@@ -212,7 +212,7 @@ docker compose up -d --build
 |---|---|
 | `mvn -q compile` | 仅编译 |
 | `mvn spring-boot:run` | 启动服务（默认 8080） |
-| `mvn test` | 单元测试：55 个测试类、363 条用例（2 条跳过） |
+| `mvn test` | 单元测试：58 个测试类、369 条用例（2 条跳过） |
 | `mvn clean package` | 编译 + 测试 + 打包，产物 `target/student-growth-platform.jar` |
 
 ### 前端
@@ -256,7 +256,7 @@ docker compose up -d --build
 | 导出与附件 | **已完成**：单人档案 Excel（24 小时下载）、班级汇总 Excel（敏感列二次确认）、附件上传下载（10MB，图片/PDF） |
 | 过程留痕与运营 | **已完成**：变更记录与申诉、审计/登录日志、站内通知、数据字典、临时授权、班级台账、首页看板 |
 | AI 生成（可选） | **已完成（默认关闭）**：学生简历、学院/班级现状总结；服务端脱敏、每日限额与结果缓存，密钥只走环境变量 |
-| 契约与 mock | **已完成**：`openapi.yaml` 109 条路径；mock 112 项断言、菜单 8 项断言全部通过 |
+| 契约与 mock | **已完成**：`openapi.yaml` 110 条路径；mock 112 项断言、菜单 8 项断言全部通过 |
 | 数据库 | **已完成**：Flyway V1–V12，31 张业务表，六板块 51 个字段 |
 | 上线工程 | **部分完成**：五容器 compose、CI 四作业、权限/安全/压测脚本与数据核对脚本已就位；完整安全扫描、MinIO 备份恢复演练、三方 UAT 签字未完成 |
 
