@@ -1566,6 +1566,48 @@ paths:
               schema:
                 $ref: '#/components/schemas/VoidResponse'
 
+  /ai/resume/docx:
+    get:
+      tags: [AI 生成]
+      operationId: downloadAiResumeDocx
+      summary: 导出学生本人简历 Word（.docx）
+      description: |
+        与 `GET /ai/resume` 共用同一条生成与缓存链路，返回 Word 附件而不是 JSON；
+        命中缓存时不重复调用模型、不占配额。文件名取自学号，如 `resume-2024010101.docx`。
+
+        权限与数据口径同简历接口：仅 `STU`、只导出本人；未启用 `EC-50301`，
+        上游失败 `EC-50302`，配额用尽 `EC-42901`，内容为空 `EC-50201`。
+      parameters:
+        - $ref: '#/components/parameters/AcademicYearQuery'
+      responses:
+        '200':
+          description: Word 文档（.docx）
+          content:
+            application/vnd.openxmlformats-officedocument.wordprocessingml.document:
+              schema:
+                type: string
+                format: binary
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '429':
+          description: 当日配额用尽，`code` 为 `EC-42901`
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/VoidResponse'
+        '500':
+          $ref: '#/components/responses/InternalError'
+        '503':
+          description: AI 未启用（`EC-50301`）或上游不可用（`EC-50302`）
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/VoidResponse'
+
   /ai/summary:
     get:
       tags: [AI 生成]

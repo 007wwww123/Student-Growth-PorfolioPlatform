@@ -1,4 +1,4 @@
-import { request } from './http'
+import http, { request } from './http'
 
 /**
  * AI 生成接口。
@@ -47,6 +47,51 @@ export function generateResume(academicYear?: string): Promise<AiResume> {
     params,
     timeout: AI_TIMEOUT_MS,
   })
+}
+
+const DOCX_TYPE = 'application/vnd.openxmlformats-officedocument.wordprocessingml.document'
+
+/**
+ * 下载简历 Word 文档。
+ *
+ * <p>与预览共用同一条生成链路：服务端命中缓存时不再重复调用模型，
+ * 前端只负责按二进制下载，文件名优先取响应头里的 Content-Disposition。</p>
+ */
+export async function downloadResumeDocx(academicYear?: string): Promise<void> {
+  const params: Record<string, string> = {}
+  if (academicYear) {
+    params.academicYear = academicYear
+  }
+  const response = await http.get('/ai/resume/docx', {
+    params,
+    responseType: 'blob',
+    timeout: AI_TIMEOUT_MS,
+  })
+  const blob = new Blob([response.data], { type: DOCX_TYPE })
+  const header = response.headers?.['content-disposition']
+  const fileName = typeof header === 'string' ? parseFileName(header) : null
+  const link = document.createElement('a')
+  const url = URL.createObjectURL(blob)
+  link.href = url
+  link.download = fileName ?? 'resume.docx'
+  document.body.appendChild(link)
+  link.click()
+  document.body.removeChild(link)
+  URL.revokeObjectURL(url)
+}
+
+/** 解析 `filename*=UTF-8''...` 与普通 `filename="..."` 两种写法。 */
+function parseFileName(disposition: string): string | null {
+  const utf8 = /filename\*=UTF-8''([^;]+)/i.exec(disposition)
+  if (utf8?.[1]) {
+    try {
+      return decodeURIComponent(utf8[1])
+    } catch {
+      return utf8[1]
+    }
+  }
+  const plain = /filename="?([^";]+)"?/i.exec(disposition)
+  return plain?.[1] ?? null
 }
 
 /** 辅导员 / 查阅员 / 持授权管理员生成范围内现状总结。 */
