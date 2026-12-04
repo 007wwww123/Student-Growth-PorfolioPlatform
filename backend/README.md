@@ -318,7 +318,7 @@ DRAFT（草稿） → SUBMITTED（已提交） → APPROVED（已通过） → L
 | 系统管理位 | `sys_user.sys_admin` | 是否出现「系统管理」菜单、能否调用系统管理接口（`CurrentUser.canManageSystem()`） | 任何业务数据范围与字段级权限 |
 | 最高权限 | `sys_user.super_admin` | 能否授予/收回系统管理位、转交最高权限（`CurrentUser.canGrantAdmin()`） | 同上 |
 
-- 历史 `ADMIN` 账号在 `V12` 迁移时自动获得两个位，改造前后行为一致；
+- 历史 `ADMIN` 账号在 `V12` 迁移时自动获得系统管理位；最高权限全系统唯一，迁移只把它留给「启用账号里 id 最小的管理员」（通常就是 `admin`），其余管理员的最高权限需要由他转交；
 - 两个位不写进 JWT：`JwtAuthFilter` 每请求回表读取，授权/收回/转交同时递增目标账号 `token_version`，旧令牌下一次请求即 `EC-40101`；
 - 授权类接口（`PUT /account/users/{id}/sys-admin`、`PUT /account/super-admin/transfer`）只认最高权限，其他人返回 `EC-40304`；
 - `PermissionService` 为持位者叠加的只有 `org:*` / `account:*` / `config:*` / `import:*` / `audit:*` / `grant:temp:*` / `archive:profile:unlock` 等系统维护类权限点，业务数据权限不在其中。

@@ -18,8 +18,11 @@
 --   另记 sys_admin_granted_by / sys_admin_granted_at，账号管理页要能看出
 --   「谁被授予、谁授的、什么时候授的」。
 --
--- 兼容：历史 role='ADMIN' 的账号在建列的同一次执行里自动升为两位持有者，
---       改造前后行为完全一致，不要求改密码。
+-- 兼容：历史 role='ADMIN' 的账号在建列的同一次执行里自动升位，改造前后行为完全
+--       一致，不要求改密码。但「最高权限全系统唯一」是硬约束，所以只把其中
+--       **一个**（启用账号里 id 最小的，通常就是种子账号 admin）升为最高权限，
+--       其余只拿系统管理位。多个管理员的环境需要时由持最高权限的人逐个转交，
+--       绝不能让迁移脚本自己造出两个最高权限。
 --
 -- 幂等：MySQL 8.0 的 ALTER TABLE 不支持 ADD COLUMN IF NOT EXISTS，这里先查
 --       information_schema 再拼动态 SQL；历史 ADMIN 升位挂在「首次建列」的
@@ -76,10 +79,17 @@ PREPARE stmt FROM @ddl;
 EXECUTE stmt;
 DEALLOCATE PREPARE stmt;
 
--- 历史管理员自动升为两位持有者：改造前它们就是唯一的系统管理入口。
+-- 历史管理员自动升位：改造前它们就是唯一的系统管理入口。
 -- 只在 sys_admin 列刚建出来时执行一次；之后重复跑本脚本不会重新打开被收回的位。
+-- 最高权限只给一个：优先「启用账号里 id 最小的」，全停用时退化为 id 最小的那个。
+SET @bootstrap_id := (SELECT id FROM sys_user
+                      WHERE role = 'ADMIN' AND status = 1
+                      ORDER BY id ASC LIMIT 1);
+SET @bootstrap_id := COALESCE(@bootstrap_id,
+                              (SELECT id FROM sys_user WHERE role = 'ADMIN' ORDER BY id ASC LIMIT 1));
 SET @ddl := IF(@sys_admin_added = 1,
-               'UPDATE sys_user SET sys_admin = 1, super_admin = 1 WHERE role = ''ADMIN''',
+               CONCAT('UPDATE sys_user SET sys_admin = 1, super_admin = IF(id = ',
+                      IFNULL(@bootstrap_id, 0), ', 1, 0) WHERE role = ''ADMIN'''),
                'SELECT ''历史 ADMIN 已升位，跳过'' AS note');
 PREPARE stmt FROM @ddl;
 EXECUTE stmt;
