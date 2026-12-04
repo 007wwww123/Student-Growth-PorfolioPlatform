@@ -24,7 +24,6 @@ public enum ResultCode {
     FIELD_NOT_EDITABLE("EC-40301", 403, "该字段由学校维护，无法修改"),
     DATA_SCOPE_DENIED("EC-40302", 403, "无权访问该学生档案"),
     PERMISSION_DENIED("EC-40303", 403, "当前角色无权执行该操作"),
-    SENSITIVE_EXPORT_DENIED("EC-40304", 403, "敏感列导出需审批通过且在有效期内"),
     /** 首次登录未改密：除改密、/auth/me、登出外一律拒绝。 */
     PASSWORD_CHANGE_REQUIRED("EC-40305", 403, "请先修改初始密码"),
 

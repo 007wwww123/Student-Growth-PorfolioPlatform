@@ -81,7 +81,7 @@ frontend/
 │   │   ├── import.ts          # 学生导入
 │   │   ├── records.ts         # 学业成果与导入
 │   │   ├── export.ts          # 单人档案 Excel 导出
-│   │   ├── classExport.ts     # 班级 Excel 与敏感列审批
+│   │   ├── classExport.ts     # 班级 Excel 导出
 │   │   ├── files.ts           # 附件
 │   │   ├── changes.ts         # 变更记录与申诉
 │   │   ├── audit.ts           # 审计 / 登录日志
@@ -154,7 +154,7 @@ frontend/
 | `/changes` | `changes` | `ChangeLogView.vue` | STU / COU / ADMIN | 变更记录与申诉 |
 | `/enroll` | `enroll` | `EnrollView.vue` | COU | 批量建档 |
 | `/archive` | `archive` | `ArchiveView.vue` | COU | 毕业归档 |
-| `/class-export` | `class-export` | `admin/ClassExportView.vue` | COU / ADMIN | 班级汇总 Excel 与敏感列审批 |
+| `/class-export` | `class-export` | `admin/ClassExportView.vue` | COU | 班级汇总 Excel（敏感列导出前二次确认） |
 | `/admin/permissions` | `admin-permissions` | `admin/PermissionView.vue` | ADMIN | 字段权限配置 |
 | `/admin/fields` | `admin-fields` | `admin/FieldDefView.vue` | ADMIN | 字段定义 |
 | `/admin/import` | `admin-import` | `admin/StudentImportView.vue` | COU / ADMIN | 学生导入 |
@@ -175,8 +175,8 @@ frontend/
 |---|---|
 | 学生 | 档案板块 ×6 + 变更记录（7 项） |
 | 辅导员 | 总览 + 六板块 + 审核（审核工作台 / 班级台账 / 变更记录）+ 档案管理（批量建档 / 毕业归档 / 学生导入 / 班级导出），共 14 项 |
-| 管理员（`tempGrant=true`） | 总览 + 六板块 + 审核（审核工作台 / 变更记录）+ 系统管理 ×11（含台账），共 20 项 |
-| 管理员（`tempGrant=false`） | 仅系统管理 ×11 |
+| 管理员（`tempGrant=true`） | 总览 + 六板块 + 审核（审核工作台 / 变更记录）+ 系统管理 ×10（含台账），共 19 项 |
+| 管理员（`tempGrant=false`） | 仅系统管理 ×10 |
 
 无授权管理员默认没有业务数据权限：看板、待审列表、台账返回 `EC-40302`，板块详情只回空视图，因此菜单里不出现这些入口；路由守卫同步拦截手输 URL，统一送到 `/admin/permissions`。字段权限、组织、账号等系统管理能力不接触档案内容，无授权也保留。
 

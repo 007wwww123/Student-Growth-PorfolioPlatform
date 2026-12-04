@@ -14,12 +14,12 @@ public class SysApproval {
     @TableId(type = IdType.AUTO)
     private Long id;
 
-    /** TEMP_GRANT / EXPORT_SENSITIVE / APPEAL / UNFREEZE */
+    /** TEMP_GRANT / APPEAL / UNFREEZE（EXPORT_SENSITIVE 为历史类型，已停用） */
     private String approvalType;
 
     private Long applicantId;
 
-    /** 关联学生（申诉/敏感导出）。 */
+    /** 关联学生（申诉/解冻）。 */
     private Long studentId;
 
     /** 关联业务 ID（如 change_id）。 */

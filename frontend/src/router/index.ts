@@ -67,7 +67,7 @@ const router = createRouter({
       path: '/class-export',
       name: 'class-export',
       component: () => import('@/views/admin/ClassExportView.vue'),
-      meta: { title: '班级导出', roles: ['COU', 'ADMIN'] },
+      meta: { title: '班级导出', roles: ['COU'] },
     },
     {
       path: '/changes',

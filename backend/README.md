@@ -33,7 +33,7 @@
 | 构建 | Maven，单模块 | 3.9+ |
 | 辅助 | Lombok、spring-boot-starter-test | — |
 
-产物：`target/student-growth-platform.jar`。代码规模：368 个主代码类（含 32 个 Controller）、50 个测试类（323 条用例，2 条跳过）。
+产物：`target/student-growth-platform.jar`。代码规模：366 个主代码类（含 32 个 Controller）、50 个测试类（323 条用例，2 条跳过）。
 
 ## 三、目录结构
 
@@ -144,7 +144,7 @@ HTTP 请求
 | `GlobalExceptionHandler` | 参数类 400、未登录 401、字段校验 422、状态冲突 409、未捕获异常 500，字段校验附 `details` |
 | `TraceIdFilter` | 每请求生成 32 位 traceId，写入 MDC 与 `X-Trace-Id` 响应头 |
 | `JwtAuthFilter` | 校验 Bearer 令牌并把身份注入 `UserContext`，白名单仅 `/auth/login`、`/actuator`、`/error` |
-| `@RequirePermission` | 按 `sys_permission` 权限点拦截（`permission/support`），36 条权限点按角色授权 |
+| `@RequirePermission` | 按 `sys_permission` 权限点拦截（`permission/support`），35 条权限点按角色授权 |
 | `IdCardCrypto` | 身份证 AES-256-GCM 加密 + SHA-256 哈希，密钥取 `ID_CARD_KEY`，启动时幂等迁移存量 |
 | `MybatisPlusConfig` | 分页插件 + `BlockAttackInnerInterceptor`，阻断全表 update / delete |
 | `JacksonConfig` | 固定东八区，日期按字符串输出，时间为带偏移的 ISO-8601 |
@@ -183,7 +183,7 @@ DRAFT（草稿） → SUBMITTED（已提交） → APPROVED（已通过） → L
 
 ## 六、模块与接口
 
-接口统一以 `/api` 为前缀（`server.servlet.context-path`）。下表给出每个模块的代表性路径，请求体、响应体与错误码的完整定义以 [openapi.yaml](../openapi.yaml)（107 条路径）为准。
+接口统一以 `/api` 为前缀（`server.servlet.context-path`）。下表给出每个模块的代表性路径，请求体、响应体与错误码的完整定义以 [openapi.yaml](../openapi.yaml)（105 条路径）为准。
 
 ### 6.1 板块通用接口
 
@@ -264,7 +264,7 @@ DRAFT（草稿） → SUBMITTED（已提交） → APPROVED（已通过） → L
 | GET/POST/PUT/DELETE | `/academic/records/{studentId}`、`/certificates`、`/events` | 学业成果维护与认定 |
 | POST | `/export/profiles/{studentId}` | 创建单人档案 Excel 导出任务 |
 | GET | `/export/tasks/{id}` \| `/tasks/{id}/download` | 任务状态与 24 小时下载 |
-| POST/GET | `/export/class`、`/export/class/approvals` | 班级汇总 Excel 与敏感列审批 |
+| POST | `/export/class` | 班级汇总 Excel（敏感列页面二次确认） |
 | GET | `/files/{id}` \| `/files/{id}/download` | 附件查看与下载 |
 
 ### 6.5 留痕与运营
@@ -410,7 +410,7 @@ docker compose up -d mysql redis minio
 | `12` | 板块四至六共 23 个字段定义 |
 | `13` | 生活心理字段口径对齐 |
 | `14` | 导师谈话记录子表 `arc_mentor_note` |
-| `15` | 36 条权限点与角色授权 |
+| `15` | 35 条权限点与角色授权（敏感导出审批已由 `39` 移除） |
 | `16` | 组织架构（学院/专业/班级） |
 | `17` | 学生导入任务表 |
 | `18` / `19` | 学业成果子表与导入权限 |
@@ -419,7 +419,7 @@ docker compose up -d mysql redis minio
 | `22` | 身份证加密列 |
 | `23` | 临时授权申请/审批 |
 | `24` | 变更记录申诉 |
-| `25` | 班级 Excel 敏感列审批 |
+| `25` | 班级 Excel 导出任务（敏感列审批已停用） |
 | `26` | 数据字典 |
 | `27` | 站内通知 |
 | `28` | 归档解冻审批 + 导师更正字段 |
@@ -433,6 +433,7 @@ docker compose up -d mysql redis minio
 | `36` | 学生资助填报与六板块原表对齐（`V8`） |
 | `37` | 生活心理重大事件改为学生申请（`V9`） |
 | `38` | 单人档案导出改 Excel：权限码更名、清理 PDF 水印配置（`V10`） |
+| `39` | 移除敏感列导出审批权限点（`V11`） |
 
 ```bash
 # 单条执行（必须带 utf8mb4，否则中文 COMMENT 会失败）
@@ -454,7 +455,7 @@ mysql -uroot -proot --default-character-set=utf8mb4 student_growth -e \
 > **存量库升级**：老库没有 `arc_field_def.source_field` 列，先跑 `05`，再跑 `06`/`07`。`01` 只对全新库生效（`CREATE TABLE IF NOT EXISTS`）。
 > 权限配置上线后，`03` / `10` / `12` 重跑只更新字段元数据，**不会覆盖** `editable_roles`；`10` 只负责板块二/三，`12` 只负责板块四至六，两边不重叠。
 > **必须带 `--default-character-set=utf8mb4`**：中文 Windows 的 mysql 客户端默认 `gbk`，而脚本是 UTF-8，不指定时中文 COMMENT 转换失败会导致整条 `CREATE TABLE` 被跳过（现象是「执行成功但表没建出来」）。
-> **Flyway 优先**：上面的手工命令只在排障或逐条核对时使用。新增结构变更时追加新的 `V11__xxx.sql`，**不要改已发布的 V1–V10**（校验和会变）；`db/sql/` 下的原始脚本保持与迁移内容一致，便于对照。
+> **Flyway 优先**：上面的手工命令只在排障或逐条核对时使用。新增结构变更时追加新的 `V12__xxx.sql`，**不要改已发布的 V1–V11**（校验和会变）；`db/sql/` 下的原始脚本保持与迁移内容一致，便于对照。
 
 **已知版本差异**
 
