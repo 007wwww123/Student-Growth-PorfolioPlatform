@@ -84,7 +84,7 @@ class UnfreezeServiceTest {
     @Test
     @DisplayName("approve unlocks six sections and notifies student")
     void approveUnlocks() {
-        UserContext.set(new CurrentUser(9003L, UserRoleEnum.ADMIN, false));
+        UserContext.set(new CurrentUser(9003L, UserRoleEnum.ADMIN, false, true, false));
         SysApproval approval = new SysApproval();
         approval.setId(5L);
         approval.setApprovalType("UNFREEZE");

@@ -83,6 +83,26 @@ const spoofed = await call(`/review/tasks?academicYear=${YEAR}`, {
 })
 check('伪造身份请求头无效', spoofed.status === 401, `status=${spoofed.status} code=${spoofed.body.code}`)
 
+// 系统管理位：随会话信息下发，前端只据此渲染「系统管理」菜单与授权按钮
+const stuMe = await call('/auth/me', { headers: STU_1001 })
+check(
+  '学生无管理位：sysAdmin=false，角色仍是 STU',
+  stuMe.status === 200 && stuMe.body.data.sysAdmin === false && stuMe.body.data.superAdmin === false,
+  `sysAdmin=${stuMe.body.data?.sysAdmin} superAdmin=${stuMe.body.data?.superAdmin} role=${stuMe.body.data?.role}`,
+)
+const adminNoBit = await call('/auth/me', { headers: ADMIN })
+check(
+  '管理员持管理位但非最高权限：sysAdmin=true、superAdmin=false',
+  adminNoBit.status === 200 && adminNoBit.body.data.sysAdmin === true && adminNoBit.body.data.superAdmin === false,
+  `sysAdmin=${adminNoBit.body.data?.sysAdmin} superAdmin=${adminNoBit.body.data?.superAdmin}`,
+)
+const adminMe = await call('/auth/me', { headers: ADMIN_GRANT })
+check(
+  '最高权限持有者：sysAdmin 与 superAdmin 均为 true',
+  adminMe.status === 200 && adminMe.body.data.sysAdmin === true && adminMe.body.data.superAdmin === true,
+  `sysAdmin=${adminMe.body.data?.sysAdmin} superAdmin=${adminMe.body.data?.superAdmin}`,
+)
+
 // 学业成绩轨迹：按入学年补齐四学年八学期，已有排名原位回填、缺失留空
 const eightTerms = semesterRanks(2024, [{
   id: 1,

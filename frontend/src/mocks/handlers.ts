@@ -129,6 +129,9 @@ function userPayload(who: MockIdentity) {
     roleLabel: roleLabelOf(who.role),
     studentId: who.studentId,
     tempGrant: who.tempGrant,
+    // 与真实后端一致：两个能力位随 /auth/me 返回，前端据此渲染系统管理菜单
+    sysAdmin: who.sysAdmin,
+    superAdmin: who.superAdmin,
     // mock 账号不走首次强制改密；真实后端的该标记由 sys_user.must_change_password 决定
     mustChangePassword: false,
   }

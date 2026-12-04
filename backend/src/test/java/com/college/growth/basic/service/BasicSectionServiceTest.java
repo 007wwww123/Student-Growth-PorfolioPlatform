@@ -171,6 +171,41 @@ class BasicSectionServiceTest {
         verify(fieldDefService, never()).listActive(anyString());
     }
 
+    /**
+     * 核心不变量：系统管理位只加系统能力，不改档案编辑权限。
+     *
+     * <p>学生持位后仍然是学生：自己的板块照常写，不会被「管理员不得编辑内容」
+     * 误拦（那条例外只对基础角色 ADMIN 生效）。</p>
+     */
+    @Test
+    @DisplayName("学生持系统管理位：仍按 STU 权限写本人档案，不被当成管理员拦截")
+    void saveAllowsStudentHoldingSysAdminOnOwnProfile() {
+        UserContext.set(new CurrentUser(STUDENT_ID, UserRoleEnum.STU, false, true, false));
+        when(fieldDefService.listActive(BasicConstants.SECTION_CODE)).thenReturn(List.of(nameDef()));
+        when(profileMapper.selectOne(any())).thenReturn(profile(ProfileStatusEnum.DRAFT));
+        when(itemMapper.selectList(any())).thenReturn(List.of());
+        when(profileMapper.updateById(any(ArcProfile.class))).thenReturn(1);
+
+        service.save(STUDENT_ID, dto(Map.of("name", "林清和")));
+
+        verify(itemMapper).insert(any(ArcProfileItem.class));
+    }
+
+    /** 同一个持位学生，学校维护的只读字段依旧不可改：能力位不放大字段级权限。 */
+    @Test
+    @DisplayName("学生持系统管理位：学校维护字段仍只读（EC-40301）")
+    void saveRejectsSchoolMaintainedFieldForStudentHoldingSysAdmin() {
+        UserContext.set(new CurrentUser(STUDENT_ID, UserRoleEnum.STU, false, true, false));
+        when(fieldDefService.listActive(BasicConstants.SECTION_CODE)).thenReturn(List.of(studentNoDef()));
+        when(profileMapper.selectOne(any())).thenReturn(profile(ProfileStatusEnum.DRAFT));
+
+        BusinessException ex = assertThrows(BusinessException.class,
+                () -> service.save(STUDENT_ID, dto(Map.of("studentNo", "2023010101"))));
+
+        assertEquals(ResultCode.FIELD_NOT_EDITABLE, ex.getResultCode());
+        assertEquals("basic.studentNo", ex.getDetails().get(0).getField());
+    }
+
     @Test
     @DisplayName("保存：姓名配置为仅老师后，学生保存被拒（EC-40301）")
     void saveHonorsTeacherOnlyPermission() {

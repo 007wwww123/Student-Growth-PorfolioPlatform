@@ -82,6 +82,8 @@ info:
     | `EC-40301` | 403 | 字段由学校维护，不可修改 | 置灰该字段 |
     | `EC-40302` | 403 | 无权访问该学生档案 | 提示无权限 |
     | `EC-40303` | 403 | 当前角色无权执行该操作（如非管理员配置权限、管理员编辑档案内容） | 提示无权限 |
+    | `EC-40304` | 403 | 仅最高权限持有者可授予/收回/转交管理位 | 提示找持最高权限的人转交 |
+    | `EC-40305` | 403 | 首次登录未改密 | 跳转改密页 |
     | `EC-40401` | 404 | 请求的资源不存在（多为前端调用了后端尚未发布的接口） | 先核对前后端版本，不要按「服务故障」重试 |
     | `EC-40501` | 405 | 请求方法不被支持 | 检查请求方法 |
     | `EC-40902` | 409 | 当前状态不允许该操作 | 刷新详情后重试 |
@@ -128,6 +130,25 @@ info:
     判定本班，`ADMIN` 默认无业务数据权限，需 `sys_user.temp_grant = 1` 才可读取（`EC-40302`），
     `VIEWER`（查阅员，教务处 / 学院领导）可只读访问**全院学生**档案并导出单人 Excel，
     但不能新增、编辑、删除或触发任何数据改动（写请求返回 `EC-40303`）。
+
+    ## 七之一、系统管理位与最高权限
+
+    角色之上还有两个可授予的布尔位，与角色正交。它们**只决定系统能力**，
+    不改任何字段级可见/可编辑与数据范围：
+
+    | 概念 | 存储 | 含义 | 判定 |
+    |---|---|---|---|
+    | 基础角色 `role` | `sys_user.role` | `STU/COU/ADMIN/VIEWER` | 业务数据范围与字段权限，语义不变 |
+    | 系统管理位 `sys_admin` | `sys_user.sys_admin` | 可授予、可收回 | 进入「系统管理」菜单、调用系统管理接口 |
+    | 最高权限 `super_admin` | `sys_user.super_admin` | 全系统唯一，可转交 | 授予/收回 `sys_admin`、转交最高权限 |
+
+    - `super_admin` 必须同时持 `sys_admin`；任意时刻至多一个 `super_admin`。
+    - 被授予者不能授予/收回他人，也不能转交最高权限（`EC-40304`）。
+    - 两个位都**不写进 JWT 载荷**：每个请求按 `sys_user` 当前值判定，收回当轮请求即生效；
+      授予/收回/转交会递增目标账号 `token_version`，旧令牌下一次请求返回 `EC-40101`。
+    - 授权、收回、转交全部写 `sys_audit_log`（`BIZ_ACCOUNT` + `ASSIGN/REVOKE/TRANSFER`）。
+    - 交接完成后由持最高权限的人把自己转交给真正的维护者，再停用引导账号 `admin`；
+      唯一持有者忘记密码时用 `db/sql/41_break_glass_super_admin.sql` 自救。
 
     ## 八、审核
 
@@ -3312,6 +3333,70 @@ paths:
               schema:
                 $ref: '#/components/schemas/ObjectResponse'
 
+  /account/users/{id}/sys-admin:
+    put:
+      tags: [系统管理]
+      operationId: grantSysAdmin
+      summary: 授予/收回系统管理位（仅最高权限持有者，`EC-40304`）
+      description: |
+        在基础角色之上叠加/收回「系统管理位」。授予后对方可以进入「系统管理」菜单，
+        但**不改变**他能看到的档案范围：学生持位后依旧只能读写自己的档案。
+
+        * 调用者不是最高权限持有者 → `EC-40304`；
+        * 目标账号不存在或已停用 → `EC-40402` / `EC-40902`；
+        * 目标持最高权限时不能直接收回系统管理位，必须先转交（`EC-40902`）；
+        * 授予/收回都会让目标账号的 `token_version + 1`，旧令牌下一次请求即 401。
+      parameters:
+        - { name: id, in: path, required: true, schema: { type: integer, format: int64 } }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [enabled]
+              properties:
+                enabled: { type: boolean, description: 'true=授予，false=收回' }
+      responses:
+        '200':
+          description: 操作成功
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/VoidResponse'
+        '403':
+          description: 非最高权限持有者（EC-40304）
+
+  /account/super-admin/transfer:
+    put:
+      tags: [系统管理]
+      operationId: transferSuperAdmin
+      summary: 转交最高权限（仅最高权限持有者）
+      description: |
+        同一事务内完成：原持有人 `sys_admin` 与 `super_admin` 清零、接收方两个位打开，
+        双方 `token_version` 各 +1。全系统任意时刻至多一个 `super_admin`；
+        不能转交给自己或已停用账号。
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [targetUserId]
+              properties:
+                targetUserId: { type: integer, format: int64 }
+      responses:
+        '200':
+          description: 转交成功（双方旧令牌均失效）
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/VoidResponse'
+        '403':
+          description: 非最高权限持有者（EC-40304）
+        '409':
+          description: 目标账号已停用（EC-40902）
+
 components:
   securitySchemes:
     bearerAuth:
@@ -3536,7 +3621,7 @@ components:
       description: |
         当前登录用户。只含前端渲染所需信息：`role` 决定菜单与按钮，
         `studentId` 决定学生端读哪一份档案。手机号、身份证等业务字段仍走板块接口并按权限脱敏。
-      required: [userId, username, displayName, role, roleLabel, tempGrant]
+      required: [userId, username, displayName, role, roleLabel, tempGrant, sysAdmin, superAdmin]
       properties:
         userId:
           type: integer
@@ -3573,6 +3658,19 @@ components:
         mustChangePassword:
           type: boolean
           description: 首次登录未改密时为 `true`，前端应把用户锁在改密页
+          example: false
+        sysAdmin:
+          type: boolean
+          description: |
+            是否持系统管理位：决定是否出现「系统管理」菜单、能否调用系统管理接口。
+            只加系统能力，**不改变**档案读取/编辑范围（学生持位后仍只能读写自己的档案）。
+            服务端每个请求从数据库重新读取，收回当轮即生效。
+          example: false
+        superAdmin:
+          type: boolean
+          description: |
+            是否持最高权限：账号管理页出现「授予/收回系统管理」「转交最高权限」操作。
+            全系统唯一，必须同时持 `sysAdmin`；只有它能操作授权类接口。
           example: false
 
     LoginDTO:

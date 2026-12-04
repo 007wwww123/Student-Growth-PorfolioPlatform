@@ -5,7 +5,6 @@ import com.college.growth.auth.entity.SysUser;
 import com.college.growth.auth.mapper.SysUserMapper;
 import com.college.growth.common.context.CurrentUser;
 import com.college.growth.common.context.UserContext;
-import com.college.growth.common.enums.UserRoleEnum;
 import com.college.growth.common.exception.BusinessException;
 import com.college.growth.common.log.service.AuditLogService;
 import com.college.growth.common.result.ResultCode;
@@ -229,8 +228,8 @@ public class TempGrantServiceImpl implements TempGrantService {
 
     private CurrentUser requireAdmin() {
         CurrentUser user = UserContext.get();
-        if (user == null || user.role() != UserRoleEnum.ADMIN) {
-            throw new BusinessException(ResultCode.PERMISSION_DENIED, "仅管理员可申请/审批临时授权");
+        if (user == null || !user.canManageSystem()) {
+            throw new BusinessException(ResultCode.PERMISSION_DENIED, "仅持系统管理位者可申请/审批临时授权");
         }
         return user;
     }

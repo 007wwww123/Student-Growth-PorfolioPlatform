@@ -534,6 +534,10 @@ interface MockAccount {
   displayName: string
   studentId?: number
   tempGrant: boolean
+  /** 系统管理位：只决定「系统管理」菜单，不改档案权限（与后端一致） */
+  sysAdmin?: boolean
+  /** 最高权限：全系统唯一，可授予/收回/转交 */
+  superAdmin?: boolean
 }
 
 const ACCOUNTS: MockAccount[] = [
@@ -544,8 +548,8 @@ const ACCOUNTS: MockAccount[] = [
   { username: 'cou9001', password: 'Passw0rd!', userId: 9001, role: 'COU', displayName: '辅导员·软件', tempGrant: false },
   { username: 'cou9002', password: 'Passw0rd!', userId: 9002, role: 'COU', displayName: '辅导员·电子', tempGrant: false },
   { username: 'viewer9001', password: 'Passw0rd!', userId: 9007, role: 'VIEWER', displayName: '教务处·查阅员', tempGrant: false },
-  { username: 'admin', password: 'Passw0rd!', userId: 9003, role: 'ADMIN', displayName: '系统管理员', tempGrant: true },
-  { username: 'admin0', password: 'Passw0rd!', userId: 9004, role: 'ADMIN', displayName: '管理员·无授权', tempGrant: false },
+  { username: 'admin', password: 'Passw0rd!', userId: 9003, role: 'ADMIN', displayName: '系统管理员', tempGrant: true, sysAdmin: true, superAdmin: true },
+  { username: 'admin0', password: 'Passw0rd!', userId: 9004, role: 'ADMIN', displayName: '管理员·无授权', tempGrant: false, sysAdmin: true },
 ]
 
 const ROLE_LABELS: Record<UserRole, string> = {
@@ -572,6 +576,8 @@ export interface MockIdentity {
   displayName: string
   username: string
   studentId?: number
+  sysAdmin: boolean
+  superAdmin: boolean
 }
 
 /** 登录成功后用于伪造令牌：mock.<userId>.<role>.<grant>。 */
@@ -609,6 +615,8 @@ function toIdentity(account: MockAccount): MockIdentity {
     displayName: account.displayName,
     username: account.username,
     studentId: account.studentId,
+    sysAdmin: account.sysAdmin === true,
+    superAdmin: account.superAdmin === true,
   }
 }
 

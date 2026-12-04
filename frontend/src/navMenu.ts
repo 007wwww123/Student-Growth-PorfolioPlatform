@@ -242,32 +242,108 @@ export function isStaff(role: UserRole | undefined): boolean {
 }
 
 /**
- * 按角色返回左侧菜单分组。
+ * 「系统管理」组的内容：与改造前管理员那一组逐项一致。
  *
- * <p>学生只有六大板块；教师与管理员多「总览」（数据可视化入口）与审核工作台；
+ * <p>班级台账只在持临时授权时出现（无授权点进去必然 403，不能留死链）；
+ * 无授权时该位置换成「变更记录」，与改造前的顺序保持一致。</p>
+ */
+function systemItems(tempGrant: boolean): NavItem[] {
+  return [
+    PERMISSION_ITEM,
+    FIELD_DEF_ITEM,
+    IMPORT_ITEM,
+    ORG_ITEM,
+    ACCOUNT_ITEM,
+    TEMP_GRANT_ITEM,
+    AUDIT_ITEM,
+    tempGrant ? LEDGER_ITEM : CHANGE_ITEM,
+    DICT_ITEM,
+    UNFREEZE_ITEM,
+  ]
+}
+
+/**
+ * 去掉与已有分组重复的入口。
+ *
+ * <p>系统管理组是为「叠加」而设计的：学生持位后自己的板块组里已有变更记录，
+ * 辅导员持位后「档案管理」组里已有学生导入。同一路径出现两次会让侧边栏出现
+ * 两个同时高亮的项（check:nav 也会断言路径唯一），因此按路径去重，
+ * 保留先出现的那一项。</p>
+ */
+function withoutDuplicatedPaths(existing: NavGroup[], items: NavItem[]): NavItem[] {
+  const used = new Set(existing.flatMap((group) => group.items.map((item) => item.to)))
+  return items.filter((item) => !used.has(item.to))
+}
+
+/**
+ * 按角色与能力位返回左侧菜单分组。
+ *
+ * <p>学生只有六大板块；辅导员多「总览」（数据可视化入口）与审核工作台；
  * 查阅员（教务处 / 学院领导）多「总览」「全院学生」与六大板块，全部为只读入口。
+ * 管理员的业务入口只有总览与审核——左侧不列六大板块（见下文）。
  * 顶部栏不区分角色，因此不在这个模型里。</p>
  *
- * <p><b>口径（已与产品确认，勿按"bug"改回）</b>：教师/管理员为 <b>总览 + 六大模块 + 审核工作台</b>
+ * <p><b>口径（已与产品确认，勿按"bug"改回）</b>：辅导员为 <b>总览 + 六大模块 + 审核工作台</b>
  * ——审核入口不能省：删掉后辅导员没有任何可点路径进入
  * /review（页面仍在，只是摸不到），因此保留审核项。若将来产品坚持 7 项，应同时给出另一个入口
  * （例如挂到总览页），不要只删这一行。班级台账对辅导员挂在「审核」分组，
  * 从台账发现待审再跳审核；对持授权管理员挂在「系统管理」分组，与业务写入口保持距离。</p>
  *
- * <p>管理员在此之上多一项「权限配置」（字段级编辑权限），属于系统管理能力；
- * 该页不含任何档案内容，管理员仍不能借它修改学生数据。</p>
+ * <p><b>系统管理位（{@code sysAdmin}）是可叠加的能力位</b>：它不改基础角色的
+ * 业务菜单，只在末尾追加「系统管理」组。学生持位后是「六大板块 + 变更记录 + 系统管理」，
+ * 不会冒出总览、审核工作台、批量建档、毕业归档、班级导出；辅导员持位后是
+ * 「现有辅导员菜单 + 系统管理」。没有这个位的人，返回值与改造前逐字节一致。</p>
  *
- * <p><b>管理员按「临时授权」而非「角色」收敛菜单</b>：管理员默认无业务数据权限，
+ * <p><b>管理员菜单不含「六大板块」入口</b>：管理员的职责是配系统与审流程，不写档案内容；
+ * 需要只读查看学生档案时走「审核工作台」的详情或直接访问板块页。这里只去掉侧边栏的
+ * 六个入口，板块路由、页面与评审详情跳转都不动，手输 URL 照常可用。</p>
+ *
+ * <p><b>管理员按「临时授权」而非「角色」收敛业务菜单</b>：管理员默认无业务数据权限，
  * 无授权时看板、待审列表与台账返回 EC-40302、板块详情只回空视图，
  * 这些入口点进去必然被拒。因此只有持授权（{@code tempGrant}）时才出现
- * 总览、六大板块、审核工作台与班级台账；无授权时只留系统管理，
+ * 总览、审核工作台与班级台账；无授权时只留系统管理，
  * 避免菜单里多项是死路。</p>
  */
-export function navGroupsOf(role: UserRole | undefined, tempGrant = false): NavGroup[] {
-  if (role === 'ADMIN' && !tempGrant) {
-    // 无业务数据权限：总览/板块/审核都会 403 或空视图，菜单里不出现；
-    // 系统管理（字段权限、组织架构、账号管理）不接触档案内容，保留。
-    return [{ key: 'system', title: '系统管理', items: [PERMISSION_ITEM, FIELD_DEF_ITEM, IMPORT_ITEM, ORG_ITEM, ACCOUNT_ITEM, TEMP_GRANT_ITEM, AUDIT_ITEM, CHANGE_ITEM, DICT_ITEM, UNFREEZE_ITEM] }]
+export function navGroupsOf(
+  role: UserRole | undefined,
+  tempGrant = false,
+  sysAdmin = false,
+): NavGroup[] {
+  const base = baseGroupsOf(role, tempGrant, sysAdmin)
+  if (!sysAdmin || role === 'ADMIN') {
+    return base
+  }
+  // 非管理员持位：在现有菜单末尾追加系统管理组，去掉与前面重复的入口
+  const items = withoutDuplicatedPaths(base, systemItems(false))
+  return items.length > 0 ? [...base, { key: 'system', title: '系统管理', items }] : base
+}
+
+function baseGroupsOf(
+  role: UserRole | undefined,
+  tempGrant: boolean,
+  sysAdmin: boolean,
+): NavGroup[] {
+  if (role === 'ADMIN') {
+    const items = systemItems(tempGrant)
+    if (sysAdmin) {
+      return tempGrant
+        ? [
+            { key: 'overview', items: [OVERVIEW_ITEM] },
+            { key: 'review', title: '审核', items: [REVIEW_ITEM, CHANGE_ITEM] },
+            { key: 'system', title: '系统管理', items },
+          ]
+        : [{ key: 'system', title: '系统管理', items }]
+    }
+    // 管理位已被收回的管理员：没有任何可用页面（业务数据要临时授权、系统页面要管理位），
+    // 菜单留空，路由守卫会把人送到 /forbidden，而不是给一串必然 403 的入口。
+    if (!tempGrant) {
+      return []
+    }
+    // 只剩临时授权的只读浏览能力：看板与审核，不含任何系统管理入口
+    return [
+      { key: 'overview', items: [OVERVIEW_ITEM] },
+      { key: 'review', title: '审核', items: [REVIEW_ITEM, CHANGE_ITEM] },
+    ]
   }
   if (role === 'VIEWER') {
     // 查阅员与教师端同一套布局：总览 + 全院学生 + 六大板块。
@@ -280,8 +356,8 @@ export function navGroupsOf(role: UserRole | undefined, tempGrant = false): NavG
     ]
   }
   if (isStaff(role)) {
-    // 台账对辅导员挂在「审核」组（发现待办 → 进审核），对管理员挂在「系统管理」组：
-    // 管理员默认无业务数据权限，不能与辅导员的审核入口混在一起，否则无授权时仍会看到业务数据入口。
+    // 台账对辅导员挂在「审核」组（发现待办 → 进审核）：它属于业务数据视图，
+    // 持位只增加系统能力，不改业务菜单。
     const reviewItems: NavItem[] =
       role === 'COU' ? [REVIEW_ITEM, LEDGER_ITEM, CHANGE_ITEM] : [REVIEW_ITEM, CHANGE_ITEM]
     const groups: NavGroup[] = [
@@ -292,11 +368,6 @@ export function navGroupsOf(role: UserRole | undefined, tempGrant = false): NavG
     // 档案管理只有辅导员有写权限；管理员保持只读，不出现建档/归档入口
     if (role === 'COU') {
       groups.push({ key: 'manage', title: '档案管理', items: [ENROLL_ITEM, ARCHIVE_ITEM, IMPORT_ITEM, CLASS_EXPORT_ITEM] })
-    }
-    // 字段权限、组织架构、账号管理是管理员专属；辅导员不出现，路由守卫也会拦截。
-    // 持授权的管理员这里才出现台账（系统管理组），无授权时整组不含业务数据入口。
-    if (role === 'ADMIN') {
-      groups.push({ key: 'system', title: '系统管理', items: [PERMISSION_ITEM, FIELD_DEF_ITEM, IMPORT_ITEM, ORG_ITEM, ACCOUNT_ITEM, TEMP_GRANT_ITEM, AUDIT_ITEM, LEDGER_ITEM, DICT_ITEM, UNFREEZE_ITEM] })
     }
     return groups
   }

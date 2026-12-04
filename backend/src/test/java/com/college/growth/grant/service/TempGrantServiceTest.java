@@ -56,7 +56,7 @@ class TempGrantServiceTest {
     @BeforeEach
     void setUp() {
         service = new TempGrantServiceImpl(approvalMapper, userMapper, auditLogService, new ObjectMapper());
-        UserContext.set(new CurrentUser(9004L, UserRoleEnum.ADMIN, false));
+        UserContext.set(new CurrentUser(9004L, UserRoleEnum.ADMIN, false, true, false));
     }
 
     @AfterEach
@@ -99,7 +99,7 @@ class TempGrantServiceTest {
     @Test
     @DisplayName("approver grants expiry and flips user flag")
     void approve() {
-        UserContext.set(new CurrentUser(9005L, UserRoleEnum.ADMIN, false));
+        UserContext.set(new CurrentUser(9005L, UserRoleEnum.ADMIN, false, true, false));
         when(approvalMapper.selectById(11L)).thenReturn(pending(9004L));
 
         TempGrantVO vo = service.approve(11L, "ok");

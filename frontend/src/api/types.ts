@@ -65,6 +65,14 @@ export interface SessionUser {
   tempGrant: boolean
   /** 首次登录未改密：为 true 时只能访问改密页 */
   mustChangePassword?: boolean
+  /**
+   * 是否持系统管理位：只决定「系统管理」菜单与系统管理接口，不改变档案编辑权限。
+   *
+   * <p>学生持位后仍然是学生：只能改自己的档案，读全院/审核/台账依旧被拒。</p>
+   */
+  sysAdmin?: boolean
+  /** 是否持最高权限：账号管理页的授予/收回/转交按钮只给这类账号显示。 */
+  superAdmin?: boolean
 }
 
 /** 登录结果，对应后端 LoginVO。 */

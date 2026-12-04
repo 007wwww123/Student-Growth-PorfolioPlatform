@@ -114,6 +114,9 @@ public class AuditLogService {
     /** 动作：撤销。 */
     public static final String ACTION_REVOKE = "REVOKE";
 
+    /** 动作：转交（最高权限在两个人之间转移，双方各记一条）。 */
+    public static final String ACTION_TRANSFER = "TRANSFER";
+
     /** 动作：到期。 */
     public static final String ACTION_EXPIRE = "EXPIRE";
 

@@ -86,7 +86,7 @@ backend/
 │   │   │   └── ledger/                          # 班级台账
 │   │   └── resources/
 │   │       ├── application.yml                  # 端口、数据源、Redis、JWT、Flyway、导出
-│   │       ├── db/migration/                    # Flyway V1–V10
+│   │       ├── db/migration/                    # Flyway V1–V12
 │   │       ├── db/sql/                          # 原始建表与种子脚本 01 → 32（手工初始化用）
 │   │       └── mapper/
 │   │           ├── dashboard/                   # 看板聚合 SQL
@@ -252,6 +252,8 @@ DRAFT（草稿） → SUBMITTED（已提交） → APPROVED（已通过） → L
 | PUT | `/account/users/{id}/status` \| `/{id}/role` | 停用/启用、角色分配 |
 | POST | `/account/users/{id}/reset-password` | 重置密码 |
 | POST | `/account/batch-open` | 按班批量开通（初始密码身份证后六位） |
+| PUT | `/account/users/{id}/sys-admin` | 授予/收回系统管理位（仅最高权限，`EC-40304`） |
+| PUT | `/account/super-admin/transfer` | 转交最高权限（仅最高权限，双方令牌失效） |
 
 ### 6.4 导入、导出与文件
 
@@ -307,6 +309,19 @@ DRAFT（草稿） → SUBMITTED（已提交） → APPROVED（已通过） → L
 | `STU` | 只能读写本人档案（`studentId` 取自令牌） |
 | `COU` | 按 `org_class.counselor_user_id` 判定本班 |
 | `ADMIN` | 默认无业务数据权限，`sys_user.temp_grant = 1` 或持有效临时授权才可只读（否则 `EC-40302`） |
+| `VIEWER` | 全院只读，写请求一律 `EC-40303` |
+
+角色之上还有两个**可授予的布尔位**，与数据范围正交：
+
+| 位 | 列 | 决定 | 不决定 |
+|---|---|---|---|
+| 系统管理位 | `sys_user.sys_admin` | 是否出现「系统管理」菜单、能否调用系统管理接口（`CurrentUser.canManageSystem()`） | 任何业务数据范围与字段级权限 |
+| 最高权限 | `sys_user.super_admin` | 能否授予/收回系统管理位、转交最高权限（`CurrentUser.canGrantAdmin()`） | 同上 |
+
+- 历史 `ADMIN` 账号在 `V12` 迁移时自动获得系统管理位；最高权限全系统唯一，迁移只把它留给「启用账号里 id 最小的管理员」（通常就是 `admin`），其余管理员的最高权限需要由他转交；
+- 两个位不写进 JWT：`JwtAuthFilter` 每请求回表读取，授权/收回/转交同时递增目标账号 `token_version`，旧令牌下一次请求即 `EC-40101`；
+- 授权类接口（`PUT /account/users/{id}/sys-admin`、`PUT /account/super-admin/transfer`）只认最高权限，其他人返回 `EC-40304`；
+- `PermissionService` 为持位者叠加的只有 `org:*` / `account:*` / `config:*` / `import:*` / `audit:*` / `grant:temp:*` / `archive:profile:unlock` 等系统维护类权限点，业务数据权限不在其中。
 
 演示账号由 `09_insert_user_seed.sql` 写入，密码统一 `Passw0rd!`：
 
@@ -316,8 +331,8 @@ DRAFT（草稿） → SUBMITTED（已提交） → APPROVED（已通过） → L
 | `2024010102` / `2024010201` / `2024010301` | STU | 王芳 / 陈晨 / 赵敏，分别关联 1002–1004 |
 | `2024010103`–`2024010410` | STU | 33 号脚本新增的 36 名学生（1005–1040），密码同上 |
 | `cou9001` / `cou9002` / `cou9003` | COU | 辅导员，分别带软件 2401/2402、电子 2401、软件 2403 |
-| `admin` | ADMIN | 持临时授权（`temp_grant=1`），可读业务数据 |
-| `admin0` | ADMIN | 无业务授权，用于验证 `EC-40302`；权限配置不要求临时授权 |
+| `admin` | ADMIN | 持临时授权（`temp_grant=1`），可读业务数据；`V12` 后同时持系统管理位与最高权限 |
+| `admin0` | ADMIN | 无业务授权，用于验证 `EC-40302`；权限配置不要求临时授权；`V12` 后持系统管理位、不持最高权限 |
 
 令牌默认 8 小时有效，可通过 `JWT_TTL_HOURS` 调整；签名密钥取 `JWT_SECRET`，**生产必须覆盖**，`application.yml` 里的默认值仅供本地联调。密码摘要算法与迭代次数变更后老账号需重置密码（无平滑迁移）。
 
@@ -434,6 +449,8 @@ docker compose up -d mysql redis minio
 | `37` | 生活心理重大事件改为学生申请（`V9`） |
 | `38` | 单人档案导出改 Excel：权限码更名、清理 PDF 水印配置（`V10`） |
 | `39` | 移除敏感列导出审批权限点（`V11`） |
+| `40` | 系统管理位与最高权限两列 + 历史 ADMIN 升位（`V12`） |
+| `41` | 最高权限持有者自救（重置密码/解锁，运维手工执行，不参与 Flyway） |
 
 ```bash
 # 单条执行（必须带 utf8mb4，否则中文 COMMENT 会失败）
@@ -455,7 +472,7 @@ mysql -uroot -proot --default-character-set=utf8mb4 student_growth -e \
 > **存量库升级**：老库没有 `arc_field_def.source_field` 列，先跑 `05`，再跑 `06`/`07`。`01` 只对全新库生效（`CREATE TABLE IF NOT EXISTS`）。
 > 权限配置上线后，`03` / `10` / `12` 重跑只更新字段元数据，**不会覆盖** `editable_roles`；`10` 只负责板块二/三，`12` 只负责板块四至六，两边不重叠。
 > **必须带 `--default-character-set=utf8mb4`**：中文 Windows 的 mysql 客户端默认 `gbk`，而脚本是 UTF-8，不指定时中文 COMMENT 转换失败会导致整条 `CREATE TABLE` 被跳过（现象是「执行成功但表没建出来」）。
-> **Flyway 优先**：上面的手工命令只在排障或逐条核对时使用。新增结构变更时追加新的 `V12__xxx.sql`，**不要改已发布的 V1–V11**（校验和会变）；`db/sql/` 下的原始脚本保持与迁移内容一致，便于对照。
+> **Flyway 优先**：上面的手工命令只在排障或逐条核对时使用。新增结构变更时追加新的 `V13__xxx.sql`，**不要改已发布的 V1–V12**（校验和会变）；`db/sql/` 下的原始脚本保持与迁移内容一致，便于对照。
 
 **已知版本差异**
 
