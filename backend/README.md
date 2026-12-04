@@ -29,11 +29,11 @@
 | 驱动 | MySQL Connector/J | 随 Boot 管理 |
 | 数据库 | MySQL，字符集 `utf8mb4`，排序 `utf8mb4_0900_ai_ci` | 8.0.32+ |
 | 缓存 | Redis（令牌吊销名单） | 7.x |
-| 导出 | Apache POI（Excel）、PDFBox（PDF） | 随 Boot 管理 |
+| 导出 | Apache POI（Excel） | 随 Boot 管理 |
 | 构建 | Maven，单模块 | 3.9+ |
 | 辅助 | Lombok、spring-boot-starter-test | — |
 
-产物：`target/student-growth-platform.jar`。代码规模：365 个主代码类（含 32 个 Controller）、47 个测试类（297 条用例，2 条跳过）。
+产物：`target/student-growth-platform.jar`。代码规模：368 个主代码类（含 32 个 Controller）、50 个测试类（323 条用例，2 条跳过）。
 
 ## 三、目录结构
 
@@ -76,7 +76,7 @@ backend/
 │   │   │   ├── account/                         # 账号生命周期
 │   │   │   ├── student/                         # 学生下拉
 │   │   │   ├── importer/                        # 学生 xlsx 导入
-│   │   │   ├── export/                          # 单人 PDF 与班级 Excel
+│   │   │   ├── export/                          # 单人档案 Excel 与班级 Excel
 │   │   │   ├── file/                            # 附件元数据与本地私有存储
 │   │   │   ├── change/                          # 变更记录与申诉
 │   │   │   ├── audit/                           # 审计日志与登录日志
@@ -86,13 +86,13 @@ backend/
 │   │   │   └── ledger/                          # 班级台账
 │   │   └── resources/
 │   │       ├── application.yml                  # 端口、数据源、Redis、JWT、Flyway、导出
-│   │       ├── db/migration/                    # Flyway V1–V5
+│   │       ├── db/migration/                    # Flyway V1–V10
 │   │       ├── db/sql/                          # 原始建表与种子脚本 01 → 32（手工初始化用）
 │   │       └── mapper/
 │   │           ├── dashboard/                   # 看板聚合 SQL
 │   │           ├── ledger/                      # 台账分页 SQL
 │   │           └── review/                      # 待审列表 SQL
-│   └── test/java/com/college/growth/            # 47 个测试类，覆盖板块、审核、权限、导入导出等
+│   └── test/java/com/college/growth/            # 50 个测试类，覆盖板块、审核、权限、导入导出等
 └── README.md
 ```
 
@@ -262,7 +262,7 @@ DRAFT（草稿） → SUBMITTED（已提交） → APPROVED（已通过） → L
 | GET | `/admin/import/tasks` \| `/tasks/{id}/receipt` | 导入任务与错误回执 |
 | GET | `/academic/records/import/ranks/template` 等 | 成绩/证书导入模板、预览、执行、回执 |
 | GET/POST/PUT/DELETE | `/academic/records/{studentId}`、`/certificates`、`/events` | 学业成果维护与认定 |
-| POST | `/export/profiles/{studentId}` | 创建单人 PDF 导出任务 |
+| POST | `/export/profiles/{studentId}` | 创建单人档案 Excel 导出任务 |
 | GET | `/export/tasks/{id}` \| `/tasks/{id}/download` | 任务状态与 24 小时下载 |
 | POST/GET | `/export/class`、`/export/class/approvals` | 班级汇总 Excel 与敏感列审批 |
 | GET | `/files/{id}` \| `/files/{id}/download` | 附件查看与下载 |
@@ -361,8 +361,7 @@ DRAFT（草稿） → SUBMITTED（已提交） → APPROVED（已通过） → L
 | `JWT_TTL_HOURS` | `8` | 令牌有效期（小时），同时决定吊销名单的 TTL 上限 |
 | `ID_CARD_KEY` | 开发用固定密钥 | 身份证 AES-256-GCM 密钥，base64 编码的 32 字节；**生产必须覆盖**，否则重启后无法解密历史数据 |
 | `FILE_DIR` | 空（系统临时目录） | 附件私有存储目录，`growth.file.dir` |
-| `EXPORT_DIR` | 空（系统临时目录） | PDF / Excel 导出落盘目录 |
-| `EXPORT_FONT_PATH` | `fonts/NotoSansSC-Regular.ttf` | PDF 中文字体路径；仓库自带，容器内为 `/fonts/NotoSansSC-Regular.ttf` |
+| `EXPORT_DIR` | 空（系统临时目录） | 单人/班级 Excel 导出落盘目录 |
 | `LOG_LEVEL_APP` | `info` | 业务包日志级别；排查时用 `debug` 临时打开 |
 | `COMPLETION_REFRESH_ENABLED` | `true` | 完成标记定时补偿开关；多实例部署时可只在一台上开启 |
 | `COMPLETION_REFRESH_CRON` | `0 30 3 * * ?` | 补偿任务执行时间，Spring 6 段 cron |
@@ -415,7 +414,7 @@ docker compose up -d mysql redis minio
 | `16` | 组织架构（学院/专业/班级） |
 | `17` | 学生导入任务表 |
 | `18` / `19` | 学业成果子表与导入权限 |
-| `20` | 单人档案 PDF 导出任务表 |
+| `20` | 单人档案导出任务表（现用于 Excel） |
 | `21` | 登录日志表 |
 | `22` | 身份证加密列 |
 | `23` | 临时授权申请/审批 |
@@ -429,6 +428,11 @@ docker compose up -d mysql redis minio
 | `31` | 登录会话补列 |
 | `32` | 清理残留待确认标记 |
 | `33` | 演示数据补齐：4 班 / 40 生 / 3 辅导员（对应 Flyway `V5`） |
+| `34` | 查阅员只读角色（`V6`） |
+| `35` | 基本信息身份证改为可选（`V7`） |
+| `36` | 学生资助填报与六板块原表对齐（`V8`） |
+| `37` | 生活心理重大事件改为学生申请（`V9`） |
+| `38` | 单人档案导出改 Excel：权限码更名、清理 PDF 水印配置（`V10`） |
 
 ```bash
 # 单条执行（必须带 utf8mb4，否则中文 COMMENT 会失败）
@@ -450,7 +454,7 @@ mysql -uroot -proot --default-character-set=utf8mb4 student_growth -e \
 > **存量库升级**：老库没有 `arc_field_def.source_field` 列，先跑 `05`，再跑 `06`/`07`。`01` 只对全新库生效（`CREATE TABLE IF NOT EXISTS`）。
 > 权限配置上线后，`03` / `10` / `12` 重跑只更新字段元数据，**不会覆盖** `editable_roles`；`10` 只负责板块二/三，`12` 只负责板块四至六，两边不重叠。
 > **必须带 `--default-character-set=utf8mb4`**：中文 Windows 的 mysql 客户端默认 `gbk`，而脚本是 UTF-8，不指定时中文 COMMENT 转换失败会导致整条 `CREATE TABLE` 被跳过（现象是「执行成功但表没建出来」）。
-> **Flyway 优先**：上面的手工命令只在排障或逐条核对时使用。新增结构变更时追加新的 `V6__xxx.sql`，**不要改已发布的 V1–V5**（校验和会变）；`db/sql/` 下的原始脚本保持与迁移内容一致，便于对照。
+> **Flyway 优先**：上面的手工命令只在排障或逐条核对时使用。新增结构变更时追加新的 `V11__xxx.sql`，**不要改已发布的 V1–V10**（校验和会变）；`db/sql/` 下的原始脚本保持与迁移内容一致，便于对照。
 
 **已知版本差异**
 
@@ -479,7 +483,7 @@ mysql -uroot -proot --default-character-set=utf8mb4 student_growth -e \
 |---|---|
 | `mvn -q compile` | 仅编译，快速验证改动 |
 | `mvn spring-boot:run` | 启动服务（默认 8080） |
-| `mvn test` | 运行单元测试（47 个测试类 / 297 条用例） |
+| `mvn test` | 运行单元测试（50 个测试类 / 323 条用例） |
 | `mvn clean package` | 编译 + 测试 + 打包 |
 | `java -jar target/student-growth-platform.jar` | 运行打包产物 |
 

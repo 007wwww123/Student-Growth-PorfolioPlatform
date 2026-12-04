@@ -31,8 +31,8 @@ import com.college.growth.auth.mapper.SysUserMapper;
 import com.college.growth.export.entity.SysExportTask;
 import com.college.growth.export.mapper.SysExportTaskMapper;
 import com.college.growth.export.service.ProfileExportData;
+import com.college.growth.export.service.ProfileExcelRenderer;
 import com.college.growth.export.service.ProfileExportService;
-import com.college.growth.export.service.ProfilePdfRenderer;
 import com.college.growth.export.vo.ExportTaskVO;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import java.io.File;
@@ -51,12 +51,12 @@ import org.springframework.beans.factory.annotation.Value;
 import org.springframework.stereotype.Service;
 
 /**
- * 单人档案 PDF 导出实现。
+ * 单人档案 Excel 导出实现。
  *
  * <p>同步生成：任务创建后立即渲染落盘，状态置 SUCCESS；下载有效期为 24 小时。
  * 学生导出要求六板块全部 APPROVED/LOCKED，辅导员可在任意状态导出。</p>
  *
- * <p>渲染内容不含身份证号、导师内部备注、学生不可见的重大事件备忘，
+ * <p>导出内容不含身份证号、导师内部备注、学生不可见的重大事件备忘，
  * 避免在导出文件中保留内部/高敏字段（7.5 安全禁止项）。</p>
  */
 @Service
@@ -64,7 +64,7 @@ public class ProfileExportServiceImpl implements ProfileExportService {
 
     private static final Logger log = LoggerFactory.getLogger(ProfileExportServiceImpl.class);
 
-    private static final String TASK_PROFILE_PDF = "PROFILE_PDF";
+    private static final String TASK_PROFILE_EXCEL = "PROFILE_EXCEL";
 
     private static final DateTimeFormatter TIME = DateTimeFormatter.ofPattern("yyyy-MM-dd HH:mm:ss");
 
@@ -93,7 +93,7 @@ public class ProfileExportServiceImpl implements ProfileExportService {
 
     private final AuditLogService auditLogService;
 
-    private final ProfilePdfRenderer renderer;
+    private final ProfileExcelRenderer renderer;
 
     private final Path exportDir;
 
@@ -103,7 +103,7 @@ public class ProfileExportServiceImpl implements ProfileExportService {
                                     ArcCertificateMapper certificateMapper, ArcEventMapper eventMapper,
                                     SysUserMapper userMapper, SysExportTaskMapper taskMapper,
                                     StudentClassService studentClassService, AuditLogService auditLogService,
-                                    ProfilePdfRenderer renderer,
+                                    ProfileExcelRenderer renderer,
                                     @Value("${growth.export.dir:}") String exportDir) {
         this.studentMapper = studentMapper;
         this.classMapper = classMapper;
@@ -139,22 +139,22 @@ public class ProfileExportServiceImpl implements ProfileExportService {
             bytes = renderer.render(data);
         } catch (Exception ex) {
             SysExportTask failed = failedTask(studentId, year, user.userId(), ex);
-            log.warn("PDF 导出失败 studentId={} taskId={}", studentId, failed.getId(), ex);
-            throw new BusinessException(ResultCode.PDF_RENDER_TIMEOUT, "档案生成失败，请稍后重试");
+            log.warn("Excel 导出失败 studentId={} taskId={}", studentId, failed.getId(), ex);
+            throw new BusinessException(ResultCode.EXPORT_GENERATE_FAILED, "档案生成失败，请稍后重试");
         }
 
         SysExportTask task = new SysExportTask();
-        task.setTaskType(TASK_PROFILE_PDF);
+        task.setTaskType(TASK_PROFILE_EXCEL);
         task.setStudentId(studentId);
         task.setAcademicYear(year);
         task.setStatus("SUCCESS");
         task.setOperatorId(user.userId());
         task.setExpireAt(LocalDateTime.now().plusHours(24));
-        task.setFileName("student-profile-" + student.getStudentNo() + ".pdf");
+        task.setFileName("student-profile-" + student.getStudentNo() + ".xlsx");
         taskMapper.insert(task);
         try {
             Files.createDirectories(exportDir);
-            Path file = exportDir.resolve("profile-" + task.getId() + ".pdf");
+            Path file = exportDir.resolve("profile-" + task.getId() + ".xlsx");
             Files.write(file, bytes);
             task.setFilePath(file.toAbsolutePath().toString());
             taskMapper.updateById(task);
@@ -164,8 +164,8 @@ public class ProfileExportServiceImpl implements ProfileExportService {
             taskMapper.updateById(task);
             throw new BusinessException(ResultCode.STORAGE_UNAVAILABLE, "文件保存失败，请稍后重试");
         }
-        audit(task, AuditLogService.ACTION_EXPORT, "导出单人档案：" + student.getStudentNo());
-        log.info("PDF 导出成功 studentId={} taskId={} operator={}", studentId, task.getId(), user.userId());
+        audit(task, AuditLogService.ACTION_EXPORT, "导出单人档案 Excel：" + student.getStudentNo());
+        log.info("Excel 导出成功 studentId={} taskId={} operator={}", studentId, task.getId(), user.userId());
         return toVO(task);
     }
 
@@ -185,7 +185,7 @@ public class ProfileExportServiceImpl implements ProfileExportService {
         }
         try {
             byte[] bytes = Files.readAllBytes(Paths.get(task.getFilePath()));
-            audit(task, AuditLogService.ACTION_DOWNLOAD, "下载单人档案 PDF");
+            audit(task, AuditLogService.ACTION_DOWNLOAD, "下载单人档案 Excel");
             return bytes;
         } catch (Exception ex) {
             throw new BusinessException(ResultCode.STORAGE_UNAVAILABLE, "导出文件不存在或不可读");
@@ -263,14 +263,14 @@ public class ProfileExportServiceImpl implements ProfileExportService {
         List<ProfileExportData.Line> lines = new ArrayList<>();
         for (ArcFieldDef def : defs) {
             String code = def.getFieldCode();
-            // 身份证与导师内部备注不进 PDF；附件只存文件 ID，导出为 ID 没有意义，
+            // 身份证与导师内部备注不进导出文件；附件只存文件 ID，导出为 ID 没有意义，
             // 重大事件备忘录的正文仍正常导出，学生本人也能看到自己的记录。
             if ("basic.idCard".equals(code) || "mentor.internalRemark".equals(code)
                     || "life.majorEventFile".equals(code)) {
                 continue;
             }
             String value = valueByCode.get(code);
-            // 认定结论缺失时按「待判断」导出，避免 PDF 上留下空白被误读成「无需资助」
+            // 认定结论缺失时按「待判断」导出，避免表格里留下空白被误读成「无需资助」
             if (TextUtils.isBlank(value) && "life.aidNeed".equals(code)) {
                 value = "PENDING";
             }
@@ -360,7 +360,7 @@ public class ProfileExportServiceImpl implements ProfileExportService {
 
     private SysExportTask failedTask(Long studentId, String year, Long operatorId, Exception ex) {
         SysExportTask task = new SysExportTask();
-        task.setTaskType(TASK_PROFILE_PDF);
+        task.setTaskType(TASK_PROFILE_EXCEL);
         task.setStudentId(studentId);
         task.setAcademicYear(year);
         task.setStatus("FAILED");

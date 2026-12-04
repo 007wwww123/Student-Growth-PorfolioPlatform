@@ -349,8 +349,8 @@ async function onExport(): Promise<void> {
   error.value = null
   try {
     const task = await createExportTask(targetId, DEMO_ACADEMIC_YEAR)
-    await downloadExport(task.id)
-    notice.value = 'PDF 已生成并开始下载（链接 24 小时内有效）'
+    await downloadExport(task.id, task.fileName)
+    notice.value = 'Excel 已生成并开始下载（链接 24 小时内有效）'
   } catch (e) {
     error.value = isApiError(e) ? e : null
   } finally {
@@ -492,7 +492,7 @@ onBeforeUnmount(() => clearInterval(autoSaveTimer))
             :disabled="exporting"
             @click="onExport"
           >
-            {{ exporting ? '生成中…' : '导出 PDF' }}
+            {{ exporting ? '生成中…' : '导出 Excel' }}
           </button>
         </div>
       </template>
@@ -518,7 +518,7 @@ onBeforeUnmount(() => clearInterval(autoSaveTimer))
       <div v-else-if="isViewer" class="alert alert--viewer">
         <strong>查阅员只读</strong>
         <span>
-          可查看全院学生本板块的全部内容并导出 PDF，不能新增、编辑、删除或提交数据。
+          可查看全院学生本板块的全部内容并导出 Excel，不能新增、编辑、删除或提交数据。
           按学院 / 班级筛选学生请前往
           <RouterLink to="/college-students">全院学生</RouterLink>。
         </span>

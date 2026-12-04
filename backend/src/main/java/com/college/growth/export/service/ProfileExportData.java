@@ -3,7 +3,7 @@ package com.college.growth.export.service;
 import java.util.List;
 import lombok.Data;
 
-/** PDF 渲染所需的数据快照（与持久层解耦，便于单测）。 */
+/** Excel 渲染所需的数据快照（与持久层解耦，便于单测）。 */
 @Data
 public class ProfileExportData {
 

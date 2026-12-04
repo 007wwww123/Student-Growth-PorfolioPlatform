@@ -83,11 +83,8 @@ growth:
     # 附件私有存储目录；为空时落系统临时目录下的 student-growth-files
     dir: ${FILE_DIR:}
   export:
-    # 单人 PDF 落盘目录；为空时用系统临时目录下的 student-growth-export
+    # 单人 Excel 落盘目录；为空时用系统临时目录下的 student-growth-export
     dir: ${EXPORT_DIR:}
-    # 中文字体：仓库内自带 Noto Sans SC（OFL），默认取相对路径；
-    # 容器内由 EXPORT_FONT_PATH=/fonts/NotoSansSC-Regular.ttf 覆盖
-    font-path: ${EXPORT_FONT_PATH:fonts/NotoSansSC-Regular.ttf}
   completion:
     # 完成标记补偿重算：每天 03:30 扫一遍当前学年，只处理绕过状态机的旁路数据
     refresh-enabled: ${COMPLETION_REFRESH_ENABLED:true}

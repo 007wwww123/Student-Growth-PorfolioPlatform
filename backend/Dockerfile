@@ -12,8 +12,6 @@ RUN apt-get update \
     && rm -rf /var/lib/apt/lists/*
 WORKDIR /app
 COPY --from=build /build/target/student-growth-platform.jar app.jar
-# 生产镜像需挂载中文字体（TTF）并指向该路径；仓库自带 fonts/NotoSansSC-Regular.ttf
-ENV EXPORT_FONT_PATH=/fonts/NotoSansSC-Regular.ttf
 ENV FILE_DIR=/data/files
 ENV EXPORT_DIR=/data/export
 VOLUME ["/data"]

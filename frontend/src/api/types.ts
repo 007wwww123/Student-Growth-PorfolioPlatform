@@ -46,7 +46,7 @@ export type ProfileStatus = 'DRAFT' | 'SUBMITTED' | 'RETURNED' | 'APPROVED' | 'L
 /**
  * 平台四类角色，与后端 UserRoleEnum 一致。
  *
- * <p>VIEWER（查阅员）面向教务处老师与学院领导：全院学生档案只读查阅 + 单人 PDF 导出，
+ * <p>VIEWER（查阅员）面向教务处老师与学院领导：全院学生档案只读查阅 + 单人 Excel 导出，
  * 不能新增、编辑、删除任何业务数据。</p>
  */
 export type UserRole = 'STU' | 'COU' | 'ADMIN' | 'VIEWER'

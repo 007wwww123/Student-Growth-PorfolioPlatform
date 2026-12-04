@@ -96,7 +96,7 @@ async function onExport(): Promise<void> {
       columns: columns.value,
       approvalId: sensitiveSelected.value ? approvalId.value : undefined,
     })
-    await downloadExport(task.id)
+    await downloadExport(task.id, task.fileName)
     message.value = 'Excel 已生成并开始下载（24 小时内有效）'
   } catch (e) {
     error.value = isApiError(e) ? e : null

@@ -43,7 +43,7 @@ export const DEMO_ACCOUNTS: DemoAccount[] = [
     username: 'viewer9001',
     password: DEMO_PASSWORD,
     label: '查阅员 · 教务处 / 学院领导',
-    roleNote: '查阅员（全院只读）：可查看全院学生六个板块全部内容并导出 PDF，不能新增、编辑、删除任何数据',
+    roleNote: '查阅员（全院只读）：可查看全院学生六个板块全部内容并导出 Excel，不能新增、编辑、删除任何数据',
   },
   {
     username: 'admin',

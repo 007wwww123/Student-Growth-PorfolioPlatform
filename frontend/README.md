@@ -57,7 +57,7 @@ frontend/
 ├── public/
 │   └── mockServiceWorker.js   # MSW 拦截脚本，由 npx msw init 生成，随仓库提交
 ├── scripts/
-│   ├── smoke-mock.mts         # mock 冒烟（96 项断言，含鉴权、状态机、错误码）
+│   ├── smoke-mock.mts         # mock 冒烟（109 项断言，含鉴权、状态机、错误码）
 │   └── check-nav.mts          # 菜单口径回归（5 项断言，按角色与临时授权）
 ├── src/
 │   ├── api/                   # 按业务域拆分的请求层（28 个文件）
@@ -80,7 +80,7 @@ frontend/
 │   │   ├── account.ts         # 账号管理
 │   │   ├── import.ts          # 学生导入
 │   │   ├── records.ts         # 学业成果与导入
-│   │   ├── export.ts          # 单人 PDF 导出
+│   │   ├── export.ts          # 单人档案 Excel 导出
 │   │   ├── classExport.ts     # 班级 Excel 与敏感列审批
 │   │   ├── files.ts           # 附件
 │   │   ├── changes.ts         # 变更记录与申诉
@@ -106,7 +106,7 @@ frontend/
 │   │   ├── data.ts            # 内存数据 + 账号、权限与状态机模拟
 │   │   ├── handlers.ts        # 登录与业务接口的 mock 实现
 │   │   └── browser.ts         # Service Worker 启动
-│   ├── router/index.ts        # 27 条路由，含登录、角色、改密与授权守卫
+│   ├── router/index.ts        # 28 条路由，含登录、角色、改密与授权守卫
 │   ├── navMenu.ts             # 按「角色 + 临时授权」计算侧边菜单
 │   ├── views/
 │   │   ├── LoginView.vue / ChangePasswordView.vue / ForbiddenView.vue / NotFoundView.vue
@@ -245,7 +245,7 @@ HomeView / SectionShell / ReviewListView / EnrollView / ArchiveView / LedgerView
 | `npm run build` | `vue-tsc --noEmit` 类型检查 + Vite 生产构建，产物在 `dist/` |
 | `npm run type-check` | 仅类型检查，不构建 |
 | `npm run preview` | 本地预览 `dist/` 产物 |
-| `npm run smoke:mock` | 用 `msw/node` 复跑 mock handlers，校验响应结构、权限与状态机（96 项断言） |
+| `npm run smoke:mock` | 用 `msw/node` 复跑 mock handlers，校验响应结构、权限与状态机（109 项断言） |
 | `npm run check:nav` | 菜单口径回归：四类角色的可见项、管理员按 `tempGrant` 收敛、菜单路径唯一（5 项断言） |
 
 改动 `src/mocks/` 或 `src/api/types.ts` 后建议跑一次 `smoke:mock`，能挡住大部分契约漂移。
@@ -261,7 +261,7 @@ HomeView / SectionShell / ReviewListView / EnrollView / ArchiveView / LedgerView
 
 mock 覆盖：登录 / 当前用户 / 改密 / 登出、六板块详情 / 保存 / 提交 / 撤回、待确认值确认与驳回、敏感字段明文、待审列表（按辅导员班级过滤）、通过 / 退回、完成标记读取与重算、批量建档、批量归档、首页看板、字段权限矩阵、学生下拉、通知（未读数 / 已读 / 全部已读）。
 
-**未覆盖**：组织、账号、学生导入、学业成果导入、数据字典、审计日志、变更申诉、临时授权、解冻审批、台账、PDF/Excel 导出、附件。这些页面在 mock 模式下会因请求穿透而报网络错误。
+**未覆盖**：组织、账号、学生导入、学业成果导入、数据字典、审计日志、变更申诉、临时授权、解冻审批、台账、单人/班级 Excel 导出、附件。这些页面在 mock 模式下会因请求穿透而报网络错误。
 
 mock 令牌格式为 `mock.<userId>.<role>.<grant>`，不是 JWT，真实后端一律 401；**不要在后端已启动时开着 mock 登录**，否则表现为「登录成功却立刻退回登录页」。mock 的 `EC-40101`、`EC-40104`、`EC-40301`、`EC-40302`、`EC-40303`、`EC-40902`、`EC-40903`、`EC-42202`、`EC-42203` 等错误码与后端保持一致。
 
