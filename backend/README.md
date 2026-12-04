@@ -184,7 +184,7 @@ DRAFT（草稿） → SUBMITTED（已提交） → APPROVED（已通过） → L
 
 ## 六、模块与接口
 
-接口统一以 `/api` 为前缀（`server.servlet.context-path`）。下表给出每个模块的代表性路径，请求体、响应体与错误码的完整定义以 [openapi.yaml](../openapi.yaml)（109 条路径）为准。
+接口统一以 `/api` 为前缀（`server.servlet.context-path`）。下表给出每个模块的代表性路径，请求体、响应体与错误码的完整定义以 [openapi.yaml](../openapi.yaml)（110 条路径）为准。
 
 ### 6.1 板块通用接口
 
