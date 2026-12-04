@@ -173,7 +173,7 @@ const CHANGE_ITEM: NavItem = {
   matchNames: ['changes'],
 }
 
-/** 班级汇总 Excel：COU 导出本班，管理员审批敏感列。 */
+/** 班级汇总 Excel：仅 COU 导出本班；敏感列由页面二次确认。 */
 const CLASS_EXPORT_ITEM: NavItem = {
   key: 'class-export',
   label: '班级导出',
@@ -267,7 +267,7 @@ export function navGroupsOf(role: UserRole | undefined, tempGrant = false): NavG
   if (role === 'ADMIN' && !tempGrant) {
     // 无业务数据权限：总览/板块/审核都会 403 或空视图，菜单里不出现；
     // 系统管理（字段权限、组织架构、账号管理）不接触档案内容，保留。
-    return [{ key: 'system', title: '系统管理', items: [PERMISSION_ITEM, FIELD_DEF_ITEM, IMPORT_ITEM, ORG_ITEM, ACCOUNT_ITEM, TEMP_GRANT_ITEM, AUDIT_ITEM, CHANGE_ITEM, CLASS_EXPORT_ITEM, DICT_ITEM, UNFREEZE_ITEM] }]
+    return [{ key: 'system', title: '系统管理', items: [PERMISSION_ITEM, FIELD_DEF_ITEM, IMPORT_ITEM, ORG_ITEM, ACCOUNT_ITEM, TEMP_GRANT_ITEM, AUDIT_ITEM, CHANGE_ITEM, DICT_ITEM, UNFREEZE_ITEM] }]
   }
   if (role === 'VIEWER') {
     // 查阅员与教师端同一套布局：总览 + 全院学生 + 六大板块。
@@ -296,7 +296,7 @@ export function navGroupsOf(role: UserRole | undefined, tempGrant = false): NavG
     // 字段权限、组织架构、账号管理是管理员专属；辅导员不出现，路由守卫也会拦截。
     // 持授权的管理员这里才出现台账（系统管理组），无授权时整组不含业务数据入口。
     if (role === 'ADMIN') {
-      groups.push({ key: 'system', title: '系统管理', items: [PERMISSION_ITEM, FIELD_DEF_ITEM, IMPORT_ITEM, ORG_ITEM, ACCOUNT_ITEM, TEMP_GRANT_ITEM, AUDIT_ITEM, CLASS_EXPORT_ITEM, LEDGER_ITEM, DICT_ITEM, UNFREEZE_ITEM] })
+      groups.push({ key: 'system', title: '系统管理', items: [PERMISSION_ITEM, FIELD_DEF_ITEM, IMPORT_ITEM, ORG_ITEM, ACCOUNT_ITEM, TEMP_GRANT_ITEM, AUDIT_ITEM, LEDGER_ITEM, DICT_ITEM, UNFREEZE_ITEM] })
     }
     return groups
   }
