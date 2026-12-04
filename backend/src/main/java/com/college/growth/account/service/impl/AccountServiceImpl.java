@@ -30,6 +30,7 @@ import com.college.growth.common.student.entity.StuStudent;
 import com.college.growth.common.student.mapper.StuStudentMapper;
 import com.college.growth.common.util.TextUtils;
 import java.security.SecureRandom;
+import java.time.LocalDateTime;
 import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.LinkedHashSet;
@@ -108,10 +109,11 @@ public class AccountServiceImpl implements AccountService {
         List<SysUser> records = page.getRecords();
         Map<Long, StuStudent> students = loadStudents(records);
         Map<String, String> classNames = classNames(students.values());
+        Map<Long, String> granterNames = granterNames(records);
         List<AccountUserVO> rows = new ArrayList<>(records.size());
         for (SysUser user : records) {
             StuStudent student = user.getStudentId() == null ? null : students.get(user.getStudentId());
-            rows.add(toVO(user, student, classNames));
+            rows.add(toVO(user, student, classNames, granterNames));
         }
         return new PageResult<>(rows, page.getTotal(), page.getCurrent(), page.getSize());
     }
@@ -155,6 +157,14 @@ public class AccountServiceImpl implements AccountService {
         user.setTempGrant(0);
         // 初始密码只交付一次，首次登录必须改密
         user.setMustChangePassword(1);
+        if (role == UserRoleEnum.ADMIN) {
+            // 改造前「角色是 ADMIN」就等于「管理员」，建号时同步打开管理位并记下授予人，
+            // 否则会建出一个「角色是管理员却什么都点不了」的空账号。管理位之后仍可单独收回，
+            // 最高权限不在此处授予（只能转交）。
+            user.setSysAdmin(1);
+            user.setSysAdminGrantedBy(UserContext.get().userId());
+            user.setSysAdminGrantedAt(LocalDateTime.now());
+        }
         userMapper.insert(user);
         audit(AuditLogService.ACTION_CREATE, user.getId(), "开通账号：" + user.getUsername()
                 + "（" + role.getLabel() + "）");
@@ -219,9 +229,16 @@ public class AccountServiceImpl implements AccountService {
         if (Objects.equals(user.getId(), UserContext.get().userId())) {
             throw new BusinessException(ResultCode.STATE_CONFLICT, "不能修改当前登录账号的角色");
         }
+        boolean promoteToAdmin = target == UserRoleEnum.ADMIN && !flag(user.getSysAdmin());
         user.setRole(target.name());
         // 角色变更下一次请求生效：递增令牌版本，旧令牌失效后重新登录即拿到新角色
         user.setTokenVersion(versionOf(user) + 1);
+        if (promoteToAdmin) {
+            // 与 create 同一口径：改成管理员角色时同步打开管理位，避免建出空账号
+            user.setSysAdmin(1);
+            user.setSysAdminGrantedBy(UserContext.get().userId());
+            user.setSysAdminGrantedAt(LocalDateTime.now());
+        }
         userMapper.updateById(user);
         audit(AuditLogService.ACTION_ROLE_ASSIGN, user.getId(),
                 "角色调整为：" + target.getLabel() + "（" + user.getUsername() + "）");
@@ -288,6 +305,94 @@ public class AccountServiceImpl implements AccountService {
     }
 
     // ------------------------------------------------------------------
+    // 系统管理位：授予、收回、转交
+    // ------------------------------------------------------------------
+
+    @Override
+    @Transactional(rollbackFor = Exception.class)
+    public void grantSysAdmin(Long userId, boolean enabled) {
+        CurrentUser operator = requireSuperAdmin();
+        SysUser target = requireUser(userId);
+        requireEnabled(target, "授予或收回系统管理位");
+
+        boolean holding = flag(target.getSysAdmin());
+        if (!enabled && flag(target.getSuperAdmin())) {
+            // 最高权限必须同时持有系统管理位：先收回会让「唯一持有者」变成一个
+            // 无法授权、也无法被转交的空位，因此必须先转交再收回。
+            throw new BusinessException(ResultCode.STATE_CONFLICT,
+                    "该账号持最高权限，请先转交最高权限，再收回系统管理位");
+        }
+        if (!enabled && Objects.equals(target.getId(), operator.userId())) {
+            throw new BusinessException(ResultCode.STATE_CONFLICT, "不能收回当前登录账号的系统管理位");
+        }
+        if (enabled == holding) {
+            // 显式报错而不是静默成功：重复授予会让调用方误以为「刚刚又授了一次」，
+            // 而实际没有产生审计记录，事后查不到这次操作。
+            throw new BusinessException(ResultCode.STATE_CONFLICT,
+                    enabled ? "该账号已持系统管理位" : "该账号未持系统管理位");
+        }
+
+        LocalDateTime now = LocalDateTime.now();
+        if (enabled) {
+            // 授予：走实体更新，授予人与时间同时落库，账号管理页能看出「谁授的、什么时候」
+            target.setSysAdmin(1);
+            target.setSysAdminGrantedBy(operator.userId());
+            target.setSysAdminGrantedAt(now);
+            target.setTokenVersion(versionOf(target) + 1);
+            userMapper.updateById(target);
+        } else {
+            // 收回：授予人与时间要清空，实体更新会跳过 null 字段，只能用显式 set
+            userMapper.update(null, Wrappers.<SysUser>lambdaUpdate()
+                    .set(SysUser::getSysAdmin, 0)
+                    .set(SysUser::getSysAdminGrantedBy, null)
+                    .set(SysUser::getSysAdminGrantedAt, null)
+                    // 授权变更当轮生效：旧令牌下一次请求即失效，重新登录后菜单才有/没有系统管理
+                    .set(SysUser::getTokenVersion, versionOf(target) + 1)
+                    .eq(SysUser::getId, target.getId()));
+        }
+        audit(enabled ? AuditLogService.ACTION_ASSIGN : AuditLogService.ACTION_REVOKE,
+                target.getId(), (enabled ? "授予" : "收回") + "系统管理位：" + target.getUsername()
+                        + "（" + UserRoleEnum.fromCode(target.getRole()).getLabel() + "）");
+        log.info("系统管理位变更 id={} enabled={} operator={}", target.getId(), enabled,
+                operator.userId());
+    }
+
+    @Override
+    @Transactional(rollbackFor = Exception.class)
+    public void transferSuperAdmin(Long targetUserId) {
+        CurrentUser operator = requireSuperAdmin();
+        SysUser current = requireUser(operator.userId());
+        SysUser target = requireUser(targetUserId);
+        if (Objects.equals(target.getId(), current.getId())) {
+            throw new BusinessException(ResultCode.PARAM_INVALID, "不能把最高权限转交给自己");
+        }
+        requireEnabled(target, "接收最高权限");
+
+        LocalDateTime now = LocalDateTime.now();
+        // 先收回原持有人（要清空授予字段，只能显式 set），再给接收方置两位。
+        // 两步在同一事务里：任何一步失败都不会留下「两个」或「零个」最高权限。
+        userMapper.update(null, Wrappers.<SysUser>lambdaUpdate()
+                .set(SysUser::getSysAdmin, 0)
+                .set(SysUser::getSuperAdmin, 0)
+                .set(SysUser::getSysAdminGrantedBy, null)
+                .set(SysUser::getSysAdminGrantedAt, null)
+                .set(SysUser::getTokenVersion, versionOf(current) + 1)
+                .eq(SysUser::getId, current.getId()));
+        target.setSysAdmin(1);
+        target.setSuperAdmin(1);
+        target.setSysAdminGrantedBy(current.getId());
+        target.setSysAdminGrantedAt(now);
+        target.setTokenVersion(versionOf(target) + 1);
+        userMapper.updateById(target);
+        // 双方各记一条：原持有人的令牌过期原因、接收方的权限来源都要能追溯到人
+        audit(AuditLogService.ACTION_TRANSFER, current.getId(),
+                "转交最高权限：" + current.getUsername() + " → " + target.getUsername());
+        audit(AuditLogService.ACTION_TRANSFER, target.getId(),
+                "接收最高权限：" + target.getUsername() + " ← " + current.getUsername());
+        log.info("最高权限转交 from={} to={}", current.getId(), target.getId());
+    }
+
+    // ------------------------------------------------------------------
     // 内部方法
     // ------------------------------------------------------------------
 
@@ -316,7 +421,8 @@ public class AccountServiceImpl implements AccountService {
                 .stream().collect(Collectors.toMap(OrgClass::getClassCode, OrgClass::getClassName));
     }
 
-    private AccountUserVO toVO(SysUser user, StuStudent student, Map<String, String> classNames) {
+    private AccountUserVO toVO(SysUser user, StuStudent student, Map<String, String> classNames,
+                               Map<Long, String> granterNames) {
         AccountUserVO vo = new AccountUserVO();
         vo.setId(user.getId());
         vo.setUsername(user.getUsername());
@@ -326,12 +432,32 @@ public class AccountServiceImpl implements AccountService {
         vo.setStudentId(user.getStudentId());
         vo.setStatus(user.getStatus());
         vo.setLastLoginAt(user.getLastLoginAt());
+        vo.setSysAdmin(flag(user.getSysAdmin()));
+        vo.setSuperAdmin(flag(user.getSuperAdmin()));
+        vo.setGrantedAt(user.getSysAdminGrantedAt());
+        vo.setGrantedByName(user.getSysAdminGrantedBy() == null
+                ? null : granterNames.get(user.getSysAdminGrantedBy()));
         if (student != null) {
             vo.setStudentNo(student.getStudentNo());
             vo.setClassCode(student.getClassCode());
             vo.setClassName(classNames.get(student.getClassCode()));
         }
         return vo;
+    }
+
+    /**
+     * 授予人展示名：账号管理页要能看出「谁授的」。
+     *
+     * <p>授予人可能已被删除（外键未级联），取不到就留空，不影响列表返回。</p>
+     */
+    private Map<Long, String> granterNames(List<SysUser> users) {
+        Set<Long> ids = users.stream().map(SysUser::getSysAdminGrantedBy)
+                .filter(Objects::nonNull).collect(Collectors.toCollection(LinkedHashSet::new));
+        if (ids.isEmpty()) {
+            return Map.of();
+        }
+        return userMapper.selectBatchIds(ids).stream()
+                .collect(Collectors.toMap(SysUser::getId, SysUser::getDisplayName));
     }
 
     private SysUser requireUser(Long userId) {
@@ -431,9 +557,30 @@ public class AccountServiceImpl implements AccountService {
 
     private void requireAdmin() {
         CurrentUser user = UserContext.get();
-        if (user.role() != UserRoleEnum.ADMIN) {
-            throw new BusinessException(ResultCode.PERMISSION_DENIED, "仅管理员可以管理账号");
+        if (!user.canManageSystem()) {
+            throw new BusinessException(ResultCode.PERMISSION_DENIED, "仅持系统管理位者可以管理账号");
         }
+    }
+
+    /** 授权类操作（授予/收回/转交）只认最高权限，被授予者不能转授他人。 */
+    private CurrentUser requireSuperAdmin() {
+        CurrentUser user = UserContext.get();
+        if (!user.canGrantAdmin()) {
+            throw new BusinessException(ResultCode.SUPER_ADMIN_REQUIRED);
+        }
+        return user;
+    }
+
+    /** 停用账号既不能接受管理位，也不能交出管理位，否则会留下无人能用的位。 */
+    private void requireEnabled(SysUser user, String action) {
+        if (user.getStatus() == null || user.getStatus() != ENABLED) {
+            throw new BusinessException(ResultCode.STATE_CONFLICT,
+                    "账号已停用，不能" + action + "：" + user.getUsername());
+        }
+    }
+
+    private boolean flag(Integer value) {
+        return value != null && value == 1;
     }
 
     private void audit(String action, Long id, String detail) {

@@ -63,7 +63,7 @@ class FieldDefAdminServiceTest {
     void setUp() {
         service = new FieldDefAdminServiceImpl(fieldDefMapper, itemMapper, validatorRegistry,
                 new ObjectMapper(), auditLogService);
-        UserContext.set(new CurrentUser(9003L, UserRoleEnum.ADMIN, false));
+        UserContext.set(new CurrentUser(9003L, UserRoleEnum.ADMIN, false, true, false));
         lenient().when(validatorRegistry.codes())
                 .thenReturn(Set.of("TEXT_LEN", "ENUM", "STRING_LIST", "FILE_ID", "DERIVED"));
     }

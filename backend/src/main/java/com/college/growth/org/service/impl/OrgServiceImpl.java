@@ -321,7 +321,9 @@ public class OrgServiceImpl implements OrgService {
                 .map(item -> new UserVO(item.getId(), item.getUsername(), item.getDisplayName(),
                         item.getRole(), UserRoleEnum.COU.getLabel(), item.getStudentId(),
                         item.getTempGrant() != null && item.getTempGrant() == 1,
-                        item.getMustChangePassword() != null && item.getMustChangePassword() == 1))
+                        item.getMustChangePassword() != null && item.getMustChangePassword() == 1,
+                        item.getSysAdmin() != null && item.getSysAdmin() == 1,
+                        item.getSuperAdmin() != null && item.getSuperAdmin() == 1))
                 .collect(Collectors.toList());
         vo.setCounselors(counselorVOs);
         return vo;
@@ -466,8 +468,8 @@ public class OrgServiceImpl implements OrgService {
     }
 
     private void requireAdmin() {
-        if (UserContext.get().role() != UserRoleEnum.ADMIN) {
-            throw new BusinessException(ResultCode.PERMISSION_DENIED, "仅管理员可以维护组织架构");
+        if (!UserContext.get().canManageSystem()) {
+            throw new BusinessException(ResultCode.PERMISSION_DENIED, "仅持系统管理位者可维护组织架构");
         }
     }
 

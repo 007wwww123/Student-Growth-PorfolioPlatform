@@ -24,6 +24,13 @@ public enum ResultCode {
     FIELD_NOT_EDITABLE("EC-40301", 403, "该字段由学校维护，无法修改"),
     DATA_SCOPE_DENIED("EC-40302", 403, "无权访问该学生档案"),
     PERMISSION_DENIED("EC-40303", 403, "当前角色无权执行该操作"),
+    /**
+     * 授权类操作仅限最高权限持有者。
+     *
+     * <p>与 {@link #PERMISSION_DENIED} 分开：前端要据此提示「请找持最高权限的人转交」，
+     * 而不是笼统的「无权操作」。被授予系统管理位的人也不能授予他人。</p>
+     */
+    SUPER_ADMIN_REQUIRED("EC-40304", 403, "仅最高权限持有者可授予、收回或转交管理位"),
     /** 首次登录未改密：除改密、/auth/me、登出外一律拒绝。 */
     PASSWORD_CHANGE_REQUIRED("EC-40305", 403, "请先修改初始密码"),
 

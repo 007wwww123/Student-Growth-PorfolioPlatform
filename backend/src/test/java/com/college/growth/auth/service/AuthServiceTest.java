@@ -14,6 +14,7 @@ import com.college.growth.auth.dto.LoginDTO;
 import com.college.growth.auth.entity.SysUser;
 import com.college.growth.auth.mapper.SysUserMapper;
 import com.college.growth.auth.vo.LoginVO;
+import com.college.growth.auth.vo.UserVO;
 import com.college.growth.common.context.CurrentUser;
 import com.college.growth.common.context.UserContext;
 import com.college.growth.common.enums.UserRoleEnum;
@@ -293,6 +294,30 @@ class AuthServiceTest {
         verify(userMapper).update(any(), any());
         verify(auditLogService).record(AuditLogService.BIZ_ACCOUNT, AuditLogService.TARGET_USER,
                 1001L, null, null, null, AuditLogService.ACTION_UPDATE, "修改本人密码");
+    }
+
+    /**
+     * 授予后重新登录：/auth/me 与登录响应都带 sysAdmin=true，基础角色保持学生不变。
+     *
+     * <p>这正是「学生持位」的入口：前端靠这两个布尔决定是否渲染系统管理菜单，
+     * 靠 role 决定他能编辑谁的档案。</p>
+     */
+    @Test
+    @DisplayName("学生持系统管理位：/auth/me 返回 sysAdmin=true 且角色仍是 STU")
+    void meExposesSysAdminFlagWithoutChangingRole() {
+        UserContext.set(new CurrentUser(1001L, UserRoleEnum.STU, false, true, false));
+        SysUser user = student();
+        user.setSysAdmin(1);
+        user.setSuperAdmin(0);
+        when(userMapper.selectById(1001L)).thenReturn(user);
+
+        UserVO vo = authService.me();
+
+        assertThat(vo.isSysAdmin()).isTrue();
+        assertThat(vo.isSuperAdmin()).isFalse();
+        assertThat(vo.getRole()).isEqualTo("STU");
+        assertThat(vo.getRoleLabel()).isEqualTo("学生");
+        assertThat(vo.isTempGrant()).isFalse();
     }
 
     @Test

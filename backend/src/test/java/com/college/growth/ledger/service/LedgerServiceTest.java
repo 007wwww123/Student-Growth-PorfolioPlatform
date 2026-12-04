@@ -303,6 +303,23 @@ class LedgerServiceTest {
         verifyNoInteractions(ledgerMapper);
     }
 
+    /**
+     * 不变量 1：系统管理位只加系统能力，不提业务数据权限。
+     *
+     * <p>学生持位后仍然是「只能看自己」，台账依旧拒绝——否则学生会看到全班数据。</p>
+     */
+    @Test
+    @DisplayName("学生持系统管理位：仍无权查看班级台账")
+    void tasksRejectStudentHoldingSysAdmin() {
+        UserContext.set(new CurrentUser(1001L, UserRoleEnum.STU, false, true, false));
+
+        BusinessException ex = assertThrows(BusinessException.class,
+                () -> ledger.listClasses(YEAR));
+
+        assertEquals(ResultCode.DATA_SCOPE_DENIED, ex.getResultCode());
+        verifyNoInteractions(ledgerMapper);
+    }
+
     @Test
     @DisplayName("关键字去空格后传给 SQL；班级筛选命中本班时按班过滤")
     void tasksPassNormalizedFilters() {

@@ -68,7 +68,7 @@ class FieldPermissionServiceTest {
     @BeforeEach
     void setUp() {
         service = new FieldPermissionServiceImpl(fieldDefMapper, auditLogService);
-        UserContext.set(new CurrentUser(ADMIN_ID, UserRoleEnum.ADMIN, false));
+        UserContext.set(new CurrentUser(ADMIN_ID, UserRoleEnum.ADMIN, false, true, false));
     }
 
     @AfterEach

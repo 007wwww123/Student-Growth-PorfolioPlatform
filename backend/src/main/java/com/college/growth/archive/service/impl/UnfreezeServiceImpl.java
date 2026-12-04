@@ -182,8 +182,8 @@ public class UnfreezeServiceImpl implements UnfreezeService {
 
     private CurrentUser requireAdmin() {
         CurrentUser user = UserContext.get();
-        if (user.role() != UserRoleEnum.ADMIN) {
-            throw new BusinessException(ResultCode.PERMISSION_DENIED, "仅管理员可审批归档解冻");
+        if (!user.canManageSystem()) {
+            throw new BusinessException(ResultCode.PERMISSION_DENIED, "仅持系统管理位者可审批归档解冻");
         }
         return user;
     }

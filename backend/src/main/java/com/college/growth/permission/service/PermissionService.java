@@ -15,6 +15,7 @@ import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.Set;
 import java.util.stream.Collectors;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
@@ -38,6 +39,42 @@ public class PermissionService {
     /** 管理员临时授权额外获得的只读权限。 */
     public static final String TEMP_GRANT_READ = "archive:profile:read";
 
+    /**
+     * 持系统管理位额外获得的权限点。
+     *
+     * <p>只列「维护系统」的动作：组织架构、账号、字段与字典配置、导入、审计、
+     * 临时授权、解冻审批、系统运维。刻意<b>不含</b> {@code archive:profile:read}、
+     * {@code archive:profile:write}、{@code archive:change:read}、
+     * {@code stat:completion:read}、{@code export:class:excel} 等业务数据权限：
+     * 学生持位后仍按 {@code STU} 的 SELF 范围判权，读全院、审核、台账依旧被拒。</p>
+     *
+     * <p>为什么不直接复用 ADMIN 角色行：{@code sys_admin} 是可收回的独立位，
+     * 而 {@code sys_role_permission} 绑定的是基础角色；把 ADMIN 的权限行抄给
+     * STU 会让每个学生都拥有系统能力，收回时又得逐行回滚。</p>
+     */
+    private static final Set<String> SYSTEM_ADMIN_PERMISSIONS = Set.of(
+            "org:college:manage",
+            "org:major:manage",
+            "org:class:manage",
+            "org:class:read",
+            "account:user:manage",
+            "account:role:assign",
+            "account:scope:manage",
+            "config:field:manage",
+            "config:field:read",
+            "config:dict:manage",
+            "config:dict:read",
+            "config:param:manage",
+            "import:student:execute",
+            "import:rank:execute",
+            "import:cert:verify",
+            "audit:log:read",
+            "audit:login:read",
+            "grant:temp:request",
+            "grant:temp:approve",
+            "archive:profile:unlock",
+            "system:task:manage");
+
     private final SysPermissionMapper permissionMapper;
 
     private final SysRolePermissionMapper rolePermissionMapper;
@@ -57,7 +94,11 @@ public class PermissionService {
         if (user.userId() == null || user.userId() <= 0 || user.role() == null) {
             return false;
         }
-        return scopesOf(user.role(), user.tempGrant()).containsKey(code);
+        if (scopesOf(user.role(), user.tempGrant()).containsKey(code)) {
+            return true;
+        }
+        // 系统管理位是角色之上的叠加能力：基础角色给的权限点照旧，额外放开系统维护类动作
+        return user.canManageSystem() && SYSTEM_ADMIN_PERMISSIONS.contains(code);
     }
 
     /** 没有权限时抛 EC-40303。 */
@@ -91,6 +132,12 @@ public class PermissionService {
     public List<PermissionVO> currentPermissions() {
         CurrentUser user = UserContext.get();
         Map<String, String> scopes = scopesOf(user.role(), user.tempGrant());
+        if (user.canManageSystem()) {
+            // 与 has() 保持同一口径：持位者的系统维护类权限点数据范围为 ALL
+            for (String code : SYSTEM_ADMIN_PERMISSIONS) {
+                scopes.put(code, "ALL");
+            }
+        }
         if (scopes.isEmpty()) {
             return List.of();
         }

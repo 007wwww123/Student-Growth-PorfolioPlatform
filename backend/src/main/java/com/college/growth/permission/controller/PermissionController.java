@@ -1,7 +1,6 @@
 package com.college.growth.permission.controller;
 
 import com.college.growth.common.context.UserContext;
-import com.college.growth.common.enums.UserRoleEnum;
 import com.college.growth.common.exception.BusinessException;
 import com.college.growth.common.result.Result;
 import com.college.growth.common.result.ResultCode;
@@ -29,11 +28,11 @@ public class PermissionController {
         return Result.success(permissionService.currentPermissions());
     }
 
-    /** 全量权限字典，仅管理员可读。 */
+    /** 全量权限字典，仅持系统管理位者可读。 */
     @GetMapping("/catalog")
     public Result<List<PermissionVO>> catalog() {
-        if (UserContext.get().role() != UserRoleEnum.ADMIN) {
-            throw new BusinessException(ResultCode.PERMISSION_DENIED, "仅管理员可以查看权限字典");
+        if (!UserContext.get().canManageSystem()) {
+            throw new BusinessException(ResultCode.PERMISSION_DENIED, "仅持系统管理位者可查看权限字典");
         }
         return Result.success(permissionService.catalog());
     }
