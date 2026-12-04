@@ -79,12 +79,10 @@ services:
       ID_CARD_KEY: ${ID_CARD_KEY:-MDEyMzQ1Njc4OWFiY2RlZjAxMjM0NTY3ODlhYmNkZWY=}
       FILE_DIR: /data/files
       EXPORT_DIR: /data/export
-      EXPORT_FONT_PATH: /fonts/NotoSansSC-Regular.ttf
     ports:
       - "8080:8080"
     volumes:
       - growth-backend-data:/data
-      - ./fonts:/fonts:ro
     depends_on:
       mysql:
         condition: service_healthy

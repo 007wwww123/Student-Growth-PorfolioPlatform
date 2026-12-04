@@ -56,7 +56,7 @@ public enum ResultCode {
     NOT_IMPLEMENTED("EC-50000", 501, "该功能尚未实现"),
     SYSTEM_ERROR("EC-50001", 500, "系统繁忙，请稍后重试"),
     STORAGE_UNAVAILABLE("EC-50002", 500, "文件服务暂不可用，请稍后重试"),
-    PDF_RENDER_TIMEOUT("EC-50003", 500, "档案生成失败，请联系管理员");
+    EXPORT_GENERATE_FAILED("EC-50003", 500, "档案生成失败，请联系管理员");
 
     private final String code;
     private final int httpStatus;

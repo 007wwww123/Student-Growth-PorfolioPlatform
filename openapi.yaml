@@ -126,7 +126,7 @@ info:
 
     角色判定仍在业务侧完成：`STU` 只能访问本人档案，`COU` 按 `org_class.counselor_user_id`
     判定本班，`ADMIN` 默认无业务数据权限，需 `sys_user.temp_grant = 1` 才可读取（`EC-40302`），
-    `VIEWER`（查阅员，教务处 / 学院领导）可只读访问**全院学生**档案并导出单人 PDF，
+    `VIEWER`（查阅员，教务处 / 学院领导）可只读访问**全院学生**档案并导出单人 Excel，
     但不能新增、编辑、删除或触发任何数据改动（写请求返回 `EC-40303`）。
 
     ## 八、审核
@@ -2302,7 +2302,7 @@ paths:
     post:
       tags: [系统管理]
       operationId: createProfileExport
-      summary: 创建单人档案 PDF 导出（`export:profile:pdf`）
+      summary: 创建单人档案 Excel 导出（`export:profile:excel`）
       description: 学生要求六板块全部 APPROVED/LOCKED，否则返回 EC-40905；COU 可直接导出。下载链接 24 小时有效。
       parameters:
         - { name: studentId, in: path, required: true, schema: { type: integer, format: int64 } }
@@ -2336,14 +2336,14 @@ paths:
     get:
       tags: [系统管理]
       operationId: downloadProfileExport
-      summary: 下载单人档案 PDF（24 小时内，过期 EC-41001）
+      summary: 下载单人档案 Excel（24 小时内，过期 EC-41001）
       parameters:
         - { name: id, in: path, required: true, schema: { type: integer, format: int64 } }
       responses:
         '200':
-          description: PDF 文件
+          description: Excel 文件
           content:
-            application/pdf:
+            application/vnd.openxmlformats-officedocument.spreadsheetml.sheet:
               schema: { type: string, format: binary }
         '410':
           description: 下载链接已过期（EC-41001）

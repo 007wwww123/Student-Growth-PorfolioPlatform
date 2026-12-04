@@ -26,7 +26,7 @@ import org.springframework.web.filter.OncePerRequestFilter;
 /**
  * 查阅员只读网关。
  *
- * <p>查阅员（{@code VIEWER}，教务处 / 学院领导）可以读取全院学生档案并导出 PDF，
+ * <p>查阅员（{@code VIEWER}，教务处 / 学院领导）可以读取全院学生档案并导出 Excel，
  * 但不能新增、编辑、删除或触发任何数据改动。仅在每个写接口里各写一次 {@code if} 难免遗漏，
  * 因此在鉴权之后统一拦截：</p>
  * <ol>
@@ -47,7 +47,7 @@ public class ViewerReadOnlyFilter extends OncePerRequestFilter {
     /** 查阅员可调用的非业务写 POST：改密、登出。 */
     private static final Set<String> ALLOWED_POST = Set.of("/auth/password", "/auth/logout");
 
-    /** 单人档案 PDF 导出：会写导出任务记录，但不改学生数据，属于「支持导出」的能力。 */
+    /** 单人档案 Excel 导出：会写导出任务记录，但不改学生数据，属于「支持导出」的能力。 */
     private static final Pattern EXPORT_CREATE = Pattern.compile("^/export/profiles/\\d+$");
 
     /** 站内通知已读标记：只改本人通知的阅读状态，不属于业务数据改动。 */

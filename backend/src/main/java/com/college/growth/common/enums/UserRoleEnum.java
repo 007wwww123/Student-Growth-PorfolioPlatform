@@ -7,7 +7,7 @@ package com.college.growth.common.enums;
  * 默认不具备业务数据权限，因此不出现在任何字段的 {@code visible_roles} 中。</p>
  *
  * <p>{@link #VIEWER}（查阅员）面向教务处老师与学院领导：只读查阅全院学生档案，
- * 可查看六个板块的全部内容并导出 PDF，但不能新增、编辑、删除任何业务数据。
+ * 可查看六个板块的全部内容并导出 Excel，但不能新增、编辑、删除任何业务数据。
  * 该角色不参与字段级编辑权限配置，也不出现在 {@code editable_roles} 中。</p>
  */
 public enum UserRoleEnum {

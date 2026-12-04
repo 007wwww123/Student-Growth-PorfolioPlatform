@@ -61,7 +61,7 @@ class ProfileExportServiceTest {
     @Mock private SysExportTaskMapper taskMapper;
     @Mock private StudentClassService studentClassService;
     @Mock private AuditLogService auditLogService;
-    @Mock private ProfilePdfRenderer renderer;
+    @Mock private ProfileExcelRenderer renderer;
 
     private ProfileExportServiceImpl service;
 
@@ -126,7 +126,7 @@ class ProfileExportServiceTest {
         task.setOperatorId(operatorId);
         task.setStatus("SUCCESS");
         task.setExpireAt(expireAt);
-        task.setFilePath("nope.pdf");
+        task.setFilePath("nope.xlsx");
         return task;
     }
 }

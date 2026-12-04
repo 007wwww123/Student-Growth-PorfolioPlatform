@@ -17,7 +17,7 @@ import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
 
 /**
- * 单人档案 PDF 导出接口。
+ * 单人档案 Excel 导出接口。
  *
  * <p>创建任务 → 查询状态 → 24 小时内下载；下载过期返回 EC-41001。</p>
  */
@@ -25,10 +25,10 @@ import org.springframework.web.bind.annotation.RestController;
 @RequestMapping("/export")
 public class ProfileExportController {
 
-    private static final MediaType PDF = MediaType.APPLICATION_PDF;
-
     private static final MediaType XLSX = MediaType.parseMediaType(
             "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet");
+
+    private static final String DEFAULT_FILE_NAME = "student-profile.xlsx";
 
     private final ProfileExportService profileExportService;
 
@@ -37,7 +37,7 @@ public class ProfileExportController {
     }
 
     @PostMapping("/profiles/{studentId}")
-    @RequirePermission("export:profile:pdf")
+    @RequirePermission("export:profile:excel")
     public Result<ExportTaskVO> create(@PathVariable Long studentId,
                                        @RequestParam(required = false) String academicYear) {
         return Result.success(profileExportService.create(studentId, academicYear));
@@ -52,14 +52,12 @@ public class ProfileExportController {
     public ResponseEntity<byte[]> download(@PathVariable Long id) {
         ExportTaskVO task = profileExportService.status(id);
         byte[] bytes = profileExportService.download(id);
-        boolean excel = task.getFileName() != null && task.getFileName().toLowerCase().endsWith(".xlsx");
-        String fileName = task.getFileName() == null
-                ? (excel ? "export.xlsx" : "student-profile.pdf") : task.getFileName();
+        String fileName = task.getFileName() == null ? DEFAULT_FILE_NAME : task.getFileName();
         ContentDisposition disposition = ContentDisposition.attachment()
                 .filename(fileName, StandardCharsets.UTF_8).build();
         return ResponseEntity.ok()
                 .header(HttpHeaders.CONTENT_DISPOSITION, disposition.toString())
-                .contentType(excel ? XLSX : PDF)
+                .contentType(XLSX)
                 .body(bytes);
     }
 }
