@@ -119,13 +119,15 @@ info:
     | 账号或密码错误 | `EC-40104` | 401 | 就地提示，停留登录页 |
     | 账号被停用 | `EC-40105` | 401 | 提示联系管理员 |
 
-    令牌为 HS256 签名的 JWT，载荷含 `sub`（用户 ID）、`role`（STU/COU/ADMIN）、
+    令牌为 HS256 签名的 JWT，载荷含 `sub`（用户 ID）、`role`（STU/COU/ADMIN/VIEWER）、
     `grant`（是否有业务数据临时授权）、`name`（显示名）、`jti`、`iat`、`exp`；
     默认有效期 8 小时（`security.jwt.ttl-hours`），可在配置中调整。
     登出会把令牌的 `jti` 写入吊销名单，立即失效。
 
     角色判定仍在业务侧完成：`STU` 只能访问本人档案，`COU` 按 `org_class.counselor_user_id`
-    判定本班，`ADMIN` 默认无业务数据权限，需 `sys_user.temp_grant = 1` 才可读取（`EC-40302`）。
+    判定本班，`ADMIN` 默认无业务数据权限，需 `sys_user.temp_grant = 1` 才可读取（`EC-40302`），
+    `VIEWER`（查阅员，教务处 / 学院领导）可只读访问**全院学生**档案并导出单人 PDF，
+    但不能新增、编辑、删除或触发任何数据改动（写请求返回 `EC-40303`）。
 
     ## 八、审核
 
@@ -304,6 +306,10 @@ paths:
         `code=mentor` 时返回结构仍是同一信封，但 `fields` 恒为空 Map：本板块
         没有主表字段值，全部内容在 `arc_mentor_note` 子表。详情额外带 `notes`（按 `talkDate`
         倒序）与 `canAppend`；学生端的每条 `notes` 不含 `internalRemark` 与 `counselorId`。
+
+        查阅员（`VIEWER`）可读取六个板块的全部字段（不按 `visible_roles` 裁剪），
+        数据范围为全院学生；但 `editable` 恒为 `false`，且写接口返回 `EC-40303`。
+        敏感级别 2 的字段仍返回脱敏值，可经 `GET .../fields/{fieldCode}/reveal` 查看明文并留痕。
       parameters:
         - $ref: '#/components/parameters/SectionCode'
         - $ref: '#/components/parameters/StudentId'
@@ -732,7 +738,8 @@ paths:
       operationId: revealSensitiveField
       summary: 查看敏感字段明文
       description: |
-        仅辅导员（`X-User-Role: COU`）或持临时授权的管理员可调用；学生调用返回 `EC-40302`。
+        仅辅导员（`X-User-Role: COU`）、持临时授权的管理员或查阅员（`VIEWER`）可调用；
+        学生调用返回 `EC-40302`。查阅员的调用同样写审计，保证「谁在什么时候看了哪个字段」可追溯。
         调用即写审计日志（`arc_change_log.biz_type=REVIEW`），日志中不保存明文。
 
         当前仅板块一（`code=basic`）有敏感字段（`basic.idCard`），其余板块返回 `EC-40003`。
@@ -1143,17 +1150,21 @@ paths:
     get:
       tags: [学生]
       operationId: listStudentOptions
-      summary: 辅导员端可选学生清单
+      summary: 可选学生清单（辅导员 / 查阅员 / 授权管理员）
       description: |
-        六大板块详情的路径参数是 `studentId`，而辅导员登录后只有 `userId`。
-        页面需要先拿到「我班上有哪些学生」才能确定查看谁的档案，本接口只解决这一步，
+        六大板块详情的路径参数是 `studentId`，而辅导员 / 查阅员登录后只有 `userId`。
+        页面需要先拿到可选学生才能确定查看谁的档案，本接口只解决这一步，
         **不返回任何档案内容**（无身份证、联系方式等敏感字段）。
 
         数据范围由服务端按登录身份收口，前端不传「看谁的数据」：
 
         - 辅导员：只返回 `org_class.counselor_user_id = 当前用户` 的班级学生；
+        - 查阅员（`VIEWER`）：返回全院在读学生，不按带班关系收口；
         - 管理员：必须持临时只读授权，否则返回 `EC-40302`；
         - 学生：只返回本人（页面侧学生不需要选择器）。
+
+        每行额外带回 `majorName`、`collegeCode`、`collegeName`、`gradeYear`，
+        供「全院学生」列表按学院 / 班级筛选；仍不含任何档案字段。
 
         指定 `classCode` 时：班级不存在返回 `EC-40003`，存在但不在数据范围返回 `EC-40302`
         —— 两种提示不能混，否则辅导员会以为班级被删了。
@@ -1441,7 +1452,8 @@ paths:
         平均审核时长只统计 reviewed_at 与 submitted_at 均非空的板块，按秒数加权（不再对班级均值平均）。
 
         数据范围由服务端按角色收口：辅导员只统计自己的带班（并按 `org_class.counselor_user_id` 过滤），
-        管理员需持临时授权；学生与无授权管理员返回 `EC-40302`。
+        查阅员（`VIEWER`）统计全院学生（`scopeLabel=全院`），管理员需持临时授权；
+        学生与无授权管理员返回 `EC-40302`。
       parameters:
         - $ref: '#/components/parameters/AcademicYearQuery'
         - name: classCode
@@ -3253,7 +3265,7 @@ paths:
       operationId: listAccounts
       summary: 账号列表（`account:user:manage`）
       parameters:
-        - { name: role, in: query, required: false, schema: { type: string, enum: [STU, COU, ADMIN] } }
+        - { name: role, in: query, required: false, schema: { type: string, enum: [STU, COU, ADMIN, VIEWER] } }
         - { name: status, in: query, required: false, schema: { type: integer, enum: [0, 1] } }
         - { name: keyword, in: query, required: false, schema: { type: string } }
         - { name: pageNum, in: query, required: false, schema: { type: integer, default: 1 } }
@@ -3279,7 +3291,7 @@ paths:
               properties:
                 username: { type: string }
                 displayName: { type: string }
-                role: { type: string, enum: [STU, COU, ADMIN] }
+                role: { type: string, enum: [STU, COU, ADMIN, VIEWER] }
                 studentId: { type: integer, format: int64, description: 学生账号必填 }
                 password: { type: string, description: 为空时学生取身份证后六位、其他角色随机 }
       responses:
@@ -3351,7 +3363,7 @@ paths:
               type: object
               required: [role]
               properties:
-                role: { type: string, enum: [STU, COU, ADMIN] }
+                role: { type: string, enum: [STU, COU, ADMIN, VIEWER] }
       responses:
         '200':
           description: 操作成功
@@ -3623,8 +3635,10 @@ components:
           example: 李明
         role:
           type: string
-          description: 角色编码
-          enum: [STU, COU, ADMIN]
+          description: |-
+            角色编码：STU 学生 / COU 辅导员 / ADMIN 管理员 / VIEWER 查阅员
+            （教务处、学院领导，全院只读）
+          enum: [STU, COU, ADMIN, VIEWER]
           example: STU
         roleLabel:
           type: string
@@ -4294,7 +4308,7 @@ components:
 
     StudentOptionVO:
       type: object
-      description: 辅导员端可选学生（对应后端 StudentOptionVO）；只含导航字段
+      description: 可选学生（对应后端 StudentOptionVO）；只含导航与筛选字段
       required: [studentId, studentName, studentNo]
       properties:
         studentId:
@@ -4315,6 +4329,22 @@ components:
           type: string
           description: 班级名称；班级主数据缺失时回落为班级编码
           example: 软件2401
+        majorName:
+          type: string
+          description: 专业名称；班级未挂专业时为空
+          example: 软件工程
+        collegeCode:
+          type: string
+          description: 学院编码；班级未挂学院时为空
+          example: ZJGCS
+        collegeName:
+          type: string
+          description: 学院名称；班级未挂学院时为空
+          example: 卓越工程师学院
+        gradeYear:
+          type: integer
+          description: 年级（四位年份）；班级主数据缺失时为空
+          example: 2024
 
     LedgerClassVO:
       type: object

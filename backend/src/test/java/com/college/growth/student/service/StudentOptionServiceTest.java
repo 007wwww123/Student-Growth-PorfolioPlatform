@@ -12,7 +12,11 @@ import com.college.growth.common.context.UserContext;
 import com.college.growth.common.enums.UserRoleEnum;
 import com.college.growth.common.exception.BusinessException;
 import com.college.growth.common.org.entity.OrgClass;
+import com.college.growth.common.org.entity.OrgCollege;
+import com.college.growth.common.org.entity.OrgMajor;
 import com.college.growth.common.org.mapper.OrgClassMapper;
+import com.college.growth.common.org.mapper.OrgCollegeMapper;
+import com.college.growth.common.org.mapper.OrgMajorMapper;
 import com.college.growth.common.result.ResultCode;
 import com.college.growth.common.student.entity.StuStudent;
 import com.college.growth.common.student.mapper.StuStudentMapper;
@@ -45,11 +49,18 @@ class StudentOptionServiceTest {
     @Mock
     private OrgClassMapper orgClassMapper;
 
+    @Mock
+    private OrgCollegeMapper orgCollegeMapper;
+
+    @Mock
+    private OrgMajorMapper orgMajorMapper;
+
     private StudentOptionServiceImpl service;
 
     @BeforeEach
     void setUp() {
-        service = new StudentOptionServiceImpl(studentMapper, orgClassMapper);
+        service = new StudentOptionServiceImpl(studentMapper, orgClassMapper,
+                orgCollegeMapper, orgMajorMapper);
         lenient().when(orgClassMapper.selectOne(any())).thenReturn(null);
     }
 
@@ -153,6 +164,48 @@ class StudentOptionServiceTest {
         assertEquals(1001L, options.get(0).getStudentId());
 
         assertTrue(service.listOptions(null, "赵敏").isEmpty());
+    }
+
+    @Test
+    @DisplayName("查阅员：范围是全院学生，跨辅导员班级全部返回，并带回学院/专业")
+    void viewerSeesWholeCollege() {
+        UserContext.set(new CurrentUser(9007L, UserRoleEnum.VIEWER, false));
+        OrgClass software = orgClass("RJ2401", "软件2401", COUNSELOR_ID);
+        software.setId(2001L);
+        software.setCollegeId(3001L);
+        software.setMajorId(3101L);
+        software.setGradeYear(2024);
+        OrgClass electronic = orgClass("DZ2401", "电子2401", 9002L);
+        electronic.setId(2002L);
+        electronic.setCollegeId(3001L);
+        electronic.setMajorId(3102L);
+        electronic.setGradeYear(2024);
+        when(orgClassMapper.selectList(any())).thenReturn(List.of(software, electronic));
+        when(studentMapper.selectList(any()))
+                .thenReturn(List.of(student(1001L, "李明", "2024010101", "RJ2401"),
+                        student(1004L, "赵敏", "2024010301", "DZ2401")));
+        OrgCollege college = new OrgCollege();
+        college.setId(3001L);
+        college.setCollegeCode("ZJGCS");
+        college.setCollegeName("卓越工程师学院");
+        when(orgCollegeMapper.selectList(any())).thenReturn(List.of(college));
+        OrgMajor softwareMajor = new OrgMajor();
+        softwareMajor.setId(3101L);
+        softwareMajor.setMajorName("软件工程");
+        OrgMajor electronicMajor = new OrgMajor();
+        electronicMajor.setId(3102L);
+        electronicMajor.setMajorName("电子信息工程");
+        when(orgMajorMapper.selectList(any())).thenReturn(List.of(softwareMajor, electronicMajor));
+
+        List<StudentOptionVO> options = service.listOptions(null, null);
+
+        assertEquals(2, options.size());
+        assertEquals("软件2401", options.get(0).getClassName());
+        assertEquals("软件工程", options.get(0).getMajorName());
+        assertEquals("卓越工程师学院", options.get(0).getCollegeName());
+        assertEquals("ZJGCS", options.get(0).getCollegeCode());
+        assertEquals(2024, options.get(0).getGradeYear());
+        assertEquals("电子信息工程", options.get(1).getMajorName());
     }
 
     private OrgClass orgClass(String code, String name, Long counselorId) {

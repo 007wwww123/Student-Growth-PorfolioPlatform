@@ -21,10 +21,16 @@ import { DEMO_ACADEMIC_YEAR, SECTIONS } from '@/sectionMeta'
 const user = getUser()
 
 const canSeeOverview = computed(
-  () => user?.role === 'COU' || (user?.role === 'ADMIN' && user?.tempGrant === true),
+  () =>
+    user?.role === 'COU' ||
+    user?.role === 'VIEWER' ||
+    (user?.role === 'ADMIN' && user?.tempGrant === true),
 )
 
 const introDesc = computed(() => {
+  if (user?.role === 'VIEWER') {
+    return `${DEMO_ACADEMIC_YEAR} 学年全院进度：建档规模、六板块完成情况、退回率与平均审核时长，数据按全院学生统计；查阅员只读，可进入各板块查看学生档案。`
+  }
   if (canSeeOverview.value) {
     return `${DEMO_ACADEMIC_YEAR} 学年进度：建档规模、六板块完成情况、退回率与平均审核时长，数据按你的带班范围统计。`
   }

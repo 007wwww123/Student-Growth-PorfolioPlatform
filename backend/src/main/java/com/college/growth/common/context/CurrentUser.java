@@ -21,13 +21,23 @@ public record CurrentUser(Long userId, UserRoleEnum role, boolean tempGrant) {
         return role == UserRoleEnum.COU;
     }
 
+    /** 是否查阅员视角（教务处 / 学院领导，全院只读）。 */
+    public boolean isViewer() {
+        return role == UserRoleEnum.VIEWER;
+    }
+
     /** 管理员是否可读业务数据：必须持有临时授权。 */
     public boolean isAdminWithGrant() {
         return role == UserRoleEnum.ADMIN && tempGrant;
     }
 
-    /** 是否具备读取业务数据的资格。 */
+    /**
+     * 是否具备读取业务数据的资格。
+     *
+     * <p>查阅员天然具备只读资格，数据范围为全院（不限班级）；写操作由
+     * {@code ViewerReadOnlyFilter} 与各业务 Service 双重拦截。</p>
+     */
     public boolean canReadBusinessData() {
-        return isStudent() || isCounselor() || isAdminWithGrant();
+        return isStudent() || isCounselor() || isAdminWithGrant() || isViewer();
     }
 }

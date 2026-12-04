@@ -189,6 +189,7 @@ onMounted(async () => {
           <option value="STU">学生</option>
           <option value="COU">辅导员</option>
           <option value="ADMIN">管理员</option>
+          <option value="VIEWER">查阅员</option>
         </select>
         <select v-model="query.status" @change="query.pageNum = 1; load()">
           <option :value="undefined">全部状态</option>
@@ -215,6 +216,7 @@ onMounted(async () => {
                 <option value="STU">学生</option>
                 <option value="COU">辅导员</option>
                 <option value="ADMIN">管理员</option>
+                <option value="VIEWER">查阅员</option>
               </select>
               <span v-else>{{ row.roleLabel }}</span>
             </td>
@@ -251,6 +253,7 @@ onMounted(async () => {
         <select v-model="createForm.role">
           <option value="COU">辅导员</option>
           <option value="ADMIN">管理员</option>
+          <option value="VIEWER">查阅员（全院只读）</option>
           <option value="STU">学生</option>
         </select>
         <input v-if="createForm.role === 'STU'" v-model.number="createForm.studentId" type="number" placeholder="学生 ID（如 1001）" />

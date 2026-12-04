@@ -39,8 +39,17 @@ assert.ok(!adminNoGrant.includes('班级台账'), '无授权管理员不应有�
 assert.equal(navGroupsOf('ADMIN', false).length, 1, '无授权管理员应只有一组')
 assert.equal(navGroupsOf('ADMIN', false)[0].title, '系统管理', '分组标题应为系统管理')
 
+// 查阅员：总览 + 全院学生 + 六大板块，全部只读入口；没有审核/建档/归档/台账/系统管理
+const viewer = labels('VIEWER')
+assert.deepEqual(viewer, ['总览', '全院学生', '基本信息', '学业发展', '兴趣特长', '生活心理', '职业规划', '导师寄语'], '查阅员菜单应为总览 + 全院学生 + 六大板块')
+assert.ok(!viewer.includes('审核工作台'), '查阅员不应有审核工作台')
+assert.ok(!viewer.includes('批量建档') && !viewer.includes('毕业归档'), '查阅员不应有建档/归档写入口')
+assert.ok(!viewer.includes('字段权限配置') && !viewer.includes('账号管理'), '查阅员不应有系统管理入口')
+assert.equal(viewer.length, 8, `查阅员菜单应为 8 项，实际 ${viewer.length}`)
+assert.equal(navGroupsOf('VIEWER').length, 3, '查阅员菜单应分为三组')
+
 // 所有菜单项路径唯一且以 / 开头，避免两个入口指向同一页导致高亮冲突
-for (const [role, grant] of [['STU', false], ['COU', false], ['ADMIN', true], ['ADMIN', false]] as const) {
+for (const [role, grant] of [['STU', false], ['COU', false], ['ADMIN', true], ['ADMIN', false], ['VIEWER', false]] as const) {
   const paths = flat(role, grant).map((item) => item.to)
   assert.equal(new Set(paths).size, paths.length, `${role}(grant=${grant}) 菜单路径重复：${paths.join(',')}`)
   for (const path of paths) {
@@ -52,5 +61,6 @@ console.log('PASS  学生菜单：六大板块 + 变更记录')
 console.log('PASS  辅导员菜单：总览 + 六板块 + 审核/台账 + 档案管理，共 14 项')
 console.log('PASS  持授权管理员：总览 + 六板块 + 审核 + 十一项系统管理（含台账），共 20 项')
 console.log('PASS  无授权管理员：仅十一项系统管理，无死链')
+console.log('PASS  查阅员：总览 + 全院学生 + 六板块，共 8 项且无写入口')
 console.log('PASS  菜单路径唯一且为绝对路径')
-console.log('\n合计 5 项，失败 0 项')
+console.log('\n合计 6 项，失败 0 项')

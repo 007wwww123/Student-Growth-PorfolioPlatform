@@ -101,7 +101,7 @@ public class MentorSectionServiceImpl implements MentorSectionService {
         ArcProfile profile = locator.find(studentId, MentorConstants.SECTION_CODE, year);
         String status = profile == null ? ProfileStatusEnum.DRAFT.name() : profile.getStatus();
         boolean writable = ProfileStatusEnum.valueOf(status).isWritable();
-        boolean counselorView = user.isCounselor() || user.isAdminWithGrant();
+        boolean counselorView = user.isCounselor() || user.isAdminWithGrant() || user.isViewer();
 
         List<ArcFieldDef> defs = definitions.listActive(MentorConstants.SECTION_CODE);
         ArcFieldDef topicDef = defs.stream()
@@ -110,9 +110,10 @@ public class MentorSectionServiceImpl implements MentorSectionService {
 
         List<FieldMetaVO> metadata = new ArrayList<>();
         for (ArcFieldDef def : defs) {
-            if (user.isAdminWithGrant() || hasRole(def.getVisibleRoles(), user)) {
+            if (user.isAdminWithGrant() || user.isViewer() || hasRole(def.getVisibleRoles(), user)) {
                 metadata.add(FieldMetaVO.from(def,
-                        writable && !user.isAdminWithGrant() && hasRole(def.getEditableRoles(), user),
+                        writable && !user.isAdminWithGrant() && !user.isViewer()
+                                && hasRole(def.getEditableRoles(), user),
                         false));
             }
         }
@@ -420,6 +421,11 @@ public class MentorSectionServiceImpl implements MentorSectionService {
         if (user.role() == UserRoleEnum.ADMIN) {
             throw new BusinessException(ResultCode.PERMISSION_DENIED,
                     "管理员只负责配置字段权限，不能修改档案内容");
+        }
+        // 查阅员为全院只读角色，写操作一律拒绝（路由入口之外再加一层）。
+        if (user.isViewer()) {
+            throw new BusinessException(ResultCode.PERMISSION_DENIED,
+                    "查阅员为只读角色，不能修改档案内容");
         }
     }
 

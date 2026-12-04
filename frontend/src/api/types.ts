@@ -43,8 +43,13 @@ export type SectionCode = 'basic' | 'academic' | 'interest' | 'life' | 'career' 
 /** 档案板块状态，与后端 ProfileStatusEnum 一致。 */
 export type ProfileStatus = 'DRAFT' | 'SUBMITTED' | 'RETURNED' | 'APPROVED' | 'LOCKED'
 
-/** 平台三类角色，与后端 UserRoleEnum 一致。 */
-export type UserRole = 'STU' | 'COU' | 'ADMIN'
+/**
+ * 平台四类角色，与后端 UserRoleEnum 一致。
+ *
+ * <p>VIEWER（查阅员）面向教务处老师与学院领导：全院学生档案只读查阅 + 单人 PDF 导出，
+ * 不能新增、编辑、删除任何业务数据。</p>
+ */
+export type UserRole = 'STU' | 'COU' | 'ADMIN' | 'VIEWER'
 
 /** 当前登录用户，对应后端 UserVO。 */
 export interface SessionUser {
@@ -229,10 +234,10 @@ export interface ReviewDecision {
 }
 
 /**
- * 辅导员端可选学生，对应后端 StudentOptionVO。
+ * 可选学生，对应后端 StudentOptionVO。
  *
- * 只含导航所需字段：板块详情的路径参数就是这里的 {@code studentId}。
- * 不含任何档案内容，选择器不是数据视图。
+ * 只含导航与筛选所需字段：板块详情的路径参数就是这里的 {@code studentId}。
+ * 不含任何档案内容，选择器 / 全院学生列表不是数据视图。
  */
 export interface StudentOption {
   studentId: number
@@ -240,6 +245,14 @@ export interface StudentOption {
   studentNo?: string
   classCode?: string
   className?: string
+  /** 专业名称；班级未挂专业时为空 */
+  majorName?: string
+  /** 学院编码；班级未挂学院时为空 */
+  collegeCode?: string
+  /** 学院名称；班级未挂学院时为空 */
+  collegeName?: string
+  /** 年级（四位年份） */
+  gradeYear?: number
 }
 
 /**

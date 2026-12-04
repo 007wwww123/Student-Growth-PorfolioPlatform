@@ -115,8 +115,17 @@ watch(form, () => {
  * 没有权限；强制只读也保证即使某个字段的 editable 位被误配为 true，也不会在管理端出现输入框。</p>
  */
 const isAdmin = computed(() => user?.role === 'ADMIN')
+/**
+ * 查阅员（教务处 / 学院领导）：全院只读。
+ *
+ * <p>服务端对查阅员返回的 {@code editable} 恒为 false，写接口也会返回 EC-40303；
+ * 这里再显式收口，避免字段权限被误配后管理端出现输入框。</p>
+ */
+const isViewer = computed(() => user?.role === 'VIEWER')
 /** 没有详情（未选学生 / 加载中 / 出错）时一律不可编辑，避免对着空白表单提交。 */
-const editable = computed(() => section.value != null && section.value.editable && !isAdmin.value)
+const editable = computed(
+  () => section.value != null && section.value.editable && !isAdmin.value && !isViewer.value,
+)
 const statusLabel = computed(() =>
   section.value ? (STATUS_LABELS[section.value.status] ?? section.value.status) : '',
 )
@@ -505,6 +514,16 @@ onBeforeUnmount(() => clearInterval(autoSaveTimer))
         </span>
       </div>
 
+      <!-- 查阅员模式：全院只读，提供回到「全院学生」筛选页的入口 -->
+      <div v-else-if="isViewer" class="alert alert--viewer">
+        <strong>查阅员只读</strong>
+        <span>
+          可查看全院学生本板块的全部内容并导出 PDF，不能新增、编辑、删除或提交数据。
+          按学院 / 班级筛选学生请前往
+          <RouterLink to="/college-students">全院学生</RouterLink>。
+        </span>
+      </div>
+
       <!-- 退回理由：学生必须能看到被退回的原因，不能只给一个「已退回」标签 -->
       <div v-if="returnNote" class="alert alert--return">
         <div class="alert__head">
@@ -551,7 +570,7 @@ onBeforeUnmount(() => clearInterval(autoSaveTimer))
         />
 
         <form class="board__form" @submit.prevent="onSave">
-          <FieldList :fields="fields" :form="form" :errors="fieldHints" :readonly="isAdmin" :student-id="studentId ?? undefined" />
+          <FieldList :fields="fields" :form="form" :errors="fieldHints" :readonly="isAdmin || isViewer" :student-id="studentId ?? undefined" />
 
           <div class="board__actions">
             <!-- 可编辑：草稿 / 已退回。辅导员只改本班维护字段，提交动作始终由学生本人发起 -->
@@ -588,7 +607,9 @@ onBeforeUnmount(() => clearInterval(autoSaveTimer))
               </span>
             </template>
 
-            <span v-else class="board__lock">当前状态不可编辑</span>
+            <span v-else class="board__lock">
+              {{ isViewer ? '查阅员为只读角色，当前内容仅供查阅' : '当前状态不可编辑' }}
+            </span>
 
             <button type="button" class="btn btn--ghost" @click="load">重新加载</button>
           </div>
@@ -652,6 +673,20 @@ onBeforeUnmount(() => clearInterval(autoSaveTimer))
 
 .alert--admin a {
   color: #1d4ed8;
+  font-weight: 600;
+  text-decoration: underline;
+}
+
+.alert--viewer {
+  display: flex;
+  gap: 10px;
+  border: 1px solid #fde68a;
+  background: #fffbeb;
+  color: #92400e;
+}
+
+.alert--viewer a {
+  color: #b45309;
   font-weight: 600;
   text-decoration: underline;
 }

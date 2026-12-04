@@ -82,6 +82,13 @@ const router = createRouter({
       meta: { title: '审核工作台', roles: ['COU', 'ADMIN'] },
     },
     {
+      path: '/college-students',
+      name: 'college-students',
+      component: () => import('@/views/CollegeStudentListView.vue'),
+      // 查阅员（教务处 / 学院领导）专属：全院学生按学院/班级/姓名/学号筛选后查看档案
+      meta: { title: '全院学生', roles: ['VIEWER'] },
+    },
+    {
       path: '/ledger',
       name: 'ledger-list',
       component: () => import('@/views/ledger/LedgerView.vue'),

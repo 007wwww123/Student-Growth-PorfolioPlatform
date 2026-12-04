@@ -69,13 +69,14 @@ public class SectionFormService {
         var metadata = new ArrayList<FieldMetaVO>();
         boolean writable = ProfileStatusEnum.valueOf(status).isWritable();
         for (var def : definitions.listActive(section.name())) {
-            if (user.isAdminWithGrant() || hasRole(def.getVisibleRoles(), user)) {
+            if (user.isAdminWithGrant() || user.isViewer() || hasRole(def.getVisibleRoles(), user)) {
                 int level = def.getSensitiveLevel() == null ? 0 : def.getSensitiveLevel();
                 boolean masked = level >= 2 || level == 1 && user.isStudent();
                 ArcProfileItem item = items.get(def.getFieldCode());
                 Object value = displayValue(def, FieldValueCodec.read(def, item));
                 fields.put(shortName(def), masked ? SensitiveMasker.maskValue(def.getFieldCode(), value) : value);
                 FieldMetaVO meta = FieldMetaVO.from(def, writable && !user.isAdminWithGrant()
+                        && !user.isViewer()
                         && hasRole(def.getEditableRoles(), user), masked);
                 // 学生提交的 STU_CFM 修改申请对外仍显示正式值，候选值单独下发，
                 // 由前端「待确认」区展示并交给辅导员确认/驳回。
@@ -132,6 +133,7 @@ public class SectionFormService {
         String year = AcademicYearUtils.resolve(academicYear);
         CurrentUser user = UserContext.get();
         denyAdminContentEdit(user);
+        denyViewerContentEdit(user);
         classes.requireStudentScope(studentId, year, user);
         if (fields.isEmpty()) {
             throw new BusinessException(ResultCode.PARAM_MISSING, "没有需要保存的字段");
@@ -284,6 +286,14 @@ public class SectionFormService {
         if (user.role() == UserRoleEnum.ADMIN) {
             throw new BusinessException(ResultCode.PERMISSION_DENIED,
                     "管理员只负责配置字段权限，不能修改档案内容");
+        }
+    }
+
+    /** 查阅员是全院只读角色：任何写操作都必须拒绝，即使绕过了路由入口。 */
+    private void denyViewerContentEdit(CurrentUser user) {
+        if (user.isViewer()) {
+            throw new BusinessException(ResultCode.PERMISSION_DENIED,
+                    "查阅员为只读角色，不能修改档案内容");
         }
     }
 

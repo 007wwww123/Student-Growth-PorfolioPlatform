@@ -1,10 +1,14 @@
 package com.college.growth.common.enums;
 
 /**
- * 平台三类角色。
+ * 平台四类角色。
  *
  * <p>角色决定字段级可见与可编辑。管理员只管系统、配置与权限，
  * 默认不具备业务数据权限，因此不出现在任何字段的 {@code visible_roles} 中。</p>
+ *
+ * <p>{@link #VIEWER}（查阅员）面向教务处老师与学院领导：只读查阅全院学生档案，
+ * 可查看六个板块的全部内容并导出 PDF，但不能新增、编辑、删除任何业务数据。
+ * 该角色不参与字段级编辑权限配置，也不出现在 {@code editable_roles} 中。</p>
  */
 public enum UserRoleEnum {
 
@@ -13,7 +17,9 @@ public enum UserRoleEnum {
     /** 辅导员：维护本班学生档案，审核提交内容。 */
     COU("辅导员"),
     /** 学生：填写与提交本人档案，只读字段由学校维护。 */
-    STU("学生");
+    STU("学生"),
+    /** 查阅员：教务处 / 学院领导，只读查看全院学生档案并导出，不可做任何数据改动。 */
+    VIEWER("查阅员");
 
     private final String label;
 

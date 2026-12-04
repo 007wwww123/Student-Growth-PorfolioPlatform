@@ -75,6 +75,20 @@ const REVIEW_ITEM: NavItem = {
 }
 
 /**
+ * 全院学生：查阅员专属的「先筛选、再查看档案」入口。
+ *
+ * <p>与顶部「学生档案」快捷选择条互补：这里提供学院 / 班级 / 姓名 / 学号四个筛选条件，
+ * 适合教务处、学院领导按范围调阅；选中后同样进入六大板块的只读详情。</p>
+ */
+const COLLEGE_STUDENTS_ITEM: NavItem = {
+  key: 'college-students',
+  label: '全院学生',
+  icon: 'profile',
+  to: '/college-students',
+  matchNames: ['college-students'],
+}
+
+/**
  * 班级台账：辅导员看本班，持临时授权的管理员可看全部。
  *
  * <p>台账是业务数据视图，与审核工作台同组：辅导员的工作流是「台账发现待办 → 进审核」，
@@ -222,15 +236,16 @@ const ACCOUNT_ITEM: NavItem = {
   matchNames: ['admin-accounts'],
 }
 
-/** 教师、管理员共用一类菜单：总览 + 六大模块 + 审核工作台。 */
+/** 教师、管理员、查阅员共用一类菜单：总览 + 六大模块 + 业务入口。 */
 export function isStaff(role: UserRole | undefined): boolean {
-  return role === 'COU' || role === 'ADMIN'
+  return role === 'COU' || role === 'ADMIN' || role === 'VIEWER'
 }
 
 /**
  * 按角色返回左侧菜单分组。
  *
- * <p>学生只有六大板块；教师与管理员多「总览」（数据可视化入口）与审核工作台。
+ * <p>学生只有六大板块；教师与管理员多「总览」（数据可视化入口）与审核工作台；
+ * 查阅员（教务处 / 学院领导）多「总览」「全院学生」与六大板块，全部为只读入口。
  * 顶部栏不区分角色，因此不在这个模型里。</p>
  *
  * <p><b>口径（已与产品确认，勿按"bug"改回）</b>：教师/管理员为 <b>总览 + 六大模块 + 审核工作台</b>
@@ -253,6 +268,16 @@ export function navGroupsOf(role: UserRole | undefined, tempGrant = false): NavG
     // 无业务数据权限：总览/板块/审核都会 403 或空视图，菜单里不出现；
     // 系统管理（字段权限、组织架构、账号管理）不接触档案内容，保留。
     return [{ key: 'system', title: '系统管理', items: [PERMISSION_ITEM, FIELD_DEF_ITEM, IMPORT_ITEM, ORG_ITEM, ACCOUNT_ITEM, TEMP_GRANT_ITEM, AUDIT_ITEM, CHANGE_ITEM, CLASS_EXPORT_ITEM, DICT_ITEM, UNFREEZE_ITEM] }]
+  }
+  if (role === 'VIEWER') {
+    // 查阅员与教师端同一套布局：总览 + 全院学生 + 六大板块。
+    // 没有审核、建档、归档、台账、系统管理——这些都是写入口或管理员能力，
+    // 服务端也会用 ViewerReadOnlyFilter 拒绝其写请求。
+    return [
+      { key: 'overview', items: [OVERVIEW_ITEM] },
+      { key: 'college', title: '学生查阅', items: [COLLEGE_STUDENTS_ITEM] },
+      { key: 'sections', title: '档案模块', items: SECTION_ITEMS },
+    ]
   }
   if (isStaff(role)) {
     // 台账对辅导员挂在「审核」组（发现待办 → 进审核），对管理员挂在「系统管理」组：
