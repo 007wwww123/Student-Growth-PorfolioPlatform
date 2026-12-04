@@ -1,0 +1,30 @@
+# DeepSeek Harness Web 服务（systemd）
+# 安装：见 README 第十六节
+# 访问：只监听 127.0.0.1，通过 SSH 隧道打开，不暴露公网
+#   ssh -N -L 3080:127.0.0.1:3080 root@<公网IP>
+#   浏览器打开 http://127.0.0.1:3080
+#
+# 端口/参数以 `dsh --help` 为准；默认 Web UI 在 127.0.0.1:3080
+
+[Unit]
+Description=DeepSeek Harness Web UI
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+Type=simple
+User=dsh
+Group=dsh
+WorkingDirectory=/opt/dsh
+Environment=NODE_ENV=production
+Environment=HOME=/opt/dsh
+ExecStart=/usr/local/bin/dsh web
+Restart=on-failure
+RestartSec=5
+# 和档案平台共用 6G 内存，DSH 最多吃 1G
+MemoryMax=1G
+NoNewPrivileges=true
+PrivateTmp=true
+
+[Install]
+WantedBy=multi-user.target
