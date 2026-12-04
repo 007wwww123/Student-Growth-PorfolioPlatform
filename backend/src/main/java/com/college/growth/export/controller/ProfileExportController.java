@@ -5,6 +5,7 @@ import com.college.growth.export.service.ProfileExportService;
 import com.college.growth.export.vo.ExportTaskVO;
 import com.college.growth.permission.support.RequirePermission;
 import java.nio.charset.StandardCharsets;
+import java.util.List;
 import org.springframework.http.ContentDisposition;
 import org.springframework.http.HttpHeaders;
 import org.springframework.http.MediaType;
@@ -39,8 +40,9 @@ public class ProfileExportController {
     @PostMapping("/profiles/{studentId}")
     @RequirePermission("export:profile:excel")
     public Result<ExportTaskVO> create(@PathVariable Long studentId,
-                                       @RequestParam(required = false) String academicYear) {
-        return Result.success(profileExportService.create(studentId, academicYear));
+                                       @RequestParam(required = false) String academicYear,
+                                       @RequestParam(required = false) List<String> sections) {
+        return Result.success(profileExportService.create(studentId, academicYear, sections));
     }
 
     @GetMapping("/tasks/{id}")

@@ -19,7 +19,7 @@ import {
 import { createExportTask, downloadExport } from '@/api/export'
 import type { SectionCode, SectionVO } from '@/api/types'
 import { formatValue, formFromFields, renderFieldsOf, type PendingItem } from '@/fieldMeta'
-import { DEMO_ACADEMIC_YEAR, DEMO_STUDENT_ID, SECTION_MAP, STATUS_LABELS } from '@/sectionMeta'
+import { DEMO_ACADEMIC_YEAR, DEMO_STUDENT_ID, SECTIONS, SECTION_MAP, STATUS_LABELS } from '@/sectionMeta'
 
 /**
  * 板块页面的公共外壳。
@@ -57,6 +57,10 @@ const confirmingWithdraw = ref(false)
 const error = ref<ApiError | null>(null)
 const notice = ref('')
 const exporting = ref(false)
+/** 导出模块多选：默认全选，保持「一键导出整份档案」的旧习惯。 */
+const exportPanelOpen = ref(false)
+const exportSections = ref<SectionCode[]>(SECTIONS.map((item) => item.code))
+const allExportSelected = computed(() => exportSections.value.length === SECTIONS.length)
 /** 表单有未保存修改；35 秒定时器只在这种情况下自动保存。 */
 const dirty = ref(false)
 
@@ -340,17 +344,26 @@ function buildPayload(): Record<string, unknown> | null {
   }
 }
 
+function toggleAllExport(): void {
+  exportSections.value = allExportSelected.value ? [] : SECTIONS.map((item) => item.code)
+}
+
 async function onExport(): Promise<void> {
   const targetId = studentId.value
   if (exporting.value || targetId == null) {
     return
   }
+  if (exportSections.value.length === 0) {
+    notice.value = '请至少选择一个导出模块'
+    return
+  }
   exporting.value = true
   error.value = null
   try {
-    const task = await createExportTask(targetId, DEMO_ACADEMIC_YEAR)
+    const task = await createExportTask(targetId, DEMO_ACADEMIC_YEAR, exportSections.value)
     await downloadExport(task.id, task.fileName)
-    notice.value = 'Excel 已生成并开始下载（链接 24 小时内有效）'
+    notice.value = `已按所选 ${exportSections.value.length} 个模块生成 Excel（链接 24 小时内有效）`
+    exportPanelOpen.value = false
   } catch (e) {
     error.value = isApiError(e) ? e : null
   } finally {
@@ -490,13 +503,48 @@ onBeforeUnmount(() => clearInterval(autoSaveTimer))
             type="button"
             class="btn btn--small"
             :disabled="exporting"
-            @click="onExport"
+            @click="exportPanelOpen = true"
           >
             {{ exporting ? '生成中…' : '导出 Excel' }}
           </button>
         </div>
       </template>
     </PageHeader>
+
+    <!-- 导出模块多选：只导出勾选模块，全部勾选时仍是一个包含六模块的工作簿 -->
+    <div v-if="exportPanelOpen" class="export">
+      <div class="export__head">
+        <div>
+          <strong>选择导出模块</strong>
+          <p>只导出勾选的模块；勾选全部六个时，生成一个包含全部模块的 Excel 文件。</p>
+        </div>
+        <button type="button" class="btn btn--ghost btn--small" @click="exportPanelOpen = false">
+          关闭
+        </button>
+      </div>
+      <div class="export__grid">
+        <label v-for="item in SECTIONS" :key="item.code" class="export__item">
+          <input v-model="exportSections" type="checkbox" :value="item.code" />
+          <span>{{ item.name }}</span>
+        </label>
+      </div>
+      <div class="export__actions">
+        <button type="button" class="btn btn--small" @click="toggleAllExport">
+          {{ allExportSelected ? '清空' : '全选' }}
+        </button>
+        <span class="export__hint">已选 {{ exportSections.length }} / {{ SECTIONS.length }} 个模块</span>
+        <span class="export__spacer" />
+        <button type="button" class="btn" @click="exportPanelOpen = false">取消</button>
+        <button
+          type="button"
+          class="btn btn--primary"
+          :disabled="exporting || exportSections.length === 0"
+          @click="onExport"
+        >
+          {{ exporting ? '生成中…' : '确认导出' }}
+        </button>
+      </div>
+    </div>
 
     <!-- 辅导员/管理员：先选学生，再看板块。未选择时不加载任何板块数据 -->
     <StudentScopeBar v-if="needsPick" />
@@ -834,5 +882,77 @@ onBeforeUnmount(() => clearInterval(autoSaveTimer))
   color: #b45454;
   font-size: 12px;
   font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+}
+
+.btn--small {
+  padding: 4px 9px;
+  font-size: 12.5px;
+}
+
+.export {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  padding: 14px 16px;
+  border: 1px solid #bfdbfe;
+  border-radius: var(--radius);
+  background: #eff6ff;
+}
+
+.export__head {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 12px;
+}
+
+.export__head strong {
+  color: #1e3a8a;
+  font-size: 13.5px;
+}
+
+.export__head p {
+  margin: 4px 0 0;
+  color: #1e40af;
+  font-size: 12.5px;
+  line-height: 1.5;
+}
+
+.export__grid {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 8px 12px;
+}
+
+.export__item {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  padding: 7px 10px;
+  border: 1px solid #dbeafe;
+  border-radius: 6px;
+  background: #fff;
+  color: #1f2937;
+  font-size: 13px;
+  cursor: pointer;
+}
+
+.export__item input {
+  accent-color: var(--color-primary);
+}
+
+.export__actions {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+
+.export__hint {
+  color: #1e40af;
+  font-size: 12px;
+}
+
+.export__spacer {
+  flex: 1;
 }
 </style>

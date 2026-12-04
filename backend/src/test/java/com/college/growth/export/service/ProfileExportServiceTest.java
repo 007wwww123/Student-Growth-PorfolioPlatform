@@ -4,6 +4,8 @@ import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.Mockito.lenient;
+import static org.mockito.Mockito.never;
+import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
 import com.baomidou.mybatisplus.core.MybatisConfiguration;
@@ -24,10 +26,12 @@ import com.college.growth.common.profile.entity.ArcProfile;
 import com.college.growth.common.profile.mapper.ArcProfileItemMapper;
 import com.college.growth.common.profile.mapper.ArcProfileMapper;
 import com.college.growth.common.result.ResultCode;
+import com.college.growth.common.student.entity.StuStudent;
 import com.college.growth.common.student.mapper.StuStudentMapper;
 import com.college.growth.export.entity.SysExportTask;
 import com.college.growth.export.mapper.SysExportTaskMapper;
 import com.college.growth.export.service.impl.ProfileExportServiceImpl;
+import com.college.growth.export.vo.ExportTaskVO;
 import java.time.LocalDateTime;
 import java.util.ArrayList;
 import java.util.List;
@@ -37,6 +41,7 @@ import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
+import org.mockito.ArgumentCaptor;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
 
@@ -86,8 +91,47 @@ class ProfileExportServiceTest {
         when(profileMapper.selectList(any())).thenReturn(profilesWithDraft());
 
         BusinessException ex = assertThrows(BusinessException.class,
-                () -> service.create(1001L, "2025-2026-1"));
+                () -> service.create(1001L, "2025-2026-1", null));
         assertEquals(ResultCode.EXPORT_NOT_READY.getCode(), ex.getResultCode().getCode());
+    }
+
+    @Test
+    @DisplayName("unknown export module is rejected")
+    void unknownSectionRejected() {
+        BusinessException ex = assertThrows(BusinessException.class,
+                () -> service.create(1001L, "2025-2026-1", List.of("basic", "unknown")));
+        assertEquals(ResultCode.PARAM_INVALID.getCode(), ex.getResultCode().getCode());
+    }
+
+    @Test
+    @DisplayName("student can export an approved subset without all six approved")
+    void studentExportsApprovedSubset() {
+        UserContext.set(new CurrentUser(1001L, UserRoleEnum.STU, false));
+        when(profileMapper.selectList(any())).thenReturn(List.of(
+                profile("BASIC", "APPROVED"), profile("ACADEMIC", "DRAFT")));
+        StuStudent student = new StuStudent();
+        student.setId(1001L);
+        student.setName("李明");
+        student.setStudentNo("2024010101");
+        when(studentMapper.selectById(1001L)).thenReturn(student);
+        when(renderer.render(any())).thenReturn(new byte[]{1, 2, 3});
+        when(taskMapper.insert(any(SysExportTask.class))).thenAnswer(invocation -> {
+            SysExportTask task = invocation.getArgument(0);
+            task.setId(9L);
+            return 1;
+        });
+
+        ExportTaskVO result = service.create(1001L, "2025-2026-1", List.of("basic"));
+
+        assertEquals("SUCCESS", result.getStatus());
+        ArgumentCaptor<ProfileExportData> captor = ArgumentCaptor.forClass(ProfileExportData.class);
+        verify(renderer).render(captor.capture());
+        assertEquals(1, captor.getValue().getSections().size());
+        assertEquals("基本信息", captor.getValue().getSections().get(0).getName());
+        // 未勾选学业发展时，证书/竞赛不得进入导出数据
+        assertEquals(List.of(), captor.getValue().getCertificates());
+        assertEquals(List.of(), captor.getValue().getEvents());
+        verify(certificateMapper, never()).selectList(any());
     }
 
     @Test
@@ -118,6 +162,13 @@ class ProfileExportServiceTest {
             profiles.add(profile);
         }
         return profiles;
+    }
+
+    private ArcProfile profile(String sectionCode, String status) {
+        ArcProfile profile = new ArcProfile();
+        profile.setSectionCode(sectionCode);
+        profile.setStatus(status);
+        return profile;
     }
 
     private SysExportTask task(Long operatorId, LocalDateTime expireAt) {

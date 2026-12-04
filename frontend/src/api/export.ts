@@ -1,4 +1,5 @@
 import http, { request } from './http'
+import type { SectionCode } from './types'
 
 /** 单人档案 Excel 导出（与班级汇总共用下载接口）。 */
 
@@ -13,11 +14,25 @@ export interface ExportTask {
   expireAt: string
 }
 
-export function createExportTask(studentId: number, academicYear: string): Promise<ExportTask> {
+/**
+ * 创建导出任务。
+ *
+ * <p>{@code sections} 为空时后端按「全部六个模块」处理；传入时只导出所选模块，
+ * 后端再校验一遍模块编码，前端筛只是减少一次必然失败的请求。</p>
+ */
+export function createExportTask(
+  studentId: number,
+  academicYear: string,
+  sections?: SectionCode[],
+): Promise<ExportTask> {
+  const params: Record<string, string> = { academicYear }
+  if (sections && sections.length > 0) {
+    params.sections = sections.join(',')
+  }
   return request<ExportTask>({
     url: `/export/profiles/${studentId}`,
     method: 'POST',
-    params: { academicYear },
+    params,
   })
 }
 

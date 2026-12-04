@@ -2240,10 +2240,28 @@ paths:
       tags: [系统管理]
       operationId: createProfileExport
       summary: 创建单人档案 Excel 导出（`export:profile:excel`）
-      description: 学生要求六板块全部 APPROVED/LOCKED，否则返回 EC-40905；COU 可直接导出。下载链接 24 小时有效。
+      description: |
+        只导出 `sections` 勾选的模块：每个选中模块生成一张明细工作表，未选中模块及其成果
+        （证书/竞赛属于学业发展）不会出现在工作簿中；全部勾选时即一个包含六个模块的 Excel。
+
+        学生要求**所选模块**均为 APPROVED/LOCKED，未选模块不影响导出，否则返回 EC-40905；
+        COU 可直接导出。模块编码非法返回 EC-40003，选中列表为空返回 EC-40002。
+        下载链接 24 小时有效。
       parameters:
         - { name: studentId, in: path, required: true, schema: { type: integer, format: int64 } }
         - { name: academicYear, in: query, required: false, schema: { type: string } }
+        - name: sections
+          in: query
+          required: false
+          description: 逗号分隔的板块编码，如 `basic,academic`；省略或为空表示全部六个
+          style: form
+          explode: false
+          schema:
+            type: array
+            minItems: 1
+            items:
+              type: string
+              enum: [basic, academic, interest, life, career, mentor]
       responses:
         '200':
           description: 导出任务
@@ -2251,8 +2269,10 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/ObjectResponse'
+        '400':
+          $ref: '#/components/responses/BadRequest'
         '409':
-          description: 板块未全部通过（EC-40905）
+          description: 所选模块未全部通过（EC-40905）
 
   /export/tasks/{id}:
     get:
