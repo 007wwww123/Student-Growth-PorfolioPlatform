@@ -89,6 +89,20 @@ const COLLEGE_STUDENTS_ITEM: NavItem = {
 }
 
 /**
+ * 我的简历：学生专属。
+ *
+ * <p>简历内容由服务端聚合本人档案生成，学生不能生成别人的；教师端不出现该入口。
+ * 放在板块之后、变更记录之前，学生填完档案顺势就能导出简历。</p>
+ */
+const RESUME_ITEM: NavItem = {
+  key: 'resume',
+  label: '我的简历',
+  icon: 'profile',
+  to: '/resume',
+  matchNames: ['resume'],
+}
+
+/**
  * 班级台账：辅导员看本班，持临时授权的管理员可看全部。
  *
  * <p>台账是业务数据视图，与审核工作台同组：辅导员的工作流是「台账发现待办 → 进审核」，
@@ -371,5 +385,5 @@ function baseGroupsOf(
     }
     return groups
   }
-  return [{ key: 'sections', title: '档案板块', items: [...SECTION_ITEMS, CHANGE_ITEM] }]
+  return [{ key: 'sections', title: '档案板块', items: [...SECTION_ITEMS, RESUME_ITEM, CHANGE_ITEM] }]
 }

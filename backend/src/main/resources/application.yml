@@ -89,6 +89,19 @@ growth:
     # 完成标记补偿重算：每天 03:30 扫一遍当前学年，只处理绕过状态机的旁路数据
     refresh-enabled: ${COMPLETION_REFRESH_ENABLED:true}
     refresh-cron: ${COMPLETION_REFRESH_CRON:0 30 3 * * ?}
+  ai:
+    # AI 能力默认关闭：未配置密钥的环境不应把学生档案发往外部服务。
+    # 启用 = AI_ENABLED=true 且 AI_API_KEY 非空；密钥只从环境变量注入，禁止入库、禁止下发前端。
+    enabled: ${AI_ENABLED:false}
+    base-url: ${AI_BASE_URL:https://maas-api.simple-server.cn/v1}
+    api-key: ${AI_API_KEY:}
+    model: ${AI_MODEL:qwen3.8-flash}
+    timeout-seconds: ${AI_TIMEOUT_SECONDS:30}
+    # 每个账号每天最多生成次数（简历与总结合并计算）
+    daily-limit: ${AI_DAILY_LIMIT:20}
+    max-input-chars: ${AI_MAX_INPUT_CHARS:8000}
+    max-output-tokens: ${AI_MAX_OUTPUT_TOKENS:1200}
+    cache-ttl-minutes: ${AI_CACHE_TTL_MINUTES:360}
 
 logging:
   level:

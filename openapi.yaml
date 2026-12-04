@@ -89,6 +89,7 @@ info:
     | `EC-40902` | 409 | 当前状态不允许该操作 | 刷新详情后重试 |
     | `EC-40903` | 409 | 撤回次数已用完 | 提示不可撤回 |
     | `EC-40907` | 409 | 内容已被他人修改（乐观锁冲突） | 提示刷新后重试 |
+    | `EC-42901` | 429 | 今日 AI 生成次数已用完（按账号、自然日计数） | 提示明天再试，不要自动重试 |
     | `EC-42201` | 422 | 字段校验未通过 | 按 `details` 逐字段提示 |
     | `EC-42202` | 422 | 必填内容未填写 | 按 `details` 定位字段 |
     | `EC-42203` | 422 | 退回理由不少于 10 字 | 提示补足字数 |
@@ -96,6 +97,9 @@ info:
     | `EC-50001` | 500 | 系统繁忙 | 提示稍后重试，附 traceId |
     | `EC-50002` | 500 | 文件服务不可用 | 提示稍后重试 |
     | `EC-50003` | 500 | 档案生成失败 | 联系管理员 |
+    | `EC-50201` | 502 | AI 返回内容缺失或无法解析 | 可重试一次 |
+    | `EC-50301` | 503 | AI 能力未启用或未配置密钥 | 联系管理员，不要重试 |
+    | `EC-50302` | 503 | AI 服务暂不可用（超时/限流/上游 5xx） | 稍后重试 |
 
     ## 六、当前实现状态
 
@@ -190,6 +194,10 @@ tags:
     description: 班级台账与状态筛选；辅导员仅本班，管理员需持临时授权
   - name: 学生
     description: 辅导员端「选择学生档案」；只返回导航字段（ID/姓名/学号/班级），不返回档案内容
+  - name: AI 生成
+    description: |
+      OpenAI 兼容模型生成：学生本人简历、学院/班级现状总结。
+      密钥只配置在服务端；发送前剔除敏感字段，数字全部由后端算好后交给模型改写。
 
 security:
   - bearerAuth: []
@@ -1504,6 +1512,119 @@ paths:
           $ref: '#/components/responses/Forbidden'
         '500':
           $ref: '#/components/responses/InternalError'
+
+  /ai/resume:
+    get:
+      tags: [AI 生成]
+      operationId: generateAiResume
+      summary: 生成学生本人简历
+      description: |
+        聚合学生本人本学年的基本信息、学业发展、兴趣特长、职业规划，以及已认定（PASSED）的
+        证书与竞赛，交给 OpenAI 兼容模型改写为纯文本简历。
+
+        **安全口径**（服务端强制，前端无法绕过）：
+        - 仅 `STU` 可调用，且只生成登录者本人的简历——接口不接受 `studentId`；
+        - 生活心理、导师寄语不参与；`sensitive_level > 0` 的字段一律剔除；
+          身份证、手机号、邮箱、紧急联系人、家庭经济状况无论字段配置如何都不外发；
+        - 未认定的证书/竞赛不参与生成，避免把「待核实」写成「已获得」。
+
+        数据不足（四个板块都没有可用内容）返回 `EC-40002`；AI 未启用返回 `EC-50301`；
+        上游超时/限流返回 `EC-50302`；当日配额用尽返回 `EC-42901`。
+        相同提示词命中缓存时不重复调用模型，也不占配额。
+      parameters:
+        - $ref: '#/components/parameters/AcademicYearQuery'
+      responses:
+        '200':
+          description: 生成成功；`content` 为纯文本简历
+          content:
+            application/json:
+              schema:
+                allOf:
+                  - $ref: '#/components/schemas/Result'
+                  - type: object
+                    properties:
+                      data:
+                        $ref: '#/components/schemas/AiResumeVO'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '429':
+          description: 当日配额用尽，`code` 为 `EC-42901`
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/VoidResponse'
+        '500':
+          $ref: '#/components/responses/InternalError'
+        '503':
+          description: AI 未启用（`EC-50301`）或上游不可用（`EC-50302`）
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/VoidResponse'
+
+  /ai/summary:
+    get:
+      tags: [AI 生成]
+      operationId: generateAiSummary
+      summary: 生成学院 / 班级现状总结
+      description: |
+        复用 `GET /dashboard/overview` 的统计口径，把学生数、完成率、待审/退回/草稿、
+        平均审核时长、六板块与班级完成情况交给模型，写成 300–500 字的现状总结与三条建议。
+
+        **范围与口径**：
+        - 辅导员只统计本人带班；查阅员统计全院；管理员需持临时授权；学生调用返回 `EC-40303`；
+        - 模型只被允许引用传入的数字，不得自行计算或外推——统计仍以看板为准；
+        - 只发送聚合值，不发送任何学生名单或个人信息。
+
+        范围内本学年没有建档学生时返回 `EC-40002`；AI 未启用返回 `EC-50301`；
+        上游失败返回 `EC-50302`；当日配额用尽返回 `EC-42901`。命中缓存不重复计费。
+      parameters:
+        - $ref: '#/components/parameters/AcademicYearQuery'
+        - name: classCode
+          in: query
+          required: false
+          description: |
+            班级编码，用于单班视角。辅导员传他班返回 `EC-40302`；
+            班级不存在返回 `EC-40003`。
+          schema:
+            type: string
+            example: RJ2401
+      responses:
+        '200':
+          description: 生成成功；`content` 为纯文本总结
+          content:
+            application/json:
+              schema:
+                allOf:
+                  - $ref: '#/components/schemas/Result'
+                  - type: object
+                    properties:
+                      data:
+                        $ref: '#/components/schemas/AiSummaryVO'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '429':
+          description: 当日配额用尽，`code` 为 `EC-42901`
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/VoidResponse'
+        '500':
+          $ref: '#/components/responses/InternalError'
+        '503':
+          description: AI 未启用（`EC-50301`）或上游不可用（`EC-50302`）
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/VoidResponse'
 
   /admin/permissions:
     get:
@@ -5182,3 +5303,64 @@ components:
           example: 1
         section:
           $ref: '#/components/schemas/SectionPermissionVO'
+
+    AiResumeVO:
+      type: object
+      required: [studentId, academicYear, model, cached, generatedAt, content]
+      properties:
+        studentId:
+          type: integer
+          format: int64
+          description: 学生 ID，恒为登录者本人
+          example: 1001
+        academicYear:
+          type: string
+          example: 2025-2026-1
+        model:
+          type: string
+          description: 实际调用的模型标识
+          example: qwen3.8-flash
+        cached:
+          type: boolean
+          description: 是否命中缓存；命中时不消耗当日配额
+          example: false
+        generatedAt:
+          type: string
+          description: 生成时间，格式 `yyyy-MM-dd HH:mm`
+          example: '2026-12-04 20:10'
+        content:
+          type: string
+          description: 纯文本简历正文（提示词已要求不使用 Markdown 语法）
+          example: |
+            李明 · 软件工程专业本科生
+            教育背景
+            · 2024-09 至今 某某学院 软件工程 本科
+
+    AiSummaryVO:
+      type: object
+      required: [academicYear, scopeLabel, model, cached, generatedAt, content]
+      properties:
+        academicYear:
+          type: string
+          example: 2025-2026-1
+        scopeLabel:
+          type: string
+          description: 数据范围文案，与看板一致（全院 / 我的班级 / 指定班级名）
+          example: 我的班级
+        model:
+          type: string
+          example: qwen3.8-flash
+        cached:
+          type: boolean
+          description: 是否命中缓存；命中时不消耗当日配额
+          example: false
+        generatedAt:
+          type: string
+          description: 生成时间，格式 `yyyy-MM-dd HH:mm`
+          example: '2026-12-04 20:10'
+        content:
+          type: string
+          description: 纯文本现状总结（总体概况、板块完成情况、关注问题、三条建议）
+          example: |
+            一、总体概况
+            本学年我的班级建档学生 40 人，六板块完成 30 人，完成率 75.0%。

@@ -69,6 +69,7 @@ backend/
 │   │   │   ├── review/                          # 公共审核：状态机、待审列表、审核结论
 │   │   │   ├── completion/                      # 完成标记：判定、重算、定时补偿
 │   │   │   ├── dashboard/                       # 首页进度聚合
+│   │   │   ├── ai/                              # AI 生成：学生简历与现状总结（可选，默认关闭）
 │   │   │   ├── enroll/                          # 批量建档
 │   │   │   ├── archive/                         # 批量归档与解冻审批
 │   │   │   ├── permission/                      # 字段权限矩阵与权限点
@@ -183,7 +184,7 @@ DRAFT（草稿） → SUBMITTED（已提交） → APPROVED（已通过） → L
 
 ## 六、模块与接口
 
-接口统一以 `/api` 为前缀（`server.servlet.context-path`）。下表给出每个模块的代表性路径，请求体、响应体与错误码的完整定义以 [openapi.yaml](../openapi.yaml)（105 条路径）为准。
+接口统一以 `/api` 为前缀（`server.servlet.context-path`）。下表给出每个模块的代表性路径，请求体、响应体与错误码的完整定义以 [openapi.yaml](../openapi.yaml)（109 条路径）为准。
 
 ### 6.1 板块通用接口
 
@@ -230,6 +231,8 @@ DRAFT（草稿） → SUBMITTED（已提交） → APPROVED（已通过） → L
 | GET | `/completion/students/{studentId}?academicYear=` | 六板块完成标记（缺块为「未建档」） |
 | POST | `/completion/refresh?studentId=&academicYear=` | 手动重算；省略 `studentId` 即整学年（仅持授权管理员） |
 | GET | `/dashboard/overview?academicYear=&classCode=` | 首页进度聚合 |
+| GET | `/ai/resume?academicYear=` | 学生本人简历（AI，仅 STU；未启用返回 `EC-50301`） |
+| GET | `/ai/summary?academicYear=&classCode=` | 学院/班级现状总结（AI；COU/VIEWER/持授权 ADMIN） |
 | GET | `/students/options?classCode=&keyword=` | 数据范围内可选学生 |
 | GET | `/ledger/classes` | 台账班级列表与进度 |
 | GET | `/ledger/tasks` | 台账待办分页 |
@@ -356,6 +359,7 @@ DRAFT（草稿） → SUBMITTED（已提交） → APPROVED（已通过） → L
 - **权限只写一列**：字段可编辑角色落在 `arc_field_def.editable_roles`，保存即生效；管理员永远不能写内容（`EC-40303`），固定只读字段不可放开。
 - **看板一个端点返回全部数字**：避免前端并发打十几个接口后自行加总，出现「已建档 12 人却完成 15 人」这类自相矛盾。
 - **附件落本地私有目录**：随机文件名 + SHA-256，10MB 限制，仅 jpg/png/webp/pdf；MinIO 尚未接入。
+- **AI 只做表达层**：数据范围、敏感字段过滤、统计数字都在服务端完成，模型只改写已给定事实；生活心理、导师内部备注与 `sensitive_level > 0` 字段不进入提示词。
 
 ## 七、配置要求
 
@@ -380,6 +384,12 @@ DRAFT（草稿） → SUBMITTED（已提交） → APPROVED（已通过） → L
 | `LOG_LEVEL_APP` | `info` | 业务包日志级别；排查时用 `debug` 临时打开 |
 | `COMPLETION_REFRESH_ENABLED` | `true` | 完成标记定时补偿开关；多实例部署时可只在一台上开启 |
 | `COMPLETION_REFRESH_CRON` | `0 30 3 * * ?` | 补偿任务执行时间，Spring 6 段 cron |
+| `AI_ENABLED` | `false` | AI 能力总开关；开启还需配置非空 `AI_API_KEY` |
+| `AI_BASE_URL` | `https://maas-api.simple-server.cn/v1` | OpenAI 兼容端点，需以版本段结尾 |
+| `AI_API_KEY` | 空 | 模型密钥，**只从环境变量注入**，禁止入库、禁止下发前端 |
+| `AI_MODEL` | `qwen3.8-flash` | 模型标识，如 `qwen3.8-flash` / `deepseek-v4.1-flash` |
+| `AI_DAILY_LIMIT` | `20` | 每账号每日生成次数（简历与总结合并计算） |
+| `AI_TIMEOUT_SECONDS` | `30` | 单次模型调用读超时 |
 
 固定项，改动前先确认影响：
 
