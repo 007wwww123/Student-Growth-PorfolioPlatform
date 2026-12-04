@@ -15,6 +15,14 @@ export interface AccountUser {
   className?: string
   status: number
   lastLoginAt?: string
+  /** 是否持系统管理位（只加系统能力，不改档案权限） */
+  sysAdmin: boolean
+  /** 是否持最高权限（全系统唯一，可授予/收回/转交） */
+  superAdmin: boolean
+  /** 授予人展示名；历史升位或从未授予时为空 */
+  grantedByName?: string
+  /** 授予时间 */
+  grantedAt?: string
 }
 
 export interface CreateAccountPayload {
@@ -89,5 +97,28 @@ export function batchOpenAccounts(classCodes: string[]): Promise<BatchOpenResult
     url: '/account/batch-open',
     method: 'POST',
     data: { classCodes },
+  })
+}
+
+/**
+ * 授予 / 收回系统管理位。
+ *
+ * <p>只有持最高权限的账号能调用；服务端会二次校验并返回 {@code EC-40304}。
+ * 成功后目标账号的令牌版本递增，旧令牌下一次请求即失效。</p>
+ */
+export function grantSysAdmin(id: number, enabled: boolean): Promise<void> {
+  return request<void>({
+    url: `/account/users/${id}/sys-admin`,
+    method: 'PUT',
+    data: { enabled },
+  })
+}
+
+/** 转交最高权限：原持有人两个位清零、接收方两个位打开，双方令牌均失效。 */
+export function transferSuperAdmin(targetUserId: number): Promise<void> {
+  return request<void>({
+    url: '/account/super-admin/transfer',
+    method: 'PUT',
+    data: { targetUserId },
   })
 }
