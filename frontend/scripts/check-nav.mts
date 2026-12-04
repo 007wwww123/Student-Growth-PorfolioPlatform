@@ -62,7 +62,7 @@ assert.equal(navGroupsOf('STU', false, false).length, navGroupsOf('STU').length,
 assert.ok(!labels('COU', false, false).includes('字段权限配置'), '收回后辅导员不应再有系统管理入口')
 
 // ---------------------------------------------------------------------
-// 管理员：持位（迁移后所有历史 ADMIN）行为与改造前一致
+// 管理员：持位（迁移后所有历史 ADMIN）行为与改造前一致，但不出现六大板块入口
 // ---------------------------------------------------------------------
 const adminGranted = labels('ADMIN', true, true)
 assert.ok(adminGranted.includes('总览') && adminGranted.includes('审核工作台'), '持授权管理员应有总览与审核')
@@ -70,7 +70,13 @@ assert.ok(adminGranted.includes('班级台账'), '持授权管理员应有班级
 assert.ok(adminGranted.includes('字段权限配置'), '持授权管理员应有权限配置')
 assert.ok(adminGranted.includes('组织架构') && adminGranted.includes('账号管理') && adminGranted.includes('字段定义') && adminGranted.includes('学生导入'), '持授权管理员应有字段定义、导入与组织账号管理')
 assert.ok(!adminGranted.includes('批量建档') && !adminGranted.includes('毕业归档'), '管理员不应有建档/归档')
-assert.equal(adminGranted.length, 19, `持授权管理员菜单应为 19 项，实际 ${adminGranted.length}`)
+// 管理员界面只去掉侧边栏的六大板块入口；板块路由与审核详情仍可通过 URL 访问
+for (const section of ['基本信息', '学业发展', '兴趣特长', '生活心理', '职业规划', '导师寄语']) {
+  assert.ok(!adminGranted.includes(section), `管理员菜单不应出现「${section}」入口`)
+  assert.ok(stu.includes(section) && cou.includes(section), `学生/辅导员的「${section}」入口必须保留`)
+}
+assert.equal(adminGranted.length, 13, `持授权管理员菜单应为 13 项，实际 ${adminGranted.length}`)
+assert.equal(navGroupsOf('ADMIN', true, true).length, 3, '持授权管理员应为三组：总览 / 审核 / 系统管理')
 
 // 无授权管理员：只剩系统管理（其余入口必然 403 或空视图，不能出现死链）
 const adminNoGrant = labels('ADMIN', false, true)
@@ -112,7 +118,7 @@ console.log('PASS  快照一 · 学生无位：六大板块 + 变更记录')
 console.log('PASS  快照二 · 学生持位：档案板块不变，追加九项系统管理，无总览/审核/建档/台账')
 console.log('PASS  快照三 · 辅导员持位：现有 14 项 + 系统管理（去重后 8 项），共 22 项')
 console.log('PASS  快照四 · 收回后：与学生无位逐字节一致，系统管理入口消失')
-console.log('PASS  持授权管理员：总览 + 六板块 + 审核 + 十项系统管理（含台账），共 19 项')
+console.log('PASS  持授权管理员：总览 + 审核 + 十项系统管理（含台账），共 13 项，不含六大板块入口')
 console.log('PASS  无授权管理员：仅十项系统管理，无死链')
 console.log('PASS  查阅员：总览 + 全院学生 + 六板块，共 8 项且无写入口')
 console.log('PASS  菜单路径唯一且为绝对路径')

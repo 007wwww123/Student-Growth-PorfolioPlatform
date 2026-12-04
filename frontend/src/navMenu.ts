@@ -278,11 +278,12 @@ function withoutDuplicatedPaths(existing: NavGroup[], items: NavItem[]): NavItem
 /**
  * 按角色与能力位返回左侧菜单分组。
  *
- * <p>学生只有六大板块；教师与管理员多「总览」（数据可视化入口）与审核工作台；
+ * <p>学生只有六大板块；辅导员多「总览」（数据可视化入口）与审核工作台；
  * 查阅员（教务处 / 学院领导）多「总览」「全院学生」与六大板块，全部为只读入口。
+ * 管理员的业务入口只有总览与审核——左侧不列六大板块（见下文）。
  * 顶部栏不区分角色，因此不在这个模型里。</p>
  *
- * <p><b>口径（已与产品确认，勿按"bug"改回）</b>：教师/管理员为 <b>总览 + 六大模块 + 审核工作台</b>
+ * <p><b>口径（已与产品确认，勿按"bug"改回）</b>：辅导员为 <b>总览 + 六大模块 + 审核工作台</b>
  * ——审核入口不能省：删掉后辅导员没有任何可点路径进入
  * /review（页面仍在，只是摸不到），因此保留审核项。若将来产品坚持 7 项，应同时给出另一个入口
  * （例如挂到总览页），不要只删这一行。班级台账对辅导员挂在「审核」分组，
@@ -293,10 +294,14 @@ function withoutDuplicatedPaths(existing: NavGroup[], items: NavItem[]): NavItem
  * 不会冒出总览、审核工作台、批量建档、毕业归档、班级导出；辅导员持位后是
  * 「现有辅导员菜单 + 系统管理」。没有这个位的人，返回值与改造前逐字节一致。</p>
  *
+ * <p><b>管理员菜单不含「六大板块」入口</b>：管理员的职责是配系统与审流程，不写档案内容；
+ * 需要只读查看学生档案时走「审核工作台」的详情或直接访问板块页。这里只去掉侧边栏的
+ * 六个入口，板块路由、页面与评审详情跳转都不动，手输 URL 照常可用。</p>
+ *
  * <p><b>管理员按「临时授权」而非「角色」收敛业务菜单</b>：管理员默认无业务数据权限，
  * 无授权时看板、待审列表与台账返回 EC-40302、板块详情只回空视图，
  * 这些入口点进去必然被拒。因此只有持授权（{@code tempGrant}）时才出现
- * 总览、六大板块、审核工作台与班级台账；无授权时只留系统管理，
+ * 总览、审核工作台与班级台账；无授权时只留系统管理，
  * 避免菜单里多项是死路。</p>
  */
 export function navGroupsOf(
@@ -324,7 +329,6 @@ function baseGroupsOf(
       return tempGrant
         ? [
             { key: 'overview', items: [OVERVIEW_ITEM] },
-            { key: 'sections', title: '档案模块', items: SECTION_ITEMS },
             { key: 'review', title: '审核', items: [REVIEW_ITEM, CHANGE_ITEM] },
             { key: 'system', title: '系统管理', items },
           ]
@@ -335,10 +339,9 @@ function baseGroupsOf(
     if (!tempGrant) {
       return []
     }
-    // 只剩临时授权的只读浏览能力：档案与审核，不含任何系统管理入口
+    // 只剩临时授权的只读浏览能力：看板与审核，不含任何系统管理入口
     return [
       { key: 'overview', items: [OVERVIEW_ITEM] },
-      { key: 'sections', title: '档案模块', items: SECTION_ITEMS },
       { key: 'review', title: '审核', items: [REVIEW_ITEM, CHANGE_ITEM] },
     ]
   }
