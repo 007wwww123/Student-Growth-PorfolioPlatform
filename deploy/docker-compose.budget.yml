@@ -1,0 +1,131 @@
+# 预算版编排：阿里云轻量 2 核 4 GiB / 50 GB ESSD（月付 ≤100 元）
+# 用法：docker compose -f docker-compose.budget.yml up -d --build
+# 与 docker-compose.yml 的差异：
+#   - backend 堆 1.2G（容器限 2G）、连接池降到 10
+#   - MySQL buffer pool 384M、连接数 80、关 performance_schema（省约 200M）
+#   - Redis 96M、日志轮转改 30m x 2
+#   - 前提：必须配 2G swap，且批量导出错峰执行
+
+name: growth
+
+x-logging: &default-logging
+  driver: json-file
+  options:
+    max-size: "30m"
+    max-file: "2"
+
+services:
+  mysql:
+    # 8.0.32 补丁 tag 已从镜像源下线（404），改用 8.0 跟随最新 8.0.x
+    image: mysql:8.0
+    container_name: growth-mysql
+    restart: unless-stopped
+    logging: *default-logging
+    mem_limit: 1g
+    stop_grace_period: 60s
+    environment:
+      MYSQL_ROOT_PASSWORD: ${MYSQL_ROOT_PASSWORD:?请在 .env 中设置 MYSQL_ROOT_PASSWORD}
+      MYSQL_DATABASE: ${DB_NAME:-student_growth}
+      TZ: Asia/Shanghai
+    command:
+      - --character-set-server=utf8mb4
+      - --collation-server=utf8mb4_0900_ai_ci
+      - --default-time-zone=+08:00
+      - --innodb-buffer-pool-size=384M
+      - --max-connections=80
+      - --performance-schema=OFF
+      - --binlog_expire_logs_seconds=604800
+    volumes:
+      - mysql-data:/var/lib/mysql
+    healthcheck:
+      test: ["CMD-SHELL", "mysqladmin ping -h 127.0.0.1 -uroot -p$$MYSQL_ROOT_PASSWORD --silent"]
+      interval: 10s
+      timeout: 5s
+      retries: 30
+      start_period: 90s
+
+  redis:
+    image: redis:7-alpine
+    container_name: growth-redis
+    restart: unless-stopped
+    logging: *default-logging
+    mem_limit: 160m
+    command:
+      - redis-server
+      - --appendonly
+      - "yes"
+      - --maxmemory
+      - "96mb"
+      - --maxmemory-policy
+      - noeviction
+    volumes:
+      - redis-data:/data
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 10s
+      timeout: 3s
+      retries: 10
+
+  backend:
+    build:
+      context: ./backend
+    image: growth-backend:budget
+    container_name: growth-backend
+    restart: unless-stopped
+    logging: *default-logging
+    mem_limit: 2g
+    stop_grace_period: 30s
+    environment:
+      TZ: Asia/Shanghai
+      SPRING_PROFILES_ACTIVE: prod
+      DB_HOST: mysql
+      DB_PORT: "3306"
+      DB_NAME: ${DB_NAME:-student_growth}
+      DB_USERNAME: root
+      DB_PASSWORD: ${MYSQL_ROOT_PASSWORD}
+      DB_POOL_SIZE: "10"
+      REDIS_HOST: redis
+      REDIS_PORT: "6379"
+      JWT_SECRET: ${JWT_SECRET:?请在 .env 中设置 JWT_SECRET}
+      ID_CARD_KEY: ${ID_CARD_KEY:?请在 .env 中设置 ID_CARD_KEY}
+      FILE_DIR: /data/files
+      EXPORT_DIR: /data/export
+      # 4G 机器：堆压到 1.2G，OOM 时快速失败让 restart 拉起，而不是半死不活
+      JAVA_TOOL_OPTIONS: "-Xms768m -Xmx1200m -XX:MaxMetaspaceSize=192m -XX:ReservedCodeCacheSize=128m -XX:+ExitOnOutOfMemoryError -Duser.timezone=Asia/Shanghai"
+    volumes:
+      - ./data/files:/data/files
+      - ./data/export:/data/export
+    depends_on:
+      mysql:
+        condition: service_healthy
+      redis:
+        condition: service_started
+    healthcheck:
+      test: ["CMD-SHELL", "curl -fsS http://127.0.0.1:8080/api/actuator/health || exit 1"]
+      interval: 15s
+      timeout: 5s
+      retries: 30
+      start_period: 120s
+
+  frontend:
+    build:
+      context: ./frontend
+    image: growth-frontend:budget
+    container_name: growth-nginx
+    restart: unless-stopped
+    logging: *default-logging
+    mem_limit: 64m
+    ports:
+      - "80:80"
+    depends_on:
+      backend:
+        condition: service_healthy
+    healthcheck:
+      test: ["CMD-SHELL", "wget -q -O /dev/null http://127.0.0.1/ || exit 1"]
+      interval: 15s
+      timeout: 5s
+      retries: 10
+
+volumes:
+  mysql-data:
+  redis-data:
