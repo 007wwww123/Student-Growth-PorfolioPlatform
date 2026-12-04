@@ -82,6 +82,13 @@ const router = createRouter({
       meta: { title: '导师寄语' },
     },
     {
+      path: '/resume',
+      name: 'resume',
+      component: () => import('@/views/ResumeView.vue'),
+      // 简历只面向学生本人：服务端限定「仅 STU 且只能是本人」，前端路由再挡一层
+      meta: { title: '我的简历', roles: ['STU'] },
+    },
+    {
       path: '/class-export',
       name: 'class-export',
       component: () => import('@/views/admin/ClassExportView.vue'),
