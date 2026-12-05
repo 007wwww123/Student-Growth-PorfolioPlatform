@@ -7,6 +7,7 @@ import com.college.growth.ai.service.AiPrompts;
 import com.college.growth.ai.service.AiService;
 import com.college.growth.ai.service.ResumeDataCollector;
 import com.college.growth.ai.service.ResumeDocxRenderer;
+import com.college.growth.ai.service.ResumeDocument;
 import com.college.growth.ai.service.ResumeFacts;
 import com.college.growth.ai.vo.AiResumeVO;
 import com.college.growth.ai.vo.AiSummaryVO;
@@ -71,6 +72,9 @@ public class AiServiceImpl implements AiService {
         vo.setCached(generation.generated().cached());
         vo.setGeneratedAt(LocalDateTime.now().format(GENERATED_AT));
         vo.setContent(generation.generated().content());
+        vo.setLead(generation.document().lead());
+        vo.setBasics(generation.document().basics().stream().map(this::basicField).toList());
+        vo.setSections(generation.document().sections().stream().map(this::section).toList());
         return vo;
     }
 
@@ -79,8 +83,7 @@ public class AiServiceImpl implements AiService {
         ResumeGeneration generation = buildResume(academicYear);
         String studentNo = generation.facts().header().get("学号");
         String suffix = TextUtils.isBlank(studentNo) ? String.valueOf(generation.studentId()) : studentNo.trim();
-        byte[] bytes = docxRenderer.render(generation.facts().header().get("姓名"),
-                generation.generated().content());
+        byte[] bytes = docxRenderer.render(generation.document());
         return new ResumeDocx(bytes, "resume-" + suffix + ".docx");
     }
 
@@ -102,7 +105,8 @@ public class AiServiceImpl implements AiService {
 
         AiPrompts.Prompt prompt = AiPrompts.resume(facts);
         Generated generated = generate(prompt, user.userId());
-        return new ResumeGeneration(user.userId(), year, facts, generated);
+        ResumeDocument document = ResumeDocument.parse(generated.content(), facts);
+        return new ResumeGeneration(user.userId(), year, facts, generated, document);
     }
 
     @Override
@@ -141,8 +145,9 @@ public class AiServiceImpl implements AiService {
     private record Generated(String content, boolean cached) {
     }
 
-    /** 简历生成上下文：Word 导出要复用同一份事实与正文。 */
-    private record ResumeGeneration(Long studentId, String academicYear, ResumeFacts facts, Generated generated) {
+    /** 简历生成上下文：Word 导出要复用同一份事实、正文与结构化结果。 */
+    private record ResumeGeneration(Long studentId, String academicYear, ResumeFacts facts,
+                                    Generated generated, ResumeDocument document) {
     }
 
     /** 缓存优先，未命中才占配额并调用模型。 */
@@ -167,6 +172,36 @@ public class AiServiceImpl implements AiService {
     private String limit(String prompt) {
         int max = Math.max(1000, properties.getMaxInputChars());
         return prompt.length() <= max ? prompt : prompt.substring(0, max);
+    }
+
+    private AiResumeVO.BasicField basicField(ResumeDocument.BasicField source) {
+        AiResumeVO.BasicField target = new AiResumeVO.BasicField();
+        target.setLabel(source.label());
+        target.setValue(source.value());
+        return target;
+    }
+
+    private AiResumeVO.Section section(ResumeDocument.Section source) {
+        AiResumeVO.Section target = new AiResumeVO.Section();
+        target.setTitle(source.title());
+        target.setBlocks(source.blocks().stream().map(this::block).toList());
+        return target;
+    }
+
+    private AiResumeVO.Block block(ResumeDocument.Block source) {
+        AiResumeVO.Block target = new AiResumeVO.Block();
+        target.setPeriod(source.period());
+        target.setOrganization(source.organization());
+        target.setRole(source.role());
+        target.setLines(source.lines().stream().map(this::line).toList());
+        return target;
+    }
+
+    private AiResumeVO.Line line(ResumeDocument.Line source) {
+        AiResumeVO.Line target = new AiResumeVO.Line();
+        target.setText(source.text());
+        target.setBullet(source.bullet());
+        return target;
     }
 
     private void requireConfigured() {

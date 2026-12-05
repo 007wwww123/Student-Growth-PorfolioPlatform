@@ -7,6 +7,32 @@ import http, { request } from './http'
  * 由服务端按登录态判断——学生永远是本人简历，教师/教务的统计范围也由服务端收口。</p>
  */
 
+/** 简历中的一条明细；bullet 表示用圆点引出。 */
+export interface AiResumeLine {
+  text: string
+  bullet: boolean
+}
+
+/** 简历段内的一段经历或说明。 */
+export interface AiResumeBlock {
+  period: string
+  organization: string
+  role: string
+  lines: AiResumeLine[]
+}
+
+/** 一个简历段落，例如「教育背景」。 */
+export interface AiResumeSection {
+  title: string
+  blocks: AiResumeBlock[]
+}
+
+/** 一个基本信息字段。 */
+export interface AiResumeBasic {
+  label: string
+  value: string
+}
+
 /** AI 生成的简历结果，对应后端 AiResumeVO。 */
 export interface AiResume {
   studentId: number
@@ -14,8 +40,14 @@ export interface AiResume {
   model: string
   cached: boolean
   generatedAt: string
-  /** Markdown 正文 */
+  /** 纯文本正文；旧数据没有结构化字段时作为兜底展示 */
   content: string
+  /** 抬头下的一句话定位，可为空 */
+  lead?: string
+  /** 基本信息字段，按模板顺序成对展示 */
+  basics?: AiResumeBasic[]
+  /** 分段内容（不含基本信息） */
+  sections?: AiResumeSection[]
 }
 
 /** AI 生成的现状总结，对应后端 AiSummaryVO。 */

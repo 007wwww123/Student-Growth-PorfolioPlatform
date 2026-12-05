@@ -1,7 +1,13 @@
 <script setup lang="ts">
-import { ref } from 'vue'
+import { computed, ref } from 'vue'
 import PageHeader from '@/components/PageHeader.vue'
-import { downloadResumeDocx, generateResume, type AiResume } from '@/api/ai'
+import {
+  downloadResumeDocx,
+  generateResume,
+  type AiResume,
+  type AiResumeBlock,
+  type AiResumeSection,
+} from '@/api/ai'
 import { isApiError } from '@/api/http'
 import { DEMO_ACADEMIC_YEAR, currentAcademicYear } from '@/sectionMeta'
 
@@ -11,8 +17,8 @@ import { DEMO_ACADEMIC_YEAR, currentAcademicYear } from '@/sectionMeta'
  * <p>简历由服务端聚合本人档案后交给模型改写，前端只负责展示与打印：
  * 不在这里拼字段、不传 studentId——「生成谁的简历」由登录态决定。</p>
  *
- * <p>展示用 {@code white-space: pre-wrap} 直接渲染纯文本，不引 Markdown 解析器：
- * 提示词已要求模型输出纯文本，打印时也更可控。</p>
+ * <p>页面按产品给定的简历样式渲染结构化字段，与 Word 导出共用同一份
+ * {@link AiResume.sections}；旧数据没有结构化字段时才回退到纯文本正文。</p>
  */
 const YEARS = Array.from(new Set([DEMO_ACADEMIC_YEAR, currentAcademicYear()]))
 const academicYear = ref(DEMO_ACADEMIC_YEAR)
@@ -24,6 +30,21 @@ const errorCode = ref('')
 const exporting = ref(false)
 const exportError = ref('')
 const exportErrorCode = ref('')
+
+const structured = computed(() => {
+  const value = resume.value
+  return !!value && ((value.basics?.length ?? 0) > 0 || (value.sections?.length ?? 0) > 0)
+})
+
+function hasEntryHead(block: AiResumeBlock): boolean {
+  return !!(block.period || block.organization || block.role)
+}
+
+function sectionEmpty(section: AiResumeSection): boolean {
+  return section.blocks.every(
+    (block) => !hasEntryHead(block) && block.lines.every((line) => !line.text.trim()),
+  )
+}
 
 async function generate(): Promise<void> {
   loading.value = true
@@ -111,16 +132,86 @@ function onYearChange(): void {
       正在读取本人在 {{ academicYear }} 学年的档案并生成简历，请勿关闭页面。
     </p>
 
-    <article v-else-if="resume" class="resume__paper">
-      <header class="resume__meta">
+    <div v-else-if="resume" class="resume__result">
+      <div class="resume__meta">
         <span>{{ resume.academicYear }} 学年</span>
         <span>模型 {{ resume.model }}</span>
         <span>生成于 {{ resume.generatedAt }}</span>
         <span v-if="resume.cached" class="resume__cached">缓存结果（档案未变）</span>
-      </header>
-      <pre class="resume__content">{{ resume.content }}</pre>
-      <p class="resume__note">本页由 AI 依据档案生成，仅供草稿参考；对外投递前请核对事实并补充联系方式。可导出 Word 文档继续编辑。</p>
-    </article>
+      </div>
+
+      <article class="resume__paper">
+        <div class="resume__sheet">
+        <header class="resume__brand">
+          <h1 class="resume__title">个人简历</h1>
+          <span class="resume__brand-divider" aria-hidden="true"></span>
+          <div class="resume__brand-copy">
+            <p class="resume__tagline">细心从每一个小细节开始。</p>
+            <p class="resume__subtitle">Personal resume</p>
+          </div>
+        </header>
+        <div class="resume__band" aria-hidden="true">
+          <span class="resume__band-teal"></span>
+          <span class="resume__band-gold"></span>
+        </div>
+
+        <template v-if="structured">
+          <section class="resume__section">
+            <div class="resume__section-head">
+              <h2 class="resume__section-title">基本信息</h2>
+              <span class="resume__section-line" aria-hidden="true"></span>
+            </div>
+            <div class="resume__basics">
+              <div class="resume__fields">
+                <p v-for="(field, index) in resume.basics" :key="`${field.label}-${index}`" class="resume__field">
+                  <span v-if="field.label" class="resume__label">{{ field.label }}</span>
+                  <span v-if="field.label" class="resume__colon">：</span>
+                  <span class="resume__value">{{ field.value }}</span>
+                </p>
+                <p v-if="!resume.basics?.length" class="resume__pending">（待补充）</p>
+              </div>
+              <div class="resume__photo" aria-label="证件照占位">
+                <span>照 片</span>
+                <small>可粘贴证件照</small>
+              </div>
+            </div>
+          </section>
+
+          <p v-if="resume.lead" class="resume__lead">{{ resume.lead }}</p>
+
+          <section v-for="section in resume.sections" :key="section.title" class="resume__section">
+            <div class="resume__section-head">
+              <h2 class="resume__section-title">{{ section.title }}</h2>
+              <span class="resume__section-line" aria-hidden="true"></span>
+            </div>
+            <div class="resume__section-body">
+              <template v-for="(block, blockIndex) in section.blocks" :key="blockIndex">
+                <div v-if="hasEntryHead(block)" class="resume__entry-head">
+                  <span class="resume__period">{{ block.period }}</span>
+                  <span class="resume__org">{{ block.organization }}</span>
+                  <span class="resume__role">{{ block.role }}</span>
+                </div>
+                <p
+                  v-for="(line, lineIndex) in block.lines"
+                  :key="lineIndex"
+                  :class="['resume__line', { 'resume__line--bullet': line.bullet }]"
+                >
+                  <span v-if="line.bullet" class="resume__bullet" aria-hidden="true">●</span>{{ line.text }}
+                </p>
+              </template>
+              <p v-if="sectionEmpty(section)" class="resume__pending">（待补充）</p>
+            </div>
+          </section>
+        </template>
+
+        <pre v-else class="resume__legacy">{{ resume.content }}</pre>
+
+        <p class="resume__note">
+          本页由 AI 依据档案生成，仅供草稿参考；对外投递前请核对事实，并补充照片与联系方式。
+        </p>
+        </div>
+      </article>
+    </div>
 
     <div v-else class="resume__empty">
       <p>尚未生成简历。</p>
@@ -136,7 +227,7 @@ function onYearChange(): void {
   display: flex;
   flex-direction: column;
   gap: 14px;
-  max-width: 860px;
+  max-width: 900px;
 }
 
 .resume__toolbar {
@@ -217,8 +308,14 @@ function onYearChange(): void {
   font-size: 12px;
 }
 
+.resume__result {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
 .resume__paper {
-  padding: 22px 26px;
+  overflow: hidden;
   border: 1px solid var(--color-border);
   border-radius: var(--radius);
   background: #fff;
@@ -229,9 +326,7 @@ function onYearChange(): void {
   display: flex;
   flex-wrap: wrap;
   gap: 6px 14px;
-  margin-bottom: 14px;
-  padding-bottom: 10px;
-  border-bottom: 1px dashed var(--color-border);
+  padding: 0 4px;
   color: var(--color-text-muted);
   font-size: 12px;
 }
@@ -240,8 +335,224 @@ function onYearChange(): void {
   color: #047857;
 }
 
-.resume__content {
+/* 以下是简历纸张样式，尺寸与 Word 导出保持同一视觉口径 */
+.resume__sheet {
+  padding: 28px 32px 24px;
+  color: #3f4a50;
+  font-family: 'Microsoft YaHei', 'PingFang SC', 'Hiragino Sans GB', sans-serif;
+}
+
+.resume__brand {
+  display: flex;
+  align-items: flex-end;
+  gap: 18px;
+}
+
+.resume__title {
   margin: 0;
+  color: #4e7281;
+  font-size: 40px;
+  font-weight: 600;
+  line-height: 1.05;
+  letter-spacing: 3px;
+}
+
+.resume__brand-divider {
+  width: 1px;
+  min-height: 56px;
+  align-self: stretch;
+  margin-bottom: 4px;
+  background: #4e7281;
+  opacity: 0.75;
+}
+
+.resume__brand-copy {
+  padding-bottom: 4px;
+}
+
+.resume__tagline {
+  margin: 0 0 2px;
+  color: #7a8a93;
+  font-size: 12px;
+  letter-spacing: 1px;
+}
+
+.resume__subtitle {
+  margin: 0;
+  color: #4e7281;
+  font-size: 22px;
+  letter-spacing: 3px;
+}
+
+.resume__band {
+  display: flex;
+  height: 8px;
+  margin: 12px 0 4px;
+}
+
+.resume__band-teal {
+  flex: 0 0 66%;
+  background: #4e7281;
+  clip-path: polygon(0 0, 100% 0, calc(100% - 16px) 100%, 0 100%);
+}
+
+.resume__band-gold {
+  flex: 1;
+  background: #c19f66;
+}
+
+.resume__section {
+  margin-top: 20px;
+}
+
+.resume__section-head {
+  display: flex;
+  align-items: stretch;
+  border-bottom: 2px solid #c19f66;
+}
+
+.resume__section-title {
+  margin: 0;
+  padding: 7px 34px 7px 14px;
+  background: #4e7281;
+  color: #fff;
+  font-size: 15px;
+  font-weight: 700;
+  letter-spacing: 2px;
+  white-space: nowrap;
+  clip-path: polygon(0 0, 100% 0, calc(100% - 13px) 100%, 0 100%);
+}
+
+.resume__section-line {
+  flex: 1;
+}
+
+.resume__basics {
+  display: flex;
+  align-items: stretch;
+  gap: 26px;
+  padding: 16px 4px 2px 20px;
+}
+
+.resume__fields {
+  display: grid;
+  flex: 1;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  align-content: start;
+  min-width: 0;
+  column-gap: 28px;
+  row-gap: 2px;
+}
+
+.resume__field {
+  display: flex;
+  align-items: baseline;
+  min-width: 0;
+  margin: 0;
+  color: #3f4a50;
+  font-size: 14px;
+  line-height: 2;
+}
+
+.resume__label {
+  flex: 0 0 4.4em;
+  color: #4e5a61;
+  text-align: justify;
+  text-align-last: justify;
+  text-justify: inter-ideograph;
+}
+
+.resume__colon {
+  flex: none;
+  margin-right: 2px;
+}
+
+.resume__value {
+  font-weight: 600;
+  word-break: break-word;
+}
+
+.resume__photo {
+  display: flex;
+  flex: 0 0 112px;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  min-height: 150px;
+  border: 1px solid #c9cdd2;
+  background: #fbfbfc;
+  color: #9aa4aa;
+  font-size: 13px;
+  letter-spacing: 4px;
+}
+
+.resume__photo small {
+  font-size: 9px;
+  letter-spacing: 0;
+}
+
+.resume__lead {
+  margin: 14px 0 0;
+  padding-left: 20px;
+  color: #4e7281;
+  font-size: 12.5px;
+  letter-spacing: 0.3px;
+}
+
+.resume__section-body {
+  padding: 12px 4px 0 20px;
+}
+
+.resume__entry-head {
+  display: grid;
+  grid-template-columns: 150px minmax(0, 1fr) minmax(0, 170px);
+  gap: 14px;
+  align-items: baseline;
+  margin: 6px 0 2px;
+  font-size: 14px;
+  line-height: 1.9;
+}
+
+.resume__period {
+  color: #4e7281;
+  white-space: nowrap;
+}
+
+.resume__org,
+.resume__role {
+  color: #3f4a50;
+}
+
+.resume__line {
+  margin: 0;
+  color: #3f4a50;
+  font-size: 13.5px;
+  line-height: 1.9;
+  word-break: break-word;
+}
+
+.resume__line--bullet {
+  padding-left: 18px;
+  text-indent: -18px;
+}
+
+.resume__bullet {
+  margin-right: 8px;
+  color: #4e7281;
+  font-size: 8px;
+  vertical-align: 2px;
+}
+
+.resume__pending {
+  margin: 4px 0;
+  color: #a0aab0;
+  font-size: 12.5px;
+  font-style: italic;
+}
+
+.resume__legacy {
+  margin: 18px 0 0;
   color: var(--color-text);
   font-family: inherit;
   font-size: 13.5px;
@@ -251,11 +562,12 @@ function onYearChange(): void {
 }
 
 .resume__note {
-  margin: 16px 0 0;
+  margin: 22px 0 0;
   padding-top: 10px;
-  border-top: 1px dashed var(--color-border);
-  color: var(--color-text-muted);
-  font-size: 11.5px;
+  border-top: 1px dashed #d9dee1;
+  color: #9aa4aa;
+  font-size: 10.5px;
+  line-height: 1.7;
 }
 
 .resume__empty {
@@ -272,5 +584,59 @@ function onYearChange(): void {
 
 .resume__empty-hint {
   font-size: 12.5px;
+}
+
+@media (max-width: 720px) {
+  .resume__sheet {
+    padding: 20px 18px;
+  }
+
+  .resume__title {
+    font-size: 30px;
+  }
+
+  .resume__subtitle {
+    font-size: 17px;
+  }
+
+  .resume__basics {
+    flex-direction: column;
+    padding-left: 4px;
+  }
+
+  .resume__fields {
+    grid-template-columns: 1fr;
+  }
+
+  .resume__photo {
+    width: 112px;
+    min-height: 130px;
+    align-self: center;
+  }
+
+  .resume__section-body {
+    padding-left: 8px;
+  }
+
+  .resume__entry-head {
+    grid-template-columns: 1fr;
+    gap: 0;
+  }
+}
+
+@media print {
+  .resume__toolbar,
+  .resume__meta {
+    display: none;
+  }
+
+  .resume__paper {
+    border: none;
+    box-shadow: none;
+  }
+
+  .resume__sheet {
+    padding: 0;
+  }
 }
 </style>

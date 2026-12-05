@@ -18,6 +18,7 @@ import com.college.growth.ai.service.AiGuard;
 import com.college.growth.ai.service.AiService;
 import com.college.growth.ai.service.ResumeDataCollector;
 import com.college.growth.ai.service.ResumeDocxRenderer;
+import com.college.growth.ai.service.ResumeDocument;
 import com.college.growth.ai.service.ResumeFacts;
 import com.college.growth.ai.vo.AiResumeVO;
 import com.college.growth.ai.vo.AiSummaryVO;
@@ -125,13 +126,13 @@ class AiServiceImplTest {
         when(resumeDataCollector.collect(STUDENT_ID, YEAR)).thenReturn(facts());
         when(guard.digest(anyString())).thenReturn("docx-key");
         when(guard.cached("docx-key")).thenReturn("简历正文");
-        when(docxRenderer.render("李明", "简历正文")).thenReturn(new byte[]{1, 2, 3});
+        when(docxRenderer.render(any(ResumeDocument.class))).thenReturn(new byte[]{1, 2, 3});
 
         AiService.ResumeDocx file = service.resumeDocx(YEAR);
 
         assertEquals("resume-2024010101.docx", file.fileName());
         assertEquals(3, file.bytes().length);
-        verify(docxRenderer).render("李明", "简历正文");
+        verify(docxRenderer).render(any(ResumeDocument.class));
     }
 
     @Test
