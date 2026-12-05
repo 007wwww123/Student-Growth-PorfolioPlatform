@@ -1520,7 +1520,11 @@ paths:
       summary: 生成学生本人简历
       description: |
         聚合学生本人本学年的基本信息、学业发展、兴趣特长、职业规划，以及已认定（PASSED）的
-        证书与竞赛，交给 OpenAI 兼容模型改写为纯文本简历。
+        证书与竞赛，交给 OpenAI 兼容模型改写为结构化简历，同时保留纯文本正文。
+
+        返回的 `basics` / `sections` 与页面预览、Word 导出共用同一份结构：
+        基本信息双列展示，教育背景、实习经历、校园经历、技能证书、自我评价按固定顺序分段；
+        Word 版式对齐产品给定的简历模板（青金色带、段名色块、证件照占位）。
 
         **安全口径**（服务端强制，前端无法绕过）：
         - 仅 `STU` 可调用，且只生成登录者本人的简历——接口不接受 `studentId`；
@@ -1535,7 +1539,7 @@ paths:
         - $ref: '#/components/parameters/AcademicYearQuery'
       responses:
         '200':
-          description: 生成成功；`content` 为纯文本简历
+          description: 生成成功；`content` 为纯文本简历，`basics` / `sections` 为同一份简历的结构化视图
           content:
             application/json:
               schema:
@@ -5368,7 +5372,7 @@ components:
 
     AiResumeVO:
       type: object
-      required: [studentId, academicYear, model, cached, generatedAt, content]
+      required: [studentId, academicYear, model, cached, generatedAt, content, lead, basics, sections]
       properties:
         studentId:
           type: integer
@@ -5392,11 +5396,84 @@ components:
           example: '2026-12-04 20:10'
         content:
           type: string
-          description: 纯文本简历正文（提示词已要求不使用 Markdown 语法）
+          description: 纯文本简历正文（提示词已要求不使用 Markdown 语法），保留给复制与兼容场景
           example: |
-            李明 · 软件工程专业本科生
+            基本信息
+            姓名：李明
+            专业：软件工程
             教育背景
-            · 2024-09 至今 某某学院 软件工程 本科
+            2024.09-2025.06  某某大学  软件工程（本科）
+            · 主修课程：数据结构、操作系统
+        lead:
+          type: string
+          description: 抬头下的一句话定位；模型未输出时为空串
+          example: ''
+        basics:
+          type: array
+          description: 基本信息字段，按模板顺序成对展示
+          items:
+            $ref: '#/components/schemas/AiResumeBasicVO'
+        sections:
+          type: array
+          description: 分段内容（不含基本信息），顺序与模板一致
+          items:
+            $ref: '#/components/schemas/AiResumeSectionVO'
+
+    AiResumeBasicVO:
+      type: object
+      required: [label, value]
+      properties:
+        label:
+          type: string
+          description: 字段名；空串表示无标签的整行说明
+          example: 姓名
+        value:
+          type: string
+          example: 李明
+
+    AiResumeSectionVO:
+      type: object
+      required: [title, blocks]
+      properties:
+        title:
+          type: string
+          example: 教育背景
+        blocks:
+          type: array
+          items:
+            $ref: '#/components/schemas/AiResumeBlockVO'
+
+    AiResumeBlockVO:
+      type: object
+      properties:
+        period:
+          type: string
+          description: 时间，如 `2024.09-2025.06`；无经历抬头时为空串
+          example: 2024.09-2025.06
+        organization:
+          type: string
+          description: 单位 / 学校
+          example: 某某大学
+        role:
+          type: string
+          description: 角色 / 专业 / 学历
+          example: 软件工程（本科）
+        lines:
+          type: array
+          items:
+            $ref: '#/components/schemas/AiResumeLineVO'
+
+    AiResumeLineVO:
+      type: object
+      required: [text, bullet]
+      properties:
+        text:
+          type: string
+          example: 主修课程：数据结构、操作系统
+        bullet:
+          type: boolean
+          description: 是否用圆点引出
+          example: true
 
     AiSummaryVO:
       type: object

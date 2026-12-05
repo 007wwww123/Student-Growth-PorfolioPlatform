@@ -31,6 +31,13 @@ class AiPromptsTest {
 
         assertTrue(prompt.system().contains("不得编造"));
         assertTrue(prompt.system().contains("身份证号"));
+        assertTrue(prompt.system().contains("基本信息"));
+        assertTrue(prompt.system().contains("教育背景"));
+        assertTrue(prompt.system().contains("实习经历"));
+        assertTrue(prompt.system().contains("校园经历"));
+        assertTrue(prompt.system().contains("技能证书"));
+        assertTrue(prompt.system().contains("自我评价"));
+        assertTrue(prompt.system().contains("两个全角空格"));
         assertTrue(prompt.user().contains("姓名：李明"));
         assertTrue(prompt.user().contains("【学业发展】"));
         assertTrue(prompt.user().contains("短期学业目标：考研"));
