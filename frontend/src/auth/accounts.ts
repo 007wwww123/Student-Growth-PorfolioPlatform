@@ -2,6 +2,7 @@
  * 开发环境演示账号（与 db/sql/09_insert_user_seed.sql、34_viewer_readonly_role.sql 一致）。
  *
  * <p>只用于本地联调与验收：登录页可以一键填入，方便评审时切换视角。
+ * 管理员演示账号不在登录页列出，避免被直接选择或填入；账号本身仍由后端种子维护。
  * 生产环境不加载这份清单（种子脚本本身也要求由管理员初始化并改密）。</p>
  */
 export interface DemoAccount {
@@ -44,11 +45,5 @@ export const DEMO_ACCOUNTS: DemoAccount[] = [
     password: DEMO_PASSWORD,
     label: '查阅员 · 教务处 / 学院领导',
     roleNote: '查阅员（全院只读）：可查看全院学生六个板块全部内容并导出 Excel，不能新增、编辑、删除任何数据',
-  },
-  {
-    username: 'admin',
-    password: DEMO_PASSWORD,
-    label: '管理员 · 临时只读授权',
-    roleNote: '管理员：维护系统配置与权限；持临时授权时只读业务数据',
   },
 ]
