@@ -85,7 +85,7 @@ onBeforeUnmount(clearCloseTimer)
 <template>
   <header class="topbar">
     <div class="topbar__left">
-      <span class="topbar__mark" aria-hidden="true">档</span>
+      <img class="topbar__school" src="@/assets/school-logo.png" alt="湖南工程学院 卓越工程师学院" />
       <span class="topbar__name">学生成长档案平台</span>
     </div>
 
@@ -168,6 +168,14 @@ onBeforeUnmount(clearCloseTimer)
 </template>
 
 <style scoped>
+.topbar__school { display: block; max-width: 100%; min-width: 0; width: min(300px, 38vw); height: auto; }
+.topbar .topbar__name { color: #fff; padding-left: 16px; border-left: 1px solid #7996b8; }
+.topbar .account__username { color: #e3edf8; }
+.topbar .account__trigger:hover, .topbar .account__trigger.is-open { background: #244e80; }
+.topbar .account__caret { color: #fff; }
+.topbar .account__menu { color: var(--color-text); }
+@media (max-width: 700px) { .topbar__school { width: min(220px, 42vw); } .topbar .topbar__name { display: none; } }
+
 .topbar {
   position: fixed;
   top: 0;
@@ -180,8 +188,9 @@ onBeforeUnmount(clearCloseTimer)
   gap: 16px;
   height: var(--layout-topbar-height);
   padding: 0 24px;
-  background: var(--color-surface);
-  border-bottom: 1px solid var(--color-border);
+  background: var(--color-primary);
+  color: #fff;
+  border-bottom: 1px solid var(--color-primary);
 }
 
 .topbar__left {
@@ -189,19 +198,6 @@ onBeforeUnmount(clearCloseTimer)
   align-items: center;
   gap: 10px;
   min-width: 0;
-}
-
-.topbar__mark {
-  display: grid;
-  place-items: center;
-  width: 26px;
-  height: 26px;
-  border-radius: 7px;
-  background: var(--color-primary);
-  color: #fff;
-  font-size: 13px;
-  font-weight: 600;
-  letter-spacing: 0;
 }
 
 .topbar__name {

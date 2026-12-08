@@ -302,7 +302,8 @@ load()
 </script>
 
 <template>
-  <section class="mentor">
+  <section class="mentor" :class="{ 'mentor--student': isStudent }">
+    <div v-if="isStudent" class="mentor__breadcrumb">我的成长档案 / 导师寄语</div>
     <!-- 与其他板块一致：标题固定在最上方，选学生的入口放在标题下方 -->
     <PageHeader
       title="导师寄语"
@@ -564,6 +565,28 @@ load()
 .mentor__btn:disabled { opacity: 0.55; cursor: not-allowed; }
 .mentor__btn--primary { background: #2563eb; border-color: #2563eb; color: #fff; }
 .mentor__btn--ghost { color: var(--text-muted, #6b7280); }
+.mentor__breadcrumb { color: var(--color-text-muted); font-size: 12px; }
+.mentor--student { gap: 20px; }
+.mentor--student .mentor__subtitle { margin: 4px 0 0; }
+.mentor--student .mentor__empty,
+.mentor--student .mentor__card {
+  margin: 0 0 16px;
+  padding: 24px;
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius);
+  background: var(--color-surface);
+}
+.mentor--student .mentor__card { color: var(--color-text); }
+.mentor--student .mentor__completeness,
+.mentor--student .mentor__hint,
+.mentor--student .mentor__locked { color: var(--color-text-muted); }
+.mentor--student .mentor__btn { min-height: 40px; border-color: var(--color-border); background: var(--color-surface); }
+.mentor--student .mentor__btn--primary { background: var(--color-primary); border-color: var(--color-primary); color: #fff; }
+.mentor--student .mentor__btn--ghost { color: var(--color-text-muted); }
+@media (max-width: 700px) {
+  .mentor--student :deep(.page-head) { flex-wrap: wrap; }
+  .mentor--student .mentor__state { flex-wrap: wrap; }
+}
 @media (max-width: 640px) {
   .mentor__grid { grid-template-columns: 1fr; }
   .mentor__head { flex-direction: column; }

@@ -421,6 +421,7 @@ onMounted(load)
 }
 .tabs {
   display: flex;
+  flex-wrap: wrap;
   gap: 8px;
   margin: 14px 0;
 }
@@ -460,6 +461,11 @@ table {
   width: 100%;
   border-collapse: collapse;
   font-size: 13px;
+}
+@media (max-width: 700px) {
+  .records__head { flex-wrap: wrap; }
+  table { display: block; overflow-x: auto; }
+  th, td { white-space: nowrap; }
 }
 th,
 td {

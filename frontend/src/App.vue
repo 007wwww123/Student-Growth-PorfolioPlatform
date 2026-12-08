@@ -14,10 +14,11 @@ import AppTopBar from '@/components/layout/AppTopBar.vue'
 const route = useRoute()
 
 const showChrome = computed(() => route.name !== 'login')
+const studentBasic = computed(() => route.name === 'section-basic')
 </script>
 
 <template>
-  <div class="app" :class="{ 'app--bare': !showChrome }">
+  <div class="app" :class="{ 'app--bare': !showChrome, 'app--workspace': showChrome, 'app--student-basic': studentBasic }">
     <AppTopBar v-if="showChrome" />
     <AppSideMenu v-if="showChrome" />
 
@@ -34,6 +35,29 @@ const showChrome = computed(() => route.name !== 'login')
   min-height: 100%;
 }
 
+.app--workspace {
+  --color-bg: #f3f6fa;
+  --color-surface: #fcfdff;
+  --color-border: #e1e8f0;
+  --color-text: #1d3047;
+  --color-text-muted: #536b80;
+  --color-primary: #163f76;
+  --color-primary-dark: #102f5b;
+  --radius: 10px;
+  --shadow: none;
+  background: var(--color-bg);
+}
+
+.app--workspace :deep(.page-head__title) {
+  font-size: 28px;
+  line-height: 1.3;
+  overflow-wrap: break-word;
+}
+
+.app--workspace :deep(.page-head__desc) {
+  margin-top: 8px;
+}
+
 /* 内容区让出固定栏的宽度与高度：左侧留菜单宽、上方留顶部栏高，再叠常规内边距 */
 .app__main {
   min-height: 100vh;
@@ -47,9 +71,17 @@ const showChrome = computed(() => route.name !== 'login')
   margin: 0 auto;
 }
 
+.app--student-basic .app__main {
+  padding-top: calc(var(--layout-topbar-height) + 28px);
+}
+
+.app--student-basic .app__content {
+  max-width: 1500px;
+}
+
 .app--bare .app__main {
   margin-left: 0;
-  padding: 32px 24px;
+  padding: 0;
 }
 
 .app--bare .app__content {
@@ -61,5 +93,40 @@ const showChrome = computed(() => route.name !== 'login')
     padding-right: 20px;
     padding-left: 20px;
   }
+}
+
+@media (max-width: 700px) {
+  .app--workspace { padding-top: var(--layout-topbar-height); }
+  .app--workspace .app__main {
+    margin-left: 0;
+    padding: 20px 16px 24px;
+    overflow-x: auto;
+  }
+
+  .app--workspace :deep(.page-head) { flex-wrap: wrap; }
+  .app--workspace :deep(.page-head__main) { flex: 1 1 100%; }
+  .app--workspace :deep(.page-head__aside) { flex-wrap: wrap; }
+
+  .app--workspace :deep(.side) {
+    position: sticky;
+    top: var(--layout-topbar-height);
+    width: auto;
+    padding: 6px 12px;
+    overflow-x: auto;
+    border-right: 0;
+    border-bottom: 1px solid var(--color-border);
+  }
+
+  .app--workspace :deep(.side__nav),
+  .app--workspace :deep(.side__group) {
+    display: flex;
+    align-items: center;
+    gap: 4px;
+    margin: 0;
+  }
+
+  .app--workspace :deep(.side__title) { display: none; }
+  .app--workspace :deep(.side__item) { flex: none; margin: 0; }
+  .app--workspace :deep(.side__item.is-active::before) { display: none; }
 }
 </style>

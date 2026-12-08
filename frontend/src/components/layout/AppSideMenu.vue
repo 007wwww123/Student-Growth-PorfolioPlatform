@@ -1,7 +1,6 @@
 <script setup lang="ts">
 import { computed } from 'vue'
 import { RouterLink, useRoute } from 'vue-router'
-import AppIcon from './AppIcon.vue'
 import { getUser } from '@/auth/session'
 import { navGroupsOf } from '@/navMenu'
 
@@ -26,7 +25,7 @@ function isActive(matchNames: string[]): boolean {
   <aside class="side">
     <nav class="side__nav" aria-label="主导航">
       <div v-for="group in groups" :key="group.key" class="side__group">
-        <p v-if="group.title" class="side__title">{{ group.title }}</p>
+        <p v-if="group.title" class="side__title">{{ user?.role === 'STU' ? '我的成长档案' : group.title }}</p>
         <RouterLink
           v-for="item in group.items"
           :key="item.key"
@@ -35,7 +34,7 @@ function isActive(matchNames: string[]): boolean {
           :class="{ 'is-active': isActive(item.matchNames) }"
           :aria-current="isActive(item.matchNames) ? 'page' : undefined"
         >
-          <AppIcon :name="item.icon" :size="17" class="side__icon" />
+          <span class="side__character" aria-hidden="true">{{ item.label.slice(0, 1) }}</span>
           <span class="side__label">{{ item.label }}</span>
         </RouterLink>
       </div>
@@ -125,6 +124,46 @@ function isActive(matchNames: string[]): boolean {
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
+}
+
+.side {
+  padding: 28px 16px;
+}
+
+.side .side__title {
+  margin: 0 0 12px;
+  padding: 0 16px;
+  color: var(--color-text-muted);
+  font-size: 12px;
+  letter-spacing: 0;
+}
+
+.side .side__item {
+  gap: 12px;
+  margin-bottom: 4px;
+  padding: 12px 16px;
+  border-radius: 8px;
+  color: var(--color-text-muted);
+  font-size: 14px;
+}
+
+.side .side__item.is-active {
+  background: #eaf2fb;
+  color: var(--color-primary);
+  font-weight: 700;
+}
+
+.side .side__item.is-active::before { display: none; }
+
+.side__character {
+  display: grid;
+  place-items: center;
+  flex: none;
+  width: 26px;
+  height: 26px;
+  border: 1px solid var(--color-border);
+  border-radius: 7px;
+  font-size: 12px;
 }
 
 @media (max-width: 1180px) {

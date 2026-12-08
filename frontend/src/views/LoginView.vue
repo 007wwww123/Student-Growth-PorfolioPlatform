@@ -67,6 +67,12 @@ function fill(account: string, pwd: string): void {
 
 <template>
   <div class="login">
+    <header class="login__brand"><img src="@/assets/school-logo.png" alt="湖南工程学院 卓越工程师学院" /></header>
+    <div class="login__intro">
+      <p class="login__headline">记录成长，遇见更好的自己。</p>
+      <p>从入学到毕业，珍藏每一次探索与进步。</p>
+    </div>
+    <div class="login__center">
     <div class="login__card">
       <header class="login__head">
         <h1 class="login__title">登录学生成长档案平台</h1>
@@ -118,28 +124,38 @@ function fill(account: string, pwd: string): void {
         <p class="login__demo-tip">统一密码 {{ DEMO_ACCOUNTS[0]?.password }}，仅开发环境有效。</p>
       </details>
     </div>
+    <footer class="login__footer">学生成长档案平台</footer>
+    </div>
   </div>
 </template>
 
 <style scoped>
 .login {
+  --login-blue: #163f76;
+  --login-blue-dark: #102f5b;
+  min-height: 100vh;
   display: flex;
-  justify-content: center;
-  padding: 24px 0 40px;
+  flex-direction: column;
+  background: linear-gradient(180deg, rgb(12 38 70 / 48%), rgb(12 38 70 / 68%)), url('@/assets/campus.jpg') center / cover;
 }
-
-.login__card {
-  width: min(420px, 100%);
-  padding: 26px 24px;
-  border: 1px solid var(--color-border);
-  border-radius: var(--radius);
-  background: var(--color-surface);
-  box-shadow: var(--shadow);
+.login__brand { padding: 24px 6%; background: var(--login-blue); }
+.login__brand img { display: block; width: min(100%, 490px); height: auto; }
+.login__intro { padding: 44px 24px 0; color: #fff; text-align: center; }
+.login__intro p { margin: 12px 0 0; }
+.login__intro .login__headline { margin: 0; font-size: clamp(30px, 3vw, 42px); font-weight: 700; line-height: 1.3; }
+.login__center { flex: 1; display: flex; flex-direction: column; align-items: center; justify-content: center; padding: 32px 24px 24px; }
+.login__card { width: min(440px, 100%); padding: 36px 40px; border-radius: 12px; background: rgb(252 253 255 / 96%); }
+.login__footer { padding-top: 24px; color: #fff; font-size: 12px; }
+@media (max-width: 600px) {
+  .login__brand { padding: 20px 6%; }
+  .login__brand img { width: min(100%, 360px); }
+  .login__intro { padding-top: 36px; }
+  .login__card { padding: 28px 24px; }
 }
 
 .login__title {
   margin: 0 0 6px;
-  font-size: 19px;
+  font-size: 24px;
   font-weight: 600;
 }
 
@@ -199,16 +215,16 @@ function fill(account: string, pwd: string): void {
 .login__submit {
   margin-top: 4px;
   padding: 9px 14px;
-  border: 1px solid var(--color-primary);
+  border: 1px solid var(--login-blue);
   border-radius: 6px;
-  background: var(--color-primary);
+  background: var(--login-blue);
   color: #fff;
   font-size: 14px;
 }
 
 .login__submit:hover:not(:disabled) {
-  border-color: var(--color-primary-dark);
-  background: var(--color-primary-dark);
+  border-color: var(--login-blue-dark);
+  background: var(--login-blue-dark);
 }
 
 .login__submit:disabled {

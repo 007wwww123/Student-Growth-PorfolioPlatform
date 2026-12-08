@@ -144,7 +144,8 @@ onMounted(loadChanges)
 </script>
 
 <template>
-  <section class="admin">
+  <section class="admin" :class="{ 'admin--student': isStudent }">
+    <div v-if="isStudent" class="breadcrumb">我的成长档案 / 变更记录</div>
     <PageHeader
       title="变更记录"
       desc="谁在什么时间把哪个字段从什么改成了什么；敏感字段只显示脱敏值。"
@@ -187,7 +188,7 @@ onMounted(loadChanges)
         <input v-model="query.to" type="date" />
         <button class="btn" @click="query.pageNum = 1; loadChanges()">查询</button>
       </div>
-      <table>
+      <div class="table-wrap"><table>
         <thead>
           <tr><th>时间</th><th v-if="isStaff">学生</th><th>板块/字段</th><th>变更</th><th>操作人</th><th>申诉</th></tr>
         </thead>
@@ -209,7 +210,7 @@ onMounted(loadChanges)
           </tr>
           <tr v-if="!loading && rows.length === 0"><td :colspan="isStaff ? 6 : 5" class="empty">暂无变更记录</td></tr>
         </tbody>
-      </table>
+      </table></div>
       <div class="pager">
         <button class="btn btn--small btn--ghost" :disabled="query.pageNum <= 1" @click="query.pageNum--; loadChanges()">上一页</button>
         <span class="muted">第 {{ query.pageNum }} 页 / 共 {{ Math.max(1, Math.ceil(total / query.pageSize)) }} 页</span>
@@ -226,7 +227,7 @@ onMounted(loadChanges)
           <option value="REJECTED">已拒绝</option>
         </select>
       </div>
-      <table>
+      <div class="table-wrap"><table>
         <thead>
           <tr><th>时间</th><th>学生</th><th>变更</th><th>理由</th><th>状态</th><th>处理意见</th><th v-if="isStaff">操作</th></tr>
         </thead>
@@ -248,7 +249,7 @@ onMounted(loadChanges)
           </tr>
           <tr v-if="!loading && appeals.length === 0"><td :colspan="isStaff ? 7 : 6" class="empty">暂无申诉</td></tr>
         </tbody>
-      </table>
+      </table></div>
     </section>
   </section>
 </template>
@@ -277,4 +278,16 @@ th { color: var(--color-text-muted); font-weight: 600; }
 .banner--error { background: var(--color-danger-bg); color: var(--color-danger); }
 .pager { display: flex; align-items: center; gap: 12px; margin-top: 12px; }
 .empty { text-align: center; color: var(--color-text-muted); padding: 18px; }
+.table-wrap { overflow-x: auto; }
+.admin--student { gap: 20px; }
+.breadcrumb { color: var(--color-text-muted); font-size: 12px; }
+.admin--student .card { padding: 24px; border: 1px solid var(--color-border); }
+.admin--student .tab { height: 40px; padding: 0 16px; }
+.admin--student .filters { gap: 12px; margin-bottom: 20px; }
+.admin--student .filters input, .admin--student .filters select, .admin--student .filters .btn { height: 42px; }
+.admin--student th, .admin--student td { padding: 12px; }
+@media (max-width: 700px) {
+  .admin--student .card { padding: 16px; }
+  .admin--student table { min-width: 680px; }
+}
 </style>

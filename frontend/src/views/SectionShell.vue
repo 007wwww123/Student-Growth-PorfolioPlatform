@@ -160,6 +160,21 @@ const fields = computed(() =>
   ),
 )
 
+/** 基本信息按用途展示，未列出的新字段仍保留在其他信息中。 */
+const basicGroups = computed(() => {
+  const groups = [
+    { title: '学籍信息', desc: '学校维护的个人及学籍资料', keys: ['name', 'studentNo', 'gender', 'nation', 'idCard', 'nativePlace', 'classId', 'majorId', 'dormNo'] },
+    { title: '联系方式', desc: '保持联系方式准确，方便学校与你取得联系', keys: ['phone', 'email', 'emergencyContact', 'emergencyPhone'] },
+    { title: '其他信息', desc: '照片与家庭相关信息', keys: ['photo', 'econLevel', 'familyStructure'] },
+  ]
+  const known = new Set(groups.flatMap((group) => group.keys))
+  return groups.map((group, index) => ({
+    ...group,
+    fields: fields.value.filter((field) => group.keys.includes(field.key) || (index === 2 && !known.has(field.key))),
+  })).filter((group) => group.fields.length > 0)
+})
+const studentBasic = computed(() => isStudent.value && props.code === 'basic')
+
 /**
  * 学校维护、需辅导员确认的字段被学生改过之后，新值先进入待确认区。
  *
@@ -469,7 +484,8 @@ onBeforeUnmount(() => clearInterval(autoSaveTimer))
 </script>
 
 <template>
-  <section class="board">
+  <section class="board" :class="{ 'board--student': isStudent, 'board--student-basic': studentBasic }">
+    <div v-if="isStudent" class="board__breadcrumb">我的成长档案 / {{ meta.name }}</div>
     <!-- 页头永远在最上方：有没有选学生都先渲染标题，切换学生时标题不跳位置 -->
     <PageHeader :title="meta.name" :desc="meta.summary">
       <template #aside>
@@ -488,6 +504,11 @@ onBeforeUnmount(() => clearInterval(autoSaveTimer))
         </div>
       </template>
     </PageHeader>
+
+    <div v-if="studentBasic" class="board__guide">
+      <strong>请核对你的基本信息</strong>
+      <p>学籍信息由学校维护；可编辑字段以实际权限为准。修改部分信息后可能需要辅导员确认。</p>
+    </div>
 
     <!-- 辅导员/管理员：先选学生，再看板块。未选择时不加载任何板块数据 -->
     <StudentScopeBar v-if="needsPick" />
@@ -550,8 +571,15 @@ onBeforeUnmount(() => clearInterval(autoSaveTimer))
           @reject="onRejectPending"
         />
 
+        <div :class="{ 'basic-layout': studentBasic }">
         <form class="board__form" @submit.prevent="onSave">
-          <FieldList :fields="fields" :form="form" :errors="fieldHints" :readonly="isAdmin" :student-id="studentId ?? undefined" />
+          <template v-if="studentBasic">
+            <section v-for="group in basicGroups" :key="group.title" class="basic-group">
+              <div class="basic-group__head"><h2>{{ group.title }}</h2><p>{{ group.desc }}</p></div>
+              <FieldList :fields="group.fields" :form="form" :errors="fieldHints" :readonly="isAdmin" :student-id="studentId ?? undefined" class="basic-fields" />
+            </section>
+          </template>
+          <FieldList v-else :fields="fields" :form="form" :errors="fieldHints" :readonly="isAdmin" :student-id="studentId ?? undefined" :class="{ 'basic-fields': isStudent }" />
 
           <div class="board__actions">
             <!-- 可编辑：草稿 / 已退回。辅导员只改本班维护字段，提交动作始终由学生本人发起 -->
@@ -613,12 +641,60 @@ onBeforeUnmount(() => clearInterval(autoSaveTimer))
             </div>
           </div>
         </form>
+        <aside v-if="studentBasic && section" class="basic-aside">
+          <section class="basic-aside__panel">
+            <h2>档案状态</h2>
+            <div class="basic-aside__row"><span>当前状态</span><strong>{{ statusLabel }}</strong></div>
+            <div class="basic-aside__row"><span>完整度</span><strong>{{ completenessText }}</strong></div>
+            <p>状态与完整度根据当前档案信息计算。</p>
+            <button v-if="!isAdmin" type="button" class="btn" :disabled="exporting" @click="onExport">{{ exporting ? '生成中…' : '导出 PDF' }}</button>
+          </section>
+          <section class="basic-aside__tips"><h2>填写说明</h2><p>请检查个人信息是否准确。如学校维护的信息有误，请联系辅导员。</p><p>提交后可查看审核状态。</p></section>
+        </aside>
+        </div>
       </template>
     </template>
   </section>
 </template>
 
 <style scoped>
+.board--student { gap: 20px; }
+.board--student:not(.board--student-basic) .board__form { padding: 24px; border-radius: 10px; box-shadow: none; }
+.board--student .board__actions { flex-wrap: wrap; }
+.board--student-basic { gap: 20px; }
+.board--student-basic { max-width: none; }
+.basic-layout { display: grid; grid-template-columns: minmax(0, 1fr) 260px; gap: 20px; align-items: start; }
+.board--student-basic .board__form { min-width: 0; }
+.basic-aside { display: flex; flex-direction: column; gap: 16px; }
+.basic-aside__panel, .basic-aside__tips { padding: 20px; border-radius: 10px; background: #fcfdff; border: 1px solid #e1e8f0; }
+.basic-aside__panel h2, .basic-aside__tips h2 { margin: 0 0 16px; font-size: 16px; }
+.basic-aside__row { display: flex; justify-content: space-between; gap: 12px; padding: 12px 0; border-bottom: 1px solid #e1e8f0; color: #64788a; font-size: 13px; }
+.basic-aside__row strong { color: #1d3047; }
+.basic-aside__panel p, .basic-aside__tips p { color: #64788a; font-size: 12px; line-height: 1.7; }
+.basic-aside__panel .btn { width: 100%; }
+.board__breadcrumb { color: #64788a; font-size: 12px; }
+.board--student-basic :deep(.page-head__title) { color: #1d3047; font-size: 28px; line-height: 1.3; }
+.board--student-basic :deep(.page-head__desc) { margin-top: 8px; }
+.board__guide { padding: 16px 20px; border-radius: 10px; background: #eef5fc; color: #163f76; }
+.board__guide p { margin: 4px 0 0; color: #536b80; font-size: 13px; }
+.board--student-basic .board__form { padding: 0; border: 0; background: transparent; box-shadow: none; gap: 16px; }
+.basic-group { padding: 24px; border: 1px solid #e1e8f0; border-radius: 10px; background: #fcfdff; }
+.basic-group__head { margin-bottom: 24px; }
+.basic-group__head h2 { margin: 0; color: #1d3047; font-size: 16px; }
+.basic-group__head p { margin: 6px 0 0; color: #64788a; font-size: 13px; }
+.basic-fields { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 20px; }
+.basic-fields :deep(.field) { display: flex; min-width: 0; flex-direction: column; gap: 8px; }
+.basic-fields :deep(.field__label) { padding: 0; }
+.basic-fields :deep(.field__control-wrap) { width: 100%; }
+.basic-fields :deep(.field__control) { min-height: 42px; }
+.board--student-basic .board__actions { border-top: 0; flex-wrap: wrap; }
+@media (max-width: 700px) {
+  .basic-layout { grid-template-columns: minmax(0, 1fr); }
+  .basic-fields { grid-template-columns: minmax(0, 1fr); }
+  .board--student-basic :deep(.page-head) { flex-wrap: wrap; }
+  .board--student-basic .board__state { flex-wrap: wrap; }
+}
+
 .board {
   display: flex;
   flex-direction: column;
