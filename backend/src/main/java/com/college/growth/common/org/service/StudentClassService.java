@@ -50,9 +50,17 @@ public class StudentClassService {
         this.studentMasterService = studentMasterService;
     }
 
+    /**
+     * 校验收阅权限。
+     *
+     * <p>查阅员（教务处 / 学院领导）的数据范围是<b>全院学生</b>，不按带班关系收口；
+     * 学生只能看本人，辅导员只能看本班，管理员需要临时授权。写操作不经过本方法判定，
+     * 由 {@code ViewerReadOnlyFilter} 与各写接口的权限校验拦截。</p>
+     */
     public void requireStudentScope(Long studentId, String year, CurrentUser user) {
         if (studentId != null && studentId > 0 && (user.isStudent() && studentId.equals(user.userId())
                 || user.isCounselor() && isCounselorOf(studentId, year, user.userId())
+                || user.isViewer()
                 || user.isAdminWithGrant())) {
             return;
         }

@@ -1,10 +1,15 @@
 package com.college.growth.account.service;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.anyString;
+import static org.mockito.ArgumentMatchers.eq;
+import static org.mockito.ArgumentMatchers.isNull;
+import static org.mockito.Mockito.never;
+import static org.mockito.Mockito.times;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
@@ -71,7 +76,7 @@ class AccountServiceTest {
     void setUp() {
         service = new AccountServiceImpl(userMapper, studentMapper, classMapper,
                 passwordHasher, auditLogService);
-        UserContext.set(new CurrentUser(9003L, UserRoleEnum.ADMIN, false));
+        UserContext.set(new CurrentUser(9003L, UserRoleEnum.ADMIN, false, true, false));
     }
 
     @AfterEach
@@ -170,6 +175,198 @@ class AccountServiceTest {
         assertEquals(1, result.getAccounts().size());
         assertEquals("2024010102", result.getAccounts().get(0).getUsername());
         assertTrue(result.getAccounts().get(0).getInitialPassword().length() >= 6);
+    }
+
+    // ------------------------------------------------------------------
+    // 系统管理位：授予 / 收回 / 转交
+    // ------------------------------------------------------------------
+
+    /** 不变量 3：被授予者不能授予他人，只有最高权限持有者能操作授权接口。 */
+    @Test
+    @DisplayName("非最高权限调用授予接口：EC-40304，且不写库")
+    void grantRequiresSuperAdmin() {
+        UserContext.set(new CurrentUser(9003L, UserRoleEnum.ADMIN, false, true, false));
+
+        BusinessException ex = assertThrows(BusinessException.class,
+                () -> service.grantSysAdmin(1001L, true));
+
+        assertEquals(ResultCode.SUPER_ADMIN_REQUIRED, ex.getResultCode());
+        verify(userMapper, never()).updateById(any(SysUser.class));
+        verify(userMapper, never()).update(any(), any());
+    }
+
+    @Test
+    @DisplayName("授予系统管理位：记授予人与时间、令牌版本加一，基础角色不变")
+    void grantSysAdminKeepsRoleAndBumpsTokenVersion() {
+        UserContext.set(new CurrentUser(9003L, UserRoleEnum.ADMIN, false, true, true));
+        SysUser target = user(1001L, "2024010101", "STU", 1);
+        when(userMapper.selectById(1001L)).thenReturn(target);
+
+        service.grantSysAdmin(1001L, true);
+
+        assertEquals(1, target.getSysAdmin());
+        assertEquals(9003L, target.getSysAdminGrantedBy());
+        assertNotNull(target.getSysAdminGrantedAt());
+        // 授权变更当轮生效：令牌版本递增，旧令牌下一次请求 401
+        assertEquals(1, target.getTokenVersion());
+        // 学生还是学生：角色与业务权限一点没变
+        assertEquals("STU", target.getRole());
+        verify(userMapper).updateById(target);
+    }
+
+    @Test
+    @DisplayName("重复授予：EC-40902，不产生一条「假」审计")
+    void grantTwiceRejected() {
+        UserContext.set(new CurrentUser(9003L, UserRoleEnum.ADMIN, false, true, true));
+        SysUser target = user(1001L, "2024010101", "STU", 1);
+        target.setSysAdmin(1);
+        when(userMapper.selectById(1001L)).thenReturn(target);
+
+        BusinessException ex = assertThrows(BusinessException.class,
+                () -> service.grantSysAdmin(1001L, true));
+
+        assertEquals(ResultCode.STATE_CONFLICT, ex.getResultCode());
+        assertTrue(ex.getMessage().contains("已持系统管理位"));
+    }
+
+    @Test
+    @DisplayName("收回系统管理位：清空授予信息、令牌版本加一、写审计")
+    void revokeSysAdminClearsGrantAndBumpsVersion() {
+        UserContext.set(new CurrentUser(9003L, UserRoleEnum.ADMIN, false, true, true));
+        SysUser target = user(9002L, "cou9001", "COU", 1);
+        target.setSysAdmin(1);
+        target.setSysAdminGrantedBy(9003L);
+        target.setSysAdminGrantedAt(java.time.LocalDateTime.now());
+        target.setTokenVersion(3);
+        when(userMapper.selectById(9002L)).thenReturn(target);
+
+        service.grantSysAdmin(9002L, false);
+
+        // 收回要清空授予字段，实体更新会跳过 null，因此走显式 set 的 update
+        verify(userMapper).update(any(), any());
+        verify(userMapper, never()).updateById(any(SysUser.class));
+        ArgumentCaptor<String> detail = ArgumentCaptor.forClass(String.class);
+        verify(auditLogService).record(eq(AuditLogService.BIZ_ACCOUNT), eq(AuditLogService.TARGET_USER),
+                eq(9002L), isNull(), isNull(), isNull(), eq(AuditLogService.ACTION_REVOKE),
+                detail.capture());
+        assertTrue(detail.getValue().contains("收回系统管理位"));
+    }
+
+    /** 不变量 2：super_admin 必须同时持 sys_admin，因此不能直接收回它的系统管理位。 */
+    @Test
+    @DisplayName("不能收回持最高权限者的系统管理位：要求先转交（含收回自己）")
+    void cannotRevokeSysAdminFromSuperAdmin() {
+        UserContext.set(new CurrentUser(9003L, UserRoleEnum.ADMIN, false, true, true));
+        SysUser other = user(9005L, "admin2", "ADMIN", 1);
+        other.setSysAdmin(1);
+        other.setSuperAdmin(1);
+        when(userMapper.selectById(9005L)).thenReturn(other);
+
+        BusinessException ex = assertThrows(BusinessException.class,
+                () -> service.grantSysAdmin(9005L, false));
+
+        assertEquals(ResultCode.STATE_CONFLICT, ex.getResultCode());
+        assertTrue(ex.getMessage().contains("先转交"));
+    }
+
+    @Test
+    @DisplayName("停用账号不能接受或交出管理位")
+    void grantRejectsDisabledAccount() {
+        UserContext.set(new CurrentUser(9003L, UserRoleEnum.ADMIN, false, true, true));
+        SysUser target = user(1002L, "2024010102", "STU", 0);
+        when(userMapper.selectById(1002L)).thenReturn(target);
+
+        BusinessException ex = assertThrows(BusinessException.class,
+                () -> service.grantSysAdmin(1002L, true));
+
+        assertEquals(ResultCode.STATE_CONFLICT, ex.getResultCode());
+        verify(userMapper, never()).updateById(any(SysUser.class));
+    }
+
+    @Test
+    @DisplayName("转交最高权限：原持有人两位清零、接收方获得两位，双方令牌版本各加一")
+    void transferMovesBothBitsAndBumpsBothVersions() {
+        UserContext.set(new CurrentUser(9003L, UserRoleEnum.ADMIN, false, true, true));
+        SysUser current = user(9003L, "admin", "ADMIN", 1);
+        current.setSysAdmin(1);
+        current.setSuperAdmin(1);
+        current.setTokenVersion(2);
+        SysUser target = user(1001L, "2024010101", "STU", 1);
+        target.setTokenVersion(5);
+        when(userMapper.selectById(9003L)).thenReturn(current);
+        when(userMapper.selectById(1001L)).thenReturn(target);
+
+        service.transferSuperAdmin(1001L);
+
+        // 接收方：两个位到手，授予人=原持有人，令牌版本 5→6
+        assertEquals(1, target.getSysAdmin());
+        assertEquals(1, target.getSuperAdmin());
+        assertEquals(9003L, target.getSysAdminGrantedBy());
+        assertNotNull(target.getSysAdminGrantedAt());
+        assertEquals(6, target.getTokenVersion());
+        assertEquals("STU", target.getRole());
+        verify(userMapper).updateById(target);
+        // 原持有人：两个位清零（含令牌版本递增），只能走显式 set
+        verify(userMapper).update(any(), any());
+        // 双方各一条审计，能追溯到「谁把权限交给了谁」
+        verify(auditLogService, times(2)).record(eq(AuditLogService.BIZ_ACCOUNT),
+                eq(AuditLogService.TARGET_USER), any(), isNull(), isNull(), isNull(),
+                eq(AuditLogService.ACTION_TRANSFER), anyString());
+    }
+
+    @Test
+    @DisplayName("不能把最高权限转交给自己")
+    void transferToSelfRejected() {
+        UserContext.set(new CurrentUser(9003L, UserRoleEnum.ADMIN, false, true, true));
+        SysUser current = user(9003L, "admin", "ADMIN", 1);
+        current.setSysAdmin(1);
+        current.setSuperAdmin(1);
+        when(userMapper.selectById(9003L)).thenReturn(current);
+
+        BusinessException ex = assertThrows(BusinessException.class,
+                () -> service.transferSuperAdmin(9003L));
+
+        assertEquals(ResultCode.PARAM_INVALID, ex.getResultCode());
+        verify(userMapper, never()).update(any(), any());
+    }
+
+    @Test
+    @DisplayName("不能把最高权限转交给停用账号")
+    void transferToDisabledRejected() {
+        UserContext.set(new CurrentUser(9003L, UserRoleEnum.ADMIN, false, true, true));
+        SysUser current = user(9003L, "admin", "ADMIN", 1);
+        current.setSysAdmin(1);
+        current.setSuperAdmin(1);
+        SysUser target = user(1002L, "2024010102", "STU", 0);
+        when(userMapper.selectById(9003L)).thenReturn(current);
+        when(userMapper.selectById(1002L)).thenReturn(target);
+
+        BusinessException ex = assertThrows(BusinessException.class,
+                () -> service.transferSuperAdmin(1002L));
+
+        assertEquals(ResultCode.STATE_CONFLICT, ex.getResultCode());
+        verify(userMapper, never()).update(any(), any());
+    }
+
+    @Test
+    @DisplayName("非最高权限也不能转交最高权限")
+    void transferRequiresSuperAdmin() {
+        UserContext.set(new CurrentUser(9003L, UserRoleEnum.ADMIN, false, true, false));
+
+        BusinessException ex = assertThrows(BusinessException.class,
+                () -> service.transferSuperAdmin(1001L));
+
+        assertEquals(ResultCode.SUPER_ADMIN_REQUIRED, ex.getResultCode());
+    }
+
+    private SysUser user(Long id, String username, String role, int status) {
+        SysUser user = new SysUser();
+        user.setId(id);
+        user.setUsername(username);
+        user.setDisplayName("账号" + id);
+        user.setRole(role);
+        user.setStatus(status);
+        return user;
     }
 
     private StuStudent student(Long id, String studentNo, String idCard) {

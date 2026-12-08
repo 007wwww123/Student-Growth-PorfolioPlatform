@@ -29,11 +29,11 @@
 | 驱动 | MySQL Connector/J | 随 Boot 管理 |
 | 数据库 | MySQL，字符集 `utf8mb4`，排序 `utf8mb4_0900_ai_ci` | 8.0.32+ |
 | 缓存 | Redis（令牌吊销名单） | 7.x |
-| 导出 | Apache POI（Excel）、PDFBox（PDF） | 随 Boot 管理 |
+| 导出 | Apache POI（Excel） | 随 Boot 管理 |
 | 构建 | Maven，单模块 | 3.9+ |
 | 辅助 | Lombok、spring-boot-starter-test | — |
 
-产物：`target/student-growth-platform.jar`。代码规模：365 个主代码类（含 32 个 Controller）、47 个测试类（297 条用例，2 条跳过）。
+产物：`target/student-growth-platform.jar`。代码规模：366 个主代码类（含 32 个 Controller）、50 个测试类（323 条用例，2 条跳过）。
 
 ## 三、目录结构
 
@@ -69,6 +69,7 @@ backend/
 │   │   │   ├── review/                          # 公共审核：状态机、待审列表、审核结论
 │   │   │   ├── completion/                      # 完成标记：判定、重算、定时补偿
 │   │   │   ├── dashboard/                       # 首页进度聚合
+│   │   │   ├── ai/                              # AI 生成：学生简历与现状总结（可选，默认关闭）
 │   │   │   ├── enroll/                          # 批量建档
 │   │   │   ├── archive/                         # 批量归档与解冻审批
 │   │   │   ├── permission/                      # 字段权限矩阵与权限点
@@ -76,7 +77,7 @@ backend/
 │   │   │   ├── account/                         # 账号生命周期
 │   │   │   ├── student/                         # 学生下拉
 │   │   │   ├── importer/                        # 学生 xlsx 导入
-│   │   │   ├── export/                          # 单人 PDF 与班级 Excel
+│   │   │   ├── export/                          # 单人档案 Excel 与班级 Excel
 │   │   │   ├── file/                            # 附件元数据与本地私有存储
 │   │   │   ├── change/                          # 变更记录与申诉
 │   │   │   ├── audit/                           # 审计日志与登录日志
@@ -86,13 +87,13 @@ backend/
 │   │   │   └── ledger/                          # 班级台账
 │   │   └── resources/
 │   │       ├── application.yml                  # 端口、数据源、Redis、JWT、Flyway、导出
-│   │       ├── db/migration/                    # Flyway V1–V5
+│   │       ├── db/migration/                    # Flyway V1–V12
 │   │       ├── db/sql/                          # 原始建表与种子脚本 01 → 32（手工初始化用）
 │   │       └── mapper/
 │   │           ├── dashboard/                   # 看板聚合 SQL
 │   │           ├── ledger/                      # 台账分页 SQL
 │   │           └── review/                      # 待审列表 SQL
-│   └── test/java/com/college/growth/            # 47 个测试类，覆盖板块、审核、权限、导入导出等
+│   └── test/java/com/college/growth/            # 50 个测试类，覆盖板块、审核、权限、导入导出等
 └── README.md
 ```
 
@@ -144,7 +145,7 @@ HTTP 请求
 | `GlobalExceptionHandler` | 参数类 400、未登录 401、字段校验 422、状态冲突 409、未捕获异常 500，字段校验附 `details` |
 | `TraceIdFilter` | 每请求生成 32 位 traceId，写入 MDC 与 `X-Trace-Id` 响应头 |
 | `JwtAuthFilter` | 校验 Bearer 令牌并把身份注入 `UserContext`，白名单仅 `/auth/login`、`/actuator`、`/error` |
-| `@RequirePermission` | 按 `sys_permission` 权限点拦截（`permission/support`），36 条权限点按角色授权 |
+| `@RequirePermission` | 按 `sys_permission` 权限点拦截（`permission/support`），35 条权限点按角色授权 |
 | `IdCardCrypto` | 身份证 AES-256-GCM 加密 + SHA-256 哈希，密钥取 `ID_CARD_KEY`，启动时幂等迁移存量 |
 | `MybatisPlusConfig` | 分页插件 + `BlockAttackInnerInterceptor`，阻断全表 update / delete |
 | `JacksonConfig` | 固定东八区，日期按字符串输出，时间为带偏移的 ISO-8601 |
@@ -183,7 +184,7 @@ DRAFT（草稿） → SUBMITTED（已提交） → APPROVED（已通过） → L
 
 ## 六、模块与接口
 
-接口统一以 `/api` 为前缀（`server.servlet.context-path`）。下表给出每个模块的代表性路径，请求体、响应体与错误码的完整定义以 [openapi.yaml](../openapi.yaml)（107 条路径）为准。
+接口统一以 `/api` 为前缀（`server.servlet.context-path`）。下表给出每个模块的代表性路径，请求体、响应体与错误码的完整定义以 [openapi.yaml](../openapi.yaml)（110 条路径）为准。
 
 ### 6.1 板块通用接口
 
@@ -230,6 +231,9 @@ DRAFT（草稿） → SUBMITTED（已提交） → APPROVED（已通过） → L
 | GET | `/completion/students/{studentId}?academicYear=` | 六板块完成标记（缺块为「未建档」） |
 | POST | `/completion/refresh?studentId=&academicYear=` | 手动重算；省略 `studentId` 即整学年（仅持授权管理员） |
 | GET | `/dashboard/overview?academicYear=&classCode=` | 首页进度聚合 |
+| GET | `/ai/resume?academicYear=` | 学生本人简历（AI，仅 STU；未启用返回 `EC-50301`） |
+| GET | `/ai/resume/docx?academicYear=` | 学生本人简历 Word 下载（复用生成与缓存） |
+| GET | `/ai/summary?academicYear=&classCode=` | 学院/班级现状总结（AI；COU/VIEWER/持授权 ADMIN） |
 | GET | `/students/options?classCode=&keyword=` | 数据范围内可选学生 |
 | GET | `/ledger/classes` | 台账班级列表与进度 |
 | GET | `/ledger/tasks` | 台账待办分页 |
@@ -252,6 +256,8 @@ DRAFT（草稿） → SUBMITTED（已提交） → APPROVED（已通过） → L
 | PUT | `/account/users/{id}/status` \| `/{id}/role` | 停用/启用、角色分配 |
 | POST | `/account/users/{id}/reset-password` | 重置密码 |
 | POST | `/account/batch-open` | 按班批量开通（初始密码身份证后六位） |
+| PUT | `/account/users/{id}/sys-admin` | 授予/收回系统管理位（仅最高权限，`EC-40304`） |
+| PUT | `/account/super-admin/transfer` | 转交最高权限（仅最高权限，双方令牌失效） |
 
 ### 6.4 导入、导出与文件
 
@@ -262,9 +268,9 @@ DRAFT（草稿） → SUBMITTED（已提交） → APPROVED（已通过） → L
 | GET | `/admin/import/tasks` \| `/tasks/{id}/receipt` | 导入任务与错误回执 |
 | GET | `/academic/records/import/ranks/template` 等 | 成绩/证书导入模板、预览、执行、回执 |
 | GET/POST/PUT/DELETE | `/academic/records/{studentId}`、`/certificates`、`/events` | 学业成果维护与认定 |
-| POST | `/export/profiles/{studentId}` | 创建单人 PDF 导出任务 |
+| POST | `/export/profiles/{studentId}` | 创建单人档案 Excel 导出任务 |
 | GET | `/export/tasks/{id}` \| `/tasks/{id}/download` | 任务状态与 24 小时下载 |
-| POST/GET | `/export/class`、`/export/class/approvals` | 班级汇总 Excel 与敏感列审批 |
+| POST | `/export/class` | 班级汇总 Excel（敏感列页面二次确认） |
 | GET | `/files/{id}` \| `/files/{id}/download` | 附件查看与下载 |
 
 ### 6.5 留痕与运营
@@ -307,6 +313,19 @@ DRAFT（草稿） → SUBMITTED（已提交） → APPROVED（已通过） → L
 | `STU` | 只能读写本人档案（`studentId` 取自令牌） |
 | `COU` | 按 `org_class.counselor_user_id` 判定本班 |
 | `ADMIN` | 默认无业务数据权限，`sys_user.temp_grant = 1` 或持有效临时授权才可只读（否则 `EC-40302`） |
+| `VIEWER` | 全院只读，写请求一律 `EC-40303` |
+
+角色之上还有两个**可授予的布尔位**，与数据范围正交：
+
+| 位 | 列 | 决定 | 不决定 |
+|---|---|---|---|
+| 系统管理位 | `sys_user.sys_admin` | 是否出现「系统管理」菜单、能否调用系统管理接口（`CurrentUser.canManageSystem()`） | 任何业务数据范围与字段级权限 |
+| 最高权限 | `sys_user.super_admin` | 能否授予/收回系统管理位、转交最高权限（`CurrentUser.canGrantAdmin()`） | 同上 |
+
+- 历史 `ADMIN` 账号在 `V12` 迁移时自动获得系统管理位；最高权限全系统唯一，迁移只把它留给「启用账号里 id 最小的管理员」（通常就是 `admin`），其余管理员的最高权限需要由他转交；
+- 两个位不写进 JWT：`JwtAuthFilter` 每请求回表读取，授权/收回/转交同时递增目标账号 `token_version`，旧令牌下一次请求即 `EC-40101`；
+- 授权类接口（`PUT /account/users/{id}/sys-admin`、`PUT /account/super-admin/transfer`）只认最高权限，其他人返回 `EC-40304`；
+- `PermissionService` 为持位者叠加的只有 `org:*` / `account:*` / `config:*` / `import:*` / `audit:*` / `grant:temp:*` / `archive:profile:unlock` 等系统维护类权限点，业务数据权限不在其中。
 
 演示账号由 `09_insert_user_seed.sql` 写入，密码统一 `Passw0rd!`：
 
@@ -316,8 +335,8 @@ DRAFT（草稿） → SUBMITTED（已提交） → APPROVED（已通过） → L
 | `2024010102` / `2024010201` / `2024010301` | STU | 王芳 / 陈晨 / 赵敏，分别关联 1002–1004 |
 | `2024010103`–`2024010410` | STU | 33 号脚本新增的 36 名学生（1005–1040），密码同上 |
 | `cou9001` / `cou9002` / `cou9003` | COU | 辅导员，分别带软件 2401/2402、电子 2401、软件 2403 |
-| `admin` | ADMIN | 持临时授权（`temp_grant=1`），可读业务数据 |
-| `admin0` | ADMIN | 无业务授权，用于验证 `EC-40302`；权限配置不要求临时授权 |
+| `admin` | ADMIN | 持临时授权（`temp_grant=1`），可读业务数据；`V12` 后同时持系统管理位与最高权限 |
+| `admin0` | ADMIN | 无业务授权，用于验证 `EC-40302`；权限配置不要求临时授权；`V12` 后持系统管理位、不持最高权限 |
 
 令牌默认 8 小时有效，可通过 `JWT_TTL_HOURS` 调整；签名密钥取 `JWT_SECRET`，**生产必须覆盖**，`application.yml` 里的默认值仅供本地联调。密码摘要算法与迭代次数变更后老账号需重置密码（无平滑迁移）。
 
@@ -341,6 +360,7 @@ DRAFT（草稿） → SUBMITTED（已提交） → APPROVED（已通过） → L
 - **权限只写一列**：字段可编辑角色落在 `arc_field_def.editable_roles`，保存即生效；管理员永远不能写内容（`EC-40303`），固定只读字段不可放开。
 - **看板一个端点返回全部数字**：避免前端并发打十几个接口后自行加总，出现「已建档 12 人却完成 15 人」这类自相矛盾。
 - **附件落本地私有目录**：随机文件名 + SHA-256，10MB 限制，仅 jpg/png/webp/pdf；MinIO 尚未接入。
+- **AI 只做表达层**：数据范围、敏感字段过滤、统计数字都在服务端完成，模型只改写已给定事实；生活心理、导师内部备注与 `sensitive_level > 0` 字段不进入提示词。
 
 ## 七、配置要求
 
@@ -361,11 +381,16 @@ DRAFT（草稿） → SUBMITTED（已提交） → APPROVED（已通过） → L
 | `JWT_TTL_HOURS` | `8` | 令牌有效期（小时），同时决定吊销名单的 TTL 上限 |
 | `ID_CARD_KEY` | 开发用固定密钥 | 身份证 AES-256-GCM 密钥，base64 编码的 32 字节；**生产必须覆盖**，否则重启后无法解密历史数据 |
 | `FILE_DIR` | 空（系统临时目录） | 附件私有存储目录，`growth.file.dir` |
-| `EXPORT_DIR` | 空（系统临时目录） | PDF / Excel 导出落盘目录 |
-| `EXPORT_FONT_PATH` | `fonts/NotoSansSC-Regular.ttf` | PDF 中文字体路径；仓库自带，容器内为 `/fonts/NotoSansSC-Regular.ttf` |
+| `EXPORT_DIR` | 空（系统临时目录） | 单人/班级 Excel 导出落盘目录 |
 | `LOG_LEVEL_APP` | `info` | 业务包日志级别；排查时用 `debug` 临时打开 |
 | `COMPLETION_REFRESH_ENABLED` | `true` | 完成标记定时补偿开关；多实例部署时可只在一台上开启 |
 | `COMPLETION_REFRESH_CRON` | `0 30 3 * * ?` | 补偿任务执行时间，Spring 6 段 cron |
+| `AI_ENABLED` | `false` | AI 能力总开关；开启还需配置非空 `AI_API_KEY` |
+| `AI_BASE_URL` | `https://maas-api.simple-server.cn/v1` | OpenAI 兼容端点，需以版本段结尾 |
+| `AI_API_KEY` | 空 | 模型密钥，**只从环境变量注入**，禁止入库、禁止下发前端 |
+| `AI_MODEL` | `qwen3.8-flash` | 模型标识，如 `qwen3.8-flash` / `deepseek-v4.1-flash` |
+| `AI_DAILY_LIMIT` | `20` | 每账号每日生成次数（简历与总结合并计算） |
+| `AI_TIMEOUT_SECONDS` | `30` | 单次模型调用读超时 |
 
 固定项，改动前先确认影响：
 
@@ -411,16 +436,16 @@ docker compose up -d mysql redis minio
 | `12` | 板块四至六共 23 个字段定义 |
 | `13` | 生活心理字段口径对齐 |
 | `14` | 导师谈话记录子表 `arc_mentor_note` |
-| `15` | 36 条权限点与角色授权 |
+| `15` | 35 条权限点与角色授权（敏感导出审批已由 `39` 移除） |
 | `16` | 组织架构（学院/专业/班级） |
 | `17` | 学生导入任务表 |
 | `18` / `19` | 学业成果子表与导入权限 |
-| `20` | 单人档案 PDF 导出任务表 |
+| `20` | 单人档案导出任务表（现用于 Excel） |
 | `21` | 登录日志表 |
 | `22` | 身份证加密列 |
 | `23` | 临时授权申请/审批 |
 | `24` | 变更记录申诉 |
-| `25` | 班级 Excel 敏感列审批 |
+| `25` | 班级 Excel 导出任务（敏感列审批已停用） |
 | `26` | 数据字典 |
 | `27` | 站内通知 |
 | `28` | 归档解冻审批 + 导师更正字段 |
@@ -429,6 +454,14 @@ docker compose up -d mysql redis minio
 | `31` | 登录会话补列 |
 | `32` | 清理残留待确认标记 |
 | `33` | 演示数据补齐：4 班 / 40 生 / 3 辅导员（对应 Flyway `V5`） |
+| `34` | 查阅员只读角色（`V6`） |
+| `35` | 基本信息身份证改为可选（`V7`） |
+| `36` | 学生资助填报与六板块原表对齐（`V8`） |
+| `37` | 生活心理重大事件改为学生申请（`V9`） |
+| `38` | 单人档案导出改 Excel：权限码更名、清理 PDF 水印配置（`V10`） |
+| `39` | 移除敏感列导出审批权限点（`V11`） |
+| `40` | 系统管理位与最高权限两列 + 历史 ADMIN 升位（`V12`） |
+| `41` | 最高权限持有者自救（重置密码/解锁，运维手工执行，不参与 Flyway） |
 
 ```bash
 # 单条执行（必须带 utf8mb4，否则中文 COMMENT 会失败）
@@ -450,7 +483,7 @@ mysql -uroot -proot --default-character-set=utf8mb4 student_growth -e \
 > **存量库升级**：老库没有 `arc_field_def.source_field` 列，先跑 `05`，再跑 `06`/`07`。`01` 只对全新库生效（`CREATE TABLE IF NOT EXISTS`）。
 > 权限配置上线后，`03` / `10` / `12` 重跑只更新字段元数据，**不会覆盖** `editable_roles`；`10` 只负责板块二/三，`12` 只负责板块四至六，两边不重叠。
 > **必须带 `--default-character-set=utf8mb4`**：中文 Windows 的 mysql 客户端默认 `gbk`，而脚本是 UTF-8，不指定时中文 COMMENT 转换失败会导致整条 `CREATE TABLE` 被跳过（现象是「执行成功但表没建出来」）。
-> **Flyway 优先**：上面的手工命令只在排障或逐条核对时使用。新增结构变更时追加新的 `V6__xxx.sql`，**不要改已发布的 V1–V5**（校验和会变）；`db/sql/` 下的原始脚本保持与迁移内容一致，便于对照。
+> **Flyway 优先**：上面的手工命令只在排障或逐条核对时使用。新增结构变更时追加新的 `V13__xxx.sql`，**不要改已发布的 V1–V12**（校验和会变）；`db/sql/` 下的原始脚本保持与迁移内容一致，便于对照。
 
 **已知版本差异**
 
@@ -479,7 +512,7 @@ mysql -uroot -proot --default-character-set=utf8mb4 student_growth -e \
 |---|---|
 | `mvn -q compile` | 仅编译，快速验证改动 |
 | `mvn spring-boot:run` | 启动服务（默认 8080） |
-| `mvn test` | 运行单元测试（47 个测试类 / 297 条用例） |
+| `mvn test` | 运行单元测试（50 个测试类 / 323 条用例） |
 | `mvn clean package` | 编译 + 测试 + 打包 |
 | `java -jar target/student-growth-platform.jar` | 运行打包产物 |
 

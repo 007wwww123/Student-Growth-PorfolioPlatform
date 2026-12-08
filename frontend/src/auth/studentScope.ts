@@ -98,8 +98,10 @@ export function useStudentScope() {
   ensureOwner()
   const user = getUser()
 
-  /** 教师/管理员是「看别人档案」的视角，需要先选学生。 */
-  const isStaff = computed(() => user?.role === 'COU' || user?.role === 'ADMIN')
+  /** 教师 / 管理员 / 查阅员是「看别人档案」的视角，需要先选学生。 */
+  const isStaff = computed(
+    () => user?.role === 'COU' || user?.role === 'ADMIN' || user?.role === 'VIEWER',
+  )
 
   /** 学生看自己，没有选择器。 */
   const isStudent = computed(() => user?.role === 'STU')

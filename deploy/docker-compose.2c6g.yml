@@ -1,0 +1,133 @@
+# 智能体专用型编排：2 核 6 GiB / 30 GB 系统盘 / 100 Mbps（¥99/月）
+# 用法：docker compose -f docker-compose.2c6g.yml up -d --build
+# 与 budget 版的差异：内存放宽到 6G 的配比，但按 30G 小盘收紧日志和 binlog
+# 硬约束：该规格不支持挂数据盘、不支持升配，30G 是天花板
+
+name: growth
+
+x-logging: &default-logging
+  driver: json-file
+  options:
+    max-size: "20m"
+    max-file: "2"
+
+services:
+  mysql:
+    # 2026-12 起 Docker Hub 上 8.0.32 这个补丁 tag 已不可拉（404），改用 8.0 跟随最新 8.0.x 补丁
+    image: mysql:8.0
+    container_name: growth-mysql
+    restart: unless-stopped
+    logging: *default-logging
+    mem_limit: 1400m
+    stop_grace_period: 60s
+    environment:
+      MYSQL_ROOT_PASSWORD: ${MYSQL_ROOT_PASSWORD:?请在 .env 中设置 MYSQL_ROOT_PASSWORD}
+      MYSQL_DATABASE: ${DB_NAME:-student_growth}
+      TZ: Asia/Shanghai
+    command:
+      - --character-set-server=utf8mb4
+      - --collation-server=utf8mb4_0900_ai_ci
+      - --default-time-zone=+08:00
+      - --innodb-buffer-pool-size=640M
+      - --max-connections=100
+      # 30G 盘：binlog 只留 3 天，避免写满
+      - --binlog_expire_logs_seconds=259200
+    volumes:
+      - mysql-data:/var/lib/mysql
+    healthcheck:
+      test: ["CMD-SHELL", "mysqladmin ping -h 127.0.0.1 -uroot -p$$MYSQL_ROOT_PASSWORD --silent"]
+      interval: 10s
+      timeout: 5s
+      retries: 30
+      start_period: 90s
+
+  redis:
+    image: redis:7-alpine
+    container_name: growth-redis
+    restart: unless-stopped
+    logging: *default-logging
+    mem_limit: 192m
+    command:
+      - redis-server
+      - --appendonly
+      - "yes"
+      - --maxmemory
+      - "128mb"
+      - --maxmemory-policy
+      - noeviction
+    volumes:
+      - redis-data:/data
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 10s
+      timeout: 3s
+      retries: 10
+
+  backend:
+    build:
+      context: ./backend
+    image: growth-backend:2c6g
+    container_name: growth-backend
+    restart: unless-stopped
+    logging: *default-logging
+    mem_limit: 2400m
+    stop_grace_period: 30s
+    environment:
+      TZ: Asia/Shanghai
+      SPRING_PROFILES_ACTIVE: prod
+      DB_HOST: mysql
+      DB_PORT: "3306"
+      DB_NAME: ${DB_NAME:-student_growth}
+      DB_USERNAME: root
+      DB_PASSWORD: ${MYSQL_ROOT_PASSWORD}
+      DB_POOL_SIZE: "12"
+      REDIS_HOST: redis
+      REDIS_PORT: "6379"
+      JWT_SECRET: ${JWT_SECRET:?请在 .env 中设置 JWT_SECRET}
+      ID_CARD_KEY: ${ID_CARD_KEY:?请在 .env 中设置 ID_CARD_KEY}
+      FILE_DIR: /data/files
+      EXPORT_DIR: /data/export
+      # AI 可选能力：默认关闭，在 .env 设置 AI_ENABLED/AI_API_KEY 后重建 backend
+      AI_ENABLED: ${AI_ENABLED:-false}
+      AI_BASE_URL: ${AI_BASE_URL:-https://maas-api.simple-server.cn/v1}
+      AI_API_KEY: ${AI_API_KEY:-}
+      AI_MODEL: ${AI_MODEL:-qwen3.8-flash}
+      # 6G 机器，且与 DSH 共用：堆 1.4G，单人/班级 Excel 导出串行执行即可
+      JAVA_TOOL_OPTIONS: "-Xms1g -Xmx1408m -XX:MaxMetaspaceSize=224m -XX:ReservedCodeCacheSize=128m -XX:+ExitOnOutOfMemoryError -Duser.timezone=Asia/Shanghai"
+    volumes:
+      - ./data/files:/data/files
+      - ./data/export:/data/export
+    depends_on:
+      mysql:
+        condition: service_healthy
+      redis:
+        condition: service_started
+    healthcheck:
+      test: ["CMD-SHELL", "curl -fsS http://127.0.0.1:8080/api/actuator/health || exit 1"]
+      interval: 15s
+      timeout: 5s
+      retries: 30
+      start_period: 120s
+
+  frontend:
+    build:
+      context: ./frontend
+    image: growth-frontend:2c6g
+    container_name: growth-nginx
+    restart: unless-stopped
+    logging: *default-logging
+    mem_limit: 64m
+    ports:
+      - "80:80"
+    depends_on:
+      backend:
+        condition: service_healthy
+    healthcheck:
+      test: ["CMD-SHELL", "wget -q -O /dev/null http://127.0.0.1/ || exit 1"]
+      interval: 15s
+      timeout: 5s
+      retries: 10
+
+volumes:
+  mysql-data:
+  redis-data:

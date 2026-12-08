@@ -1,0 +1,8 @@
+# 部署套件里有 shell 脚本和容器构建文件，Windows 上 clone 后若被转成 CRLF，
+# 传到 Linux 会出现 "$'\r': command not found"。这里强制 LF。
+*.sh        text eol=lf
+*.sql       text eol=lf
+*.yml       text eol=lf
+*.yaml      text eol=lf
+Dockerfile  text eol=lf
+nginx.conf  text eol=lf

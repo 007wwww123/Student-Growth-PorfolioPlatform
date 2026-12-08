@@ -59,7 +59,7 @@ import org.springframework.web.multipart.MultipartFile;
  * 学生批量导入实现。
  *
  * <p>部分成功策略：合法行入库，非法行进回执；每行一个事务，避免
- * 「学生写进去、账号没建出来」的半行数据。COU 只能导入本班，ADMIN 可导入全部班级。</p>
+ * 「学生写进去、账号没建出来」的半行数据。COU 只能导入本班；持系统管理位者可导入全部班级。</p>
  */
 @Service
 public class StudentImportServiceImpl implements StudentImportService {
@@ -336,7 +336,7 @@ public class StudentImportServiceImpl implements StudentImportService {
                 OrgClass orgClass = classes.get(row.getClassCode());
                 if (orgClass == null || orgClass.getStatus() == null || orgClass.getStatus() != 1) {
                     check.errors.add("班级不存在或已停用");
-                } else if (user.role() == UserRoleEnum.COU
+                } else if (!user.canManageSystem() && user.role() == UserRoleEnum.COU
                         && !user.userId().equals(orgClass.getCounselorUserId())) {
                     check.errors.add("只能导入本班学生");
                 }

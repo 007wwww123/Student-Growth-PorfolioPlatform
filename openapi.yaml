@@ -82,11 +82,14 @@ info:
     | `EC-40301` | 403 | 字段由学校维护，不可修改 | 置灰该字段 |
     | `EC-40302` | 403 | 无权访问该学生档案 | 提示无权限 |
     | `EC-40303` | 403 | 当前角色无权执行该操作（如非管理员配置权限、管理员编辑档案内容） | 提示无权限 |
+    | `EC-40304` | 403 | 仅最高权限持有者可授予/收回/转交管理位 | 提示找持最高权限的人转交 |
+    | `EC-40305` | 403 | 首次登录未改密 | 跳转改密页 |
     | `EC-40401` | 404 | 请求的资源不存在（多为前端调用了后端尚未发布的接口） | 先核对前后端版本，不要按「服务故障」重试 |
     | `EC-40501` | 405 | 请求方法不被支持 | 检查请求方法 |
     | `EC-40902` | 409 | 当前状态不允许该操作 | 刷新详情后重试 |
     | `EC-40903` | 409 | 撤回次数已用完 | 提示不可撤回 |
     | `EC-40907` | 409 | 内容已被他人修改（乐观锁冲突） | 提示刷新后重试 |
+    | `EC-42901` | 429 | 今日 AI 生成次数已用完（按账号、自然日计数） | 提示明天再试，不要自动重试 |
     | `EC-42201` | 422 | 字段校验未通过 | 按 `details` 逐字段提示 |
     | `EC-42202` | 422 | 必填内容未填写 | 按 `details` 定位字段 |
     | `EC-42203` | 422 | 退回理由不少于 10 字 | 提示补足字数 |
@@ -94,6 +97,9 @@ info:
     | `EC-50001` | 500 | 系统繁忙 | 提示稍后重试，附 traceId |
     | `EC-50002` | 500 | 文件服务不可用 | 提示稍后重试 |
     | `EC-50003` | 500 | 档案生成失败 | 联系管理员 |
+    | `EC-50201` | 502 | AI 返回内容缺失或无法解析 | 可重试一次 |
+    | `EC-50301` | 503 | AI 能力未启用或未配置密钥 | 联系管理员，不要重试 |
+    | `EC-50302` | 503 | AI 服务暂不可用（超时/限流/上游 5xx） | 稍后重试 |
 
     ## 六、当前实现状态
 
@@ -119,13 +125,34 @@ info:
     | 账号或密码错误 | `EC-40104` | 401 | 就地提示，停留登录页 |
     | 账号被停用 | `EC-40105` | 401 | 提示联系管理员 |
 
-    令牌为 HS256 签名的 JWT，载荷含 `sub`（用户 ID）、`role`（STU/COU/ADMIN）、
+    令牌为 HS256 签名的 JWT，载荷含 `sub`（用户 ID）、`role`（STU/COU/ADMIN/VIEWER）、
     `grant`（是否有业务数据临时授权）、`name`（显示名）、`jti`、`iat`、`exp`；
     默认有效期 8 小时（`security.jwt.ttl-hours`），可在配置中调整。
     登出会把令牌的 `jti` 写入吊销名单，立即失效。
 
     角色判定仍在业务侧完成：`STU` 只能访问本人档案，`COU` 按 `org_class.counselor_user_id`
-    判定本班，`ADMIN` 默认无业务数据权限，需 `sys_user.temp_grant = 1` 才可读取（`EC-40302`）。
+    判定本班，`ADMIN` 默认无业务数据权限，需 `sys_user.temp_grant = 1` 才可读取（`EC-40302`），
+    `VIEWER`（查阅员，教务处 / 学院领导）可只读访问**全院学生**档案并导出单人 Excel，
+    但不能新增、编辑、删除或触发任何数据改动（写请求返回 `EC-40303`）。
+
+    ## 七之一、系统管理位与最高权限
+
+    角色之上还有两个可授予的布尔位，与角色正交。它们**只决定系统能力**，
+    不改任何字段级可见/可编辑与数据范围：
+
+    | 概念 | 存储 | 含义 | 判定 |
+    |---|---|---|---|
+    | 基础角色 `role` | `sys_user.role` | `STU/COU/ADMIN/VIEWER` | 业务数据范围与字段权限，语义不变 |
+    | 系统管理位 `sys_admin` | `sys_user.sys_admin` | 可授予、可收回 | 进入「系统管理」菜单、调用系统管理接口 |
+    | 最高权限 `super_admin` | `sys_user.super_admin` | 全系统唯一，可转交 | 授予/收回 `sys_admin`、转交最高权限 |
+
+    - `super_admin` 必须同时持 `sys_admin`；任意时刻至多一个 `super_admin`。
+    - 被授予者不能授予/收回他人，也不能转交最高权限（`EC-40304`）。
+    - 两个位都**不写进 JWT 载荷**：每个请求按 `sys_user` 当前值判定，收回当轮请求即生效；
+      授予/收回/转交会递增目标账号 `token_version`，旧令牌下一次请求返回 `EC-40101`。
+    - 授权、收回、转交全部写 `sys_audit_log`（`BIZ_ACCOUNT` + `ASSIGN/REVOKE/TRANSFER`）。
+    - 交接完成后由持最高权限的人把自己转交给真正的维护者，再停用引导账号 `admin`；
+      唯一持有者忘记密码时用 `db/sql/41_break_glass_super_admin.sql` 自救。
 
     ## 八、审核
 
@@ -167,6 +194,10 @@ tags:
     description: 班级台账与状态筛选；辅导员仅本班，管理员需持临时授权
   - name: 学生
     description: 辅导员端「选择学生档案」；只返回导航字段（ID/姓名/学号/班级），不返回档案内容
+  - name: AI 生成
+    description: |
+      OpenAI 兼容模型生成：学生本人简历、学院/班级现状总结。
+      密钥只配置在服务端；发送前剔除敏感字段，数字全部由后端算好后交给模型改写。
 
 security:
   - bearerAuth: []
@@ -304,6 +335,10 @@ paths:
         `code=mentor` 时返回结构仍是同一信封，但 `fields` 恒为空 Map：本板块
         没有主表字段值，全部内容在 `arc_mentor_note` 子表。详情额外带 `notes`（按 `talkDate`
         倒序）与 `canAppend`；学生端的每条 `notes` 不含 `internalRemark` 与 `counselorId`。
+
+        查阅员（`VIEWER`）可读取六个板块的全部字段（不按 `visible_roles` 裁剪），
+        数据范围为全院学生；但 `editable` 恒为 `false`，且写接口返回 `EC-40303`。
+        敏感级别 2 的字段仍返回脱敏值，可经 `GET .../fields/{fieldCode}/reveal` 查看明文并留痕。
       parameters:
         - $ref: '#/components/parameters/SectionCode'
         - $ref: '#/components/parameters/StudentId'
@@ -732,7 +767,8 @@ paths:
       operationId: revealSensitiveField
       summary: 查看敏感字段明文
       description: |
-        仅辅导员（`X-User-Role: COU`）或持临时授权的管理员可调用；学生调用返回 `EC-40302`。
+        仅辅导员（`X-User-Role: COU`）、持临时授权的管理员或查阅员（`VIEWER`）可调用；
+        学生调用返回 `EC-40302`。查阅员的调用同样写审计，保证「谁在什么时候看了哪个字段」可追溯。
         调用即写审计日志（`arc_change_log.biz_type=REVIEW`），日志中不保存明文。
 
         当前仅板块一（`code=basic`）有敏感字段（`basic.idCard`），其余板块返回 `EC-40003`。
@@ -1143,17 +1179,21 @@ paths:
     get:
       tags: [学生]
       operationId: listStudentOptions
-      summary: 辅导员端可选学生清单
+      summary: 可选学生清单（辅导员 / 查阅员 / 授权管理员）
       description: |
-        六大板块详情的路径参数是 `studentId`，而辅导员登录后只有 `userId`。
-        页面需要先拿到「我班上有哪些学生」才能确定查看谁的档案，本接口只解决这一步，
+        六大板块详情的路径参数是 `studentId`，而辅导员 / 查阅员登录后只有 `userId`。
+        页面需要先拿到可选学生才能确定查看谁的档案，本接口只解决这一步，
         **不返回任何档案内容**（无身份证、联系方式等敏感字段）。
 
         数据范围由服务端按登录身份收口，前端不传「看谁的数据」：
 
         - 辅导员：只返回 `org_class.counselor_user_id = 当前用户` 的班级学生；
+        - 查阅员（`VIEWER`）：返回全院在读学生，不按带班关系收口；
         - 管理员：必须持临时只读授权，否则返回 `EC-40302`；
         - 学生：只返回本人（页面侧学生不需要选择器）。
+
+        每行额外带回 `majorName`、`collegeCode`、`collegeName`、`gradeYear`，
+        供「全院学生」列表按学院 / 班级筛选；仍不含任何档案字段。
 
         指定 `classCode` 时：班级不存在返回 `EC-40003`，存在但不在数据范围返回 `EC-40302`
         —— 两种提示不能混，否则辅导员会以为班级被删了。
@@ -1441,7 +1481,8 @@ paths:
         平均审核时长只统计 reviewed_at 与 submitted_at 均非空的板块，按秒数加权（不再对班级均值平均）。
 
         数据范围由服务端按角色收口：辅导员只统计自己的带班（并按 `org_class.counselor_user_id` 过滤），
-        管理员需持临时授权；学生与无授权管理员返回 `EC-40302`。
+        查阅员（`VIEWER`）统计全院学生（`scopeLabel=全院`），管理员需持临时授权；
+        学生与无授权管理员返回 `EC-40302`。
       parameters:
         - $ref: '#/components/parameters/AcademicYearQuery'
         - name: classCode
@@ -1471,6 +1512,165 @@ paths:
           $ref: '#/components/responses/Forbidden'
         '500':
           $ref: '#/components/responses/InternalError'
+
+  /ai/resume:
+    get:
+      tags: [AI 生成]
+      operationId: generateAiResume
+      summary: 生成学生本人简历
+      description: |
+        聚合学生本人本学年的基本信息、学业发展、兴趣特长、职业规划，以及已认定（PASSED）的
+        证书与竞赛，交给 OpenAI 兼容模型改写为结构化简历，同时保留纯文本正文。
+
+        返回的 `basics` / `sections` 与页面预览、Word 导出共用同一份结构：
+        基本信息双列展示，教育背景、实习经历、校园经历、技能证书、自我评价按固定顺序分段；
+        Word 版式对齐产品给定的简历模板（青金色带、段名色块、证件照占位）。
+
+        **安全口径**（服务端强制，前端无法绕过）：
+        - 仅 `STU` 可调用，且只生成登录者本人的简历——接口不接受 `studentId`；
+        - 生活心理、导师寄语不参与；`sensitive_level > 0` 的字段一律剔除；
+          身份证、手机号、邮箱、紧急联系人、家庭经济状况无论字段配置如何都不外发；
+        - 未认定的证书/竞赛不参与生成，避免把「待核实」写成「已获得」。
+
+        数据不足（四个板块都没有可用内容）返回 `EC-40002`；AI 未启用返回 `EC-50301`；
+        上游超时/限流返回 `EC-50302`；当日配额用尽返回 `EC-42901`。
+        相同提示词命中缓存时不重复调用模型，也不占配额。
+      parameters:
+        - $ref: '#/components/parameters/AcademicYearQuery'
+      responses:
+        '200':
+          description: 生成成功；`content` 为纯文本简历，`basics` / `sections` 为同一份简历的结构化视图
+          content:
+            application/json:
+              schema:
+                allOf:
+                  - $ref: '#/components/schemas/Result'
+                  - type: object
+                    properties:
+                      data:
+                        $ref: '#/components/schemas/AiResumeVO'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '429':
+          description: 当日配额用尽，`code` 为 `EC-42901`
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/VoidResponse'
+        '500':
+          $ref: '#/components/responses/InternalError'
+        '503':
+          description: AI 未启用（`EC-50301`）或上游不可用（`EC-50302`）
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/VoidResponse'
+
+  /ai/resume/docx:
+    get:
+      tags: [AI 生成]
+      operationId: downloadAiResumeDocx
+      summary: 导出学生本人简历 Word（.docx）
+      description: |
+        与 `GET /ai/resume` 共用同一条生成与缓存链路，返回 Word 附件而不是 JSON；
+        命中缓存时不重复调用模型、不占配额。文件名取自学号，如 `resume-2024010101.docx`。
+
+        权限与数据口径同简历接口：仅 `STU`、只导出本人；未启用 `EC-50301`，
+        上游失败 `EC-50302`，配额用尽 `EC-42901`，内容为空 `EC-50201`。
+      parameters:
+        - $ref: '#/components/parameters/AcademicYearQuery'
+      responses:
+        '200':
+          description: Word 文档（.docx）
+          content:
+            application/vnd.openxmlformats-officedocument.wordprocessingml.document:
+              schema:
+                type: string
+                format: binary
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '429':
+          description: 当日配额用尽，`code` 为 `EC-42901`
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/VoidResponse'
+        '500':
+          $ref: '#/components/responses/InternalError'
+        '503':
+          description: AI 未启用（`EC-50301`）或上游不可用（`EC-50302`）
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/VoidResponse'
+
+  /ai/summary:
+    get:
+      tags: [AI 生成]
+      operationId: generateAiSummary
+      summary: 生成学院 / 班级现状总结
+      description: |
+        复用 `GET /dashboard/overview` 的统计口径，把学生数、完成率、待审/退回/草稿、
+        平均审核时长、六板块与班级完成情况交给模型，写成 300–500 字的现状总结与三条建议。
+
+        **范围与口径**：
+        - 辅导员只统计本人带班；查阅员统计全院；管理员需持临时授权；学生调用返回 `EC-40303`；
+        - 模型只被允许引用传入的数字，不得自行计算或外推——统计仍以看板为准；
+        - 只发送聚合值，不发送任何学生名单或个人信息。
+
+        范围内本学年没有建档学生时返回 `EC-40002`；AI 未启用返回 `EC-50301`；
+        上游失败返回 `EC-50302`；当日配额用尽返回 `EC-42901`。命中缓存不重复计费。
+      parameters:
+        - $ref: '#/components/parameters/AcademicYearQuery'
+        - name: classCode
+          in: query
+          required: false
+          description: |
+            班级编码，用于单班视角。辅导员传他班返回 `EC-40302`；
+            班级不存在返回 `EC-40003`。
+          schema:
+            type: string
+            example: RJ2401
+      responses:
+        '200':
+          description: 生成成功；`content` 为纯文本总结
+          content:
+            application/json:
+              schema:
+                allOf:
+                  - $ref: '#/components/schemas/Result'
+                  - type: object
+                    properties:
+                      data:
+                        $ref: '#/components/schemas/AiSummaryVO'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '429':
+          description: 当日配额用尽，`code` 为 `EC-42901`
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/VoidResponse'
+        '500':
+          $ref: '#/components/responses/InternalError'
+        '503':
+          description: AI 未启用（`EC-50301`）或上游不可用（`EC-50302`）
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/VoidResponse'
 
   /admin/permissions:
     get:
@@ -1707,7 +1907,7 @@ paths:
     post:
       tags: [系统管理]
       operationId: exportClassExcel
-      summary: 班级汇总 Excel（COU 本班；敏感列需审批）
+      summary: 班级汇总 Excel（COU 本班；敏感列导出前页面二次确认）
       requestBody:
         required: true
         content:
@@ -1721,7 +1921,6 @@ paths:
                 columns:
                   type: array
                   items: { type: string }
-                approvalId: { type: integer, format: int64 }
       responses:
         '200':
           description: 导出任务
@@ -1730,90 +1929,7 @@ paths:
               schema:
                 $ref: '#/components/schemas/ObjectResponse'
         '403':
-          description: 非本班或敏感列未审批（EC-40302 / EC-40304）
-
-  /export/class/approvals:
-    post:
-      tags: [系统管理]
-      operationId: applySensitiveExport
-      summary: 申请敏感列导出
-      requestBody:
-        required: true
-        content:
-          application/json:
-            schema:
-              type: object
-              required: [classCode, reason]
-              properties:
-                classCode: { type: string }
-                reason: { type: string, minLength: 5, maxLength: 200 }
-      responses:
-        '200':
-          description: 审批单
-          content:
-            application/json:
-              schema:
-                $ref: '#/components/schemas/ObjectResponse'
-    get:
-      tags: [系统管理]
-      operationId: listSensitiveExports
-      summary: 敏感列导出申请（COU 本人 / ADMIN 全部）
-      parameters:
-        - { name: status, in: query, required: false, schema: { type: string, enum: [PENDING, APPROVED, REJECTED] } }
-      responses:
-        '200':
-          description: 申请列表
-          content:
-            application/json:
-              schema:
-                $ref: '#/components/schemas/ObjectResponse'
-
-  /export/class/approvals/{id}/approve:
-    post:
-      tags: [系统管理]
-      operationId: approveSensitiveExport
-      summary: 通过敏感列导出（4 小时有效）
-      parameters:
-        - { name: id, in: path, required: true, schema: { type: integer, format: int64 } }
-      requestBody:
-        required: false
-        content:
-          application/json:
-            schema:
-              type: object
-              properties:
-                remark: { type: string, maxLength: 500 }
-      responses:
-        '200':
-          description: 审批结果
-          content:
-            application/json:
-              schema:
-                $ref: '#/components/schemas/ObjectResponse'
-
-  /export/class/approvals/{id}/reject:
-    post:
-      tags: [系统管理]
-      operationId: rejectSensitiveExport
-      summary: 拒绝敏感列导出（意见必填）
-      parameters:
-        - { name: id, in: path, required: true, schema: { type: integer, format: int64 } }
-      requestBody:
-        required: true
-        content:
-          application/json:
-            schema:
-              type: object
-              required: [remark]
-              properties:
-                remark: { type: string, minLength: 2, maxLength: 500 }
-      responses:
-        '200':
-          description: 审批结果
-          content:
-            application/json:
-              schema:
-                $ref: '#/components/schemas/ObjectResponse'
+          description: 非本班（EC-40302）
 
   /changes:
     get:
@@ -2290,11 +2406,29 @@ paths:
     post:
       tags: [系统管理]
       operationId: createProfileExport
-      summary: 创建单人档案 PDF 导出（`export:profile:pdf`）
-      description: 学生要求六板块全部 APPROVED/LOCKED，否则返回 EC-40905；COU 可直接导出。下载链接 24 小时有效。
+      summary: 创建单人档案 Excel 导出（`export:profile:excel`）
+      description: |
+        只导出 `sections` 勾选的模块：每个选中模块生成一张明细工作表，未选中模块及其成果
+        （证书/竞赛属于学业发展）不会出现在工作簿中；全部勾选时即一个包含六个模块的 Excel。
+
+        学生要求**所选模块**均为 APPROVED/LOCKED，未选模块不影响导出，否则返回 EC-40905；
+        COU 可直接导出。模块编码非法返回 EC-40003，选中列表为空返回 EC-40002。
+        下载链接 24 小时有效。
       parameters:
         - { name: studentId, in: path, required: true, schema: { type: integer, format: int64 } }
         - { name: academicYear, in: query, required: false, schema: { type: string } }
+        - name: sections
+          in: query
+          required: false
+          description: 逗号分隔的板块编码，如 `basic,academic`；省略或为空表示全部六个
+          style: form
+          explode: false
+          schema:
+            type: array
+            minItems: 1
+            items:
+              type: string
+              enum: [basic, academic, interest, life, career, mentor]
       responses:
         '200':
           description: 导出任务
@@ -2302,8 +2436,10 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/ObjectResponse'
+        '400':
+          $ref: '#/components/responses/BadRequest'
         '409':
-          description: 板块未全部通过（EC-40905）
+          description: 所选模块未全部通过（EC-40905）
 
   /export/tasks/{id}:
     get:
@@ -2324,14 +2460,14 @@ paths:
     get:
       tags: [系统管理]
       operationId: downloadProfileExport
-      summary: 下载单人档案 PDF（24 小时内，过期 EC-41001）
+      summary: 下载单人档案 Excel（24 小时内，过期 EC-41001）
       parameters:
         - { name: id, in: path, required: true, schema: { type: integer, format: int64 } }
       responses:
         '200':
-          description: PDF 文件
+          description: Excel 文件
           content:
-            application/pdf:
+            application/vnd.openxmlformats-officedocument.spreadsheetml.sheet:
               schema: { type: string, format: binary }
         '410':
           description: 下载链接已过期（EC-41001）
@@ -3253,7 +3389,7 @@ paths:
       operationId: listAccounts
       summary: 账号列表（`account:user:manage`）
       parameters:
-        - { name: role, in: query, required: false, schema: { type: string, enum: [STU, COU, ADMIN] } }
+        - { name: role, in: query, required: false, schema: { type: string, enum: [STU, COU, ADMIN, VIEWER] } }
         - { name: status, in: query, required: false, schema: { type: integer, enum: [0, 1] } }
         - { name: keyword, in: query, required: false, schema: { type: string } }
         - { name: pageNum, in: query, required: false, schema: { type: integer, default: 1 } }
@@ -3279,7 +3415,7 @@ paths:
               properties:
                 username: { type: string }
                 displayName: { type: string }
-                role: { type: string, enum: [STU, COU, ADMIN] }
+                role: { type: string, enum: [STU, COU, ADMIN, VIEWER] }
                 studentId: { type: integer, format: int64, description: 学生账号必填 }
                 password: { type: string, description: 为空时学生取身份证后六位、其他角色随机 }
       responses:
@@ -3351,7 +3487,7 @@ paths:
               type: object
               required: [role]
               properties:
-                role: { type: string, enum: [STU, COU, ADMIN] }
+                role: { type: string, enum: [STU, COU, ADMIN, VIEWER] }
       responses:
         '200':
           description: 操作成功
@@ -3383,6 +3519,70 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/ObjectResponse'
+
+  /account/users/{id}/sys-admin:
+    put:
+      tags: [系统管理]
+      operationId: grantSysAdmin
+      summary: 授予/收回系统管理位（仅最高权限持有者，`EC-40304`）
+      description: |
+        在基础角色之上叠加/收回「系统管理位」。授予后对方可以进入「系统管理」菜单，
+        但**不改变**他能看到的档案范围：学生持位后依旧只能读写自己的档案。
+
+        * 调用者不是最高权限持有者 → `EC-40304`；
+        * 目标账号不存在或已停用 → `EC-40402` / `EC-40902`；
+        * 目标持最高权限时不能直接收回系统管理位，必须先转交（`EC-40902`）；
+        * 授予/收回都会让目标账号的 `token_version + 1`，旧令牌下一次请求即 401。
+      parameters:
+        - { name: id, in: path, required: true, schema: { type: integer, format: int64 } }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [enabled]
+              properties:
+                enabled: { type: boolean, description: 'true=授予，false=收回' }
+      responses:
+        '200':
+          description: 操作成功
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/VoidResponse'
+        '403':
+          description: 非最高权限持有者（EC-40304）
+
+  /account/super-admin/transfer:
+    put:
+      tags: [系统管理]
+      operationId: transferSuperAdmin
+      summary: 转交最高权限（仅最高权限持有者）
+      description: |
+        同一事务内完成：原持有人 `sys_admin` 与 `super_admin` 清零、接收方两个位打开，
+        双方 `token_version` 各 +1。全系统任意时刻至多一个 `super_admin`；
+        不能转交给自己或已停用账号。
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [targetUserId]
+              properties:
+                targetUserId: { type: integer, format: int64 }
+      responses:
+        '200':
+          description: 转交成功（双方旧令牌均失效）
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/VoidResponse'
+        '403':
+          description: 非最高权限持有者（EC-40304）
+        '409':
+          description: 目标账号已停用（EC-40902）
 
 components:
   securitySchemes:
@@ -3608,7 +3808,7 @@ components:
       description: |
         当前登录用户。只含前端渲染所需信息：`role` 决定菜单与按钮，
         `studentId` 决定学生端读哪一份档案。手机号、身份证等业务字段仍走板块接口并按权限脱敏。
-      required: [userId, username, displayName, role, roleLabel, tempGrant]
+      required: [userId, username, displayName, role, roleLabel, tempGrant, sysAdmin, superAdmin]
       properties:
         userId:
           type: integer
@@ -3623,8 +3823,10 @@ components:
           example: 李明
         role:
           type: string
-          description: 角色编码
-          enum: [STU, COU, ADMIN]
+          description: |-
+            角色编码：STU 学生 / COU 辅导员 / ADMIN 管理员 / VIEWER 查阅员
+            （教务处、学院领导，全院只读）
+          enum: [STU, COU, ADMIN, VIEWER]
           example: STU
         roleLabel:
           type: string
@@ -3643,6 +3845,19 @@ components:
         mustChangePassword:
           type: boolean
           description: 首次登录未改密时为 `true`，前端应把用户锁在改密页
+          example: false
+        sysAdmin:
+          type: boolean
+          description: |
+            是否持系统管理位：决定是否出现「系统管理」菜单、能否调用系统管理接口。
+            只加系统能力，**不改变**档案读取/编辑范围（学生持位后仍只能读写自己的档案）。
+            服务端每个请求从数据库重新读取，收回当轮即生效。
+          example: false
+        superAdmin:
+          type: boolean
+          description: |
+            是否持最高权限：账号管理页出现「授予/收回系统管理」「转交最高权限」操作。
+            全系统唯一，必须同时持 `sysAdmin`；只有它能操作授权类接口。
           example: false
 
     LoginDTO:
@@ -4294,7 +4509,7 @@ components:
 
     StudentOptionVO:
       type: object
-      description: 辅导员端可选学生（对应后端 StudentOptionVO）；只含导航字段
+      description: 可选学生（对应后端 StudentOptionVO）；只含导航与筛选字段
       required: [studentId, studentName, studentNo]
       properties:
         studentId:
@@ -4315,6 +4530,22 @@ components:
           type: string
           description: 班级名称；班级主数据缺失时回落为班级编码
           example: 软件2401
+        majorName:
+          type: string
+          description: 专业名称；班级未挂专业时为空
+          example: 软件工程
+        collegeCode:
+          type: string
+          description: 学院编码；班级未挂学院时为空
+          example: ZJGCS
+        collegeName:
+          type: string
+          description: 学院名称；班级未挂学院时为空
+          example: 卓越工程师学院
+        gradeYear:
+          type: integer
+          description: 年级（四位年份）；班级主数据缺失时为空
+          example: 2024
 
     LedgerClassVO:
       type: object
@@ -5138,3 +5369,137 @@ components:
           example: 1
         section:
           $ref: '#/components/schemas/SectionPermissionVO'
+
+    AiResumeVO:
+      type: object
+      required: [studentId, academicYear, model, cached, generatedAt, content, lead, basics, sections]
+      properties:
+        studentId:
+          type: integer
+          format: int64
+          description: 学生 ID，恒为登录者本人
+          example: 1001
+        academicYear:
+          type: string
+          example: 2025-2026-1
+        model:
+          type: string
+          description: 实际调用的模型标识
+          example: qwen3.8-flash
+        cached:
+          type: boolean
+          description: 是否命中缓存；命中时不消耗当日配额
+          example: false
+        generatedAt:
+          type: string
+          description: 生成时间，格式 `yyyy-MM-dd HH:mm`
+          example: '2026-12-04 20:10'
+        content:
+          type: string
+          description: 纯文本简历正文（提示词已要求不使用 Markdown 语法），保留给复制与兼容场景
+          example: |
+            基本信息
+            姓名：李明
+            专业：软件工程
+            教育背景
+            2024.09-2025.06  某某大学  软件工程（本科）
+            · 主修课程：数据结构、操作系统
+        lead:
+          type: string
+          description: 抬头下的一句话定位；模型未输出时为空串
+          example: ''
+        basics:
+          type: array
+          description: 基本信息字段，按模板顺序成对展示
+          items:
+            $ref: '#/components/schemas/AiResumeBasicVO'
+        sections:
+          type: array
+          description: 分段内容（不含基本信息），顺序与模板一致
+          items:
+            $ref: '#/components/schemas/AiResumeSectionVO'
+
+    AiResumeBasicVO:
+      type: object
+      required: [label, value]
+      properties:
+        label:
+          type: string
+          description: 字段名；空串表示无标签的整行说明
+          example: 姓名
+        value:
+          type: string
+          example: 李明
+
+    AiResumeSectionVO:
+      type: object
+      required: [title, blocks]
+      properties:
+        title:
+          type: string
+          example: 教育背景
+        blocks:
+          type: array
+          items:
+            $ref: '#/components/schemas/AiResumeBlockVO'
+
+    AiResumeBlockVO:
+      type: object
+      properties:
+        period:
+          type: string
+          description: 时间，如 `2024.09-2025.06`；无经历抬头时为空串
+          example: 2024.09-2025.06
+        organization:
+          type: string
+          description: 单位 / 学校
+          example: 某某大学
+        role:
+          type: string
+          description: 角色 / 专业 / 学历
+          example: 软件工程（本科）
+        lines:
+          type: array
+          items:
+            $ref: '#/components/schemas/AiResumeLineVO'
+
+    AiResumeLineVO:
+      type: object
+      required: [text, bullet]
+      properties:
+        text:
+          type: string
+          example: 主修课程：数据结构、操作系统
+        bullet:
+          type: boolean
+          description: 是否用圆点引出
+          example: true
+
+    AiSummaryVO:
+      type: object
+      required: [academicYear, scopeLabel, model, cached, generatedAt, content]
+      properties:
+        academicYear:
+          type: string
+          example: 2025-2026-1
+        scopeLabel:
+          type: string
+          description: 数据范围文案，与看板一致（全院 / 我的班级 / 指定班级名）
+          example: 我的班级
+        model:
+          type: string
+          example: qwen3.8-flash
+        cached:
+          type: boolean
+          description: 是否命中缓存；命中时不消耗当日配额
+          example: false
+        generatedAt:
+          type: string
+          description: 生成时间，格式 `yyyy-MM-dd HH:mm`
+          example: '2026-12-04 20:10'
+        content:
+          type: string
+          description: 纯文本现状总结（总体概况、板块完成情况、关注问题、三条建议）
+          example: |
+            一、总体概况
+            本学年我的班级建档学生 40 人，六板块完成 30 人，完成率 75.0%。

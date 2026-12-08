@@ -24,7 +24,13 @@ public enum ResultCode {
     FIELD_NOT_EDITABLE("EC-40301", 403, "该字段由学校维护，无法修改"),
     DATA_SCOPE_DENIED("EC-40302", 403, "无权访问该学生档案"),
     PERMISSION_DENIED("EC-40303", 403, "当前角色无权执行该操作"),
-    SENSITIVE_EXPORT_DENIED("EC-40304", 403, "敏感列导出需审批通过且在有效期内"),
+    /**
+     * 授权类操作仅限最高权限持有者。
+     *
+     * <p>与 {@link #PERMISSION_DENIED} 分开：前端要据此提示「请找持最高权限的人转交」，
+     * 而不是笼统的「无权操作」。被授予系统管理位的人也不能授予他人。</p>
+     */
+    SUPER_ADMIN_REQUIRED("EC-40304", 403, "仅最高权限持有者可授予、收回或转交管理位"),
     /** 首次登录未改密：除改密、/auth/me、登出外一律拒绝。 */
     PASSWORD_CHANGE_REQUIRED("EC-40305", 403, "请先修改初始密码"),
 
@@ -44,6 +50,9 @@ public enum ResultCode {
     VERSION_CONFLICT("EC-40907", 409, "内容已被他人修改，请刷新后重试"),
     EXPORT_EXPIRED("EC-41001", 410, "下载链接已过期，请重新导出"),
 
+    /** AI 生成次数超出当日配额：按账号计数，简历与现况总结合并计算。 */
+    AI_QUOTA_EXCEEDED("EC-42901", 429, "今日 AI 生成次数已用完，请明天再试"),
+
     FIELD_VALIDATION_FAILED("EC-42201", 422, "字段校验未通过"),
     REQUIRED_FIELD_MISSING("EC-42202", 422, "必填内容未填写"),
     RETURN_REASON_TOO_SHORT("EC-42203", 422, "退回理由不少于 10 字"),
@@ -56,7 +65,14 @@ public enum ResultCode {
     NOT_IMPLEMENTED("EC-50000", 501, "该功能尚未实现"),
     SYSTEM_ERROR("EC-50001", 500, "系统繁忙，请稍后重试"),
     STORAGE_UNAVAILABLE("EC-50002", 500, "文件服务暂不可用，请稍后重试"),
-    PDF_RENDER_TIMEOUT("EC-50003", 500, "档案生成失败，请联系管理员");
+    EXPORT_GENERATE_FAILED("EC-50003", 500, "档案生成失败，请联系管理员"),
+
+    /** AI 能力未启用或缺少密钥：属于部署配置问题，不是调用方错误。 */
+    AI_DISABLED("EC-50301", 503, "AI 能力未启用或未配置，请联系管理员"),
+    /** 外部模型服务不可用（超时、限流、上游 5xx）：可重试。 */
+    AI_UNAVAILABLE("EC-50302", 503, "AI 服务暂不可用，请稍后重试"),
+    /** 模型有响应但内容缺失/无法解析：重试通常可恢复。 */
+    AI_RESPONSE_INVALID("EC-50201", 502, "AI 返回内容无法解析，请重试");
 
     private final String code;
     private final int httpStatus;

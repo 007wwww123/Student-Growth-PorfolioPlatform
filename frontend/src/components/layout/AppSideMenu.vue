@@ -8,13 +8,17 @@ import { navGroupsOf } from '@/navMenu'
  * 左侧固定菜单。
  *
  * <p>固定在顶部栏之下，路由切换时只换右侧内容区，菜单本身不重新挂载，
- * 因此滚动位置与展开状态都不会丢。菜单分组与可见项由 {@link navGroupsOf} 按角色给出。</p>
+ * 因此滚动位置与展开状态都不会丢。菜单分组与可见项由 {@link navGroupsOf}
+ * 按「基础角色 + 临时授权 + 系统管理位」给出：持位只是多一组「系统管理」，
+ * 不改变原有的业务菜单。</p>
  */
 const route = useRoute()
 
 const user = getUser()
 
-const groups = computed(() => navGroupsOf(user?.role, user?.tempGrant === true))
+const groups = computed(() =>
+  navGroupsOf(user?.role, user?.tempGrant === true, user?.sysAdmin === true),
+)
 
 function isActive(matchNames: string[]): boolean {
   return matchNames.includes(String(route.name))
@@ -25,7 +29,7 @@ function isActive(matchNames: string[]): boolean {
   <aside class="side">
     <nav class="side__nav" aria-label="主导航">
       <div v-for="group in groups" :key="group.key" class="side__group">
-        <p v-if="group.title" class="side__title">{{ user?.role === 'STU' ? '我的成长档案' : group.title }}</p>
+        <p v-if="group.title" class="side__title">{{ user?.role === 'STU' && group.key === 'sections' ? '我的成长档案' : group.title }}</p>
         <RouterLink
           v-for="item in group.items"
           :key="item.key"

@@ -345,7 +345,8 @@ public class BasicSectionServiceImpl implements BasicSectionService {
     @Transactional(rollbackFor = Exception.class)
     public SensitiveFieldVO reveal(Long studentId, String fieldCode, String academicYear) {
         CurrentUser user = UserContext.get();
-        if (!user.isCounselor() && !user.isAdminWithGrant()) {
+        // 查阅员可查看全部内容的明文，但同样走本接口，调用即写审计，避免绕过留痕。
+        if (!user.isCounselor() && !user.isAdminWithGrant() && !user.isViewer()) {
             throw new BusinessException(ResultCode.DATA_SCOPE_DENIED, "无权查看该字段的完整内容");
         }
         String year = AcademicYearUtils.resolve(academicYear);
@@ -513,13 +514,19 @@ public class BasicSectionServiceImpl implements BasicSectionService {
 
     private boolean isVisible(ArcFieldDef def, CurrentUser user) {
         // 管理员默认不在 visible_roles 中；只有持临时授权（≤4 小时）时才按只读通道放行。
-        return containsRole(def.getVisibleRoles(), user.role()) || user.isAdminWithGrant();
+        // 查阅员面向教务处 / 学院领导，需要看到六个板块的全部字段，因此不按 visible_roles 收口。
+        return containsRole(def.getVisibleRoles(), user.role()) || user.isAdminWithGrant()
+                || user.isViewer();
     }
 
     private boolean isEditable(ArcFieldDef def, CurrentUser user, String currentStatus) {
         // 管理员只负责配置权限，不参与内容编辑；即使有人手工把 ADMIN 写进 editable_roles，
         // 这里也必须拒绝，避免绕过权限配置页直接改档案。
         if (user.role() == UserRoleEnum.ADMIN) {
+            return false;
+        }
+        // 查阅员是只读角色：即使有人误把 VIEWER 写进 editable_roles，也一律不可写。
+        if (user.isViewer()) {
             return false;
         }
         if (!def.isEnabled() || !isWritableStatus(currentStatus)) {
@@ -534,6 +541,11 @@ public class BasicSectionServiceImpl implements BasicSectionService {
         if (user.role() == UserRoleEnum.ADMIN) {
             throw new BusinessException(ResultCode.PERMISSION_DENIED,
                     "管理员只负责配置字段权限，不能修改档案内容");
+        }
+        // 查阅员为全院只读角色：写操作在进入业务逻辑前就拒绝。
+        if (user.isViewer()) {
+            throw new BusinessException(ResultCode.PERMISSION_DENIED,
+                    "查阅员为只读角色，不能修改档案内容");
         }
     }
 

@@ -46,7 +46,7 @@
 四点需要说明：
 
 - **浏览器只与 `/api` 通信**，不直连数据库。后端 `context-path` 就是 `/api`，前端开发代理原样转发，不做路径重写。
-- **`openapi.yaml` 是唯一契约**，字段名、错误码、分页、鉴权头都写在这里，共 107 条路径。契约一改，前端 mock 与后端 DTO 必须同步。
+- **`openapi.yaml` 是唯一契约**，字段名、错误码、分页、鉴权头都写在这里，共 110 条路径。契约一改，前端 mock 与后端 DTO 必须同步。
 - **Redis 已在用**：登出时把令牌 `jti` 写入吊销名单（TTL 为剩余有效期）；Redis 不可用时放行不阻断业务，令牌最多活到自然过期。
 - **MinIO 容器已编排但后端尚未接入**：附件当前落本地私有目录（`FILE_DIR`），MinIO 预留给后续备份/对象存储演练。
 
@@ -61,7 +61,7 @@ Student-Growth-PorfolioPlatform/
 │   ├── src/
 │   │   ├── main/java/com/college/growth/   # 业务模块 + 平台公共层（见第五节）
 │   │   ├── main/resources/                 # application.yml、Flyway 迁移、建表脚本、Mapper XML
-│   │   └── test/java/                      # 47 个测试类
+│   │   └── test/java/                      # 58 个测试类
 │   ├── Dockerfile
 │   └── README.md            # 后端说明：职责、分层、接口、配置、命令
 ├── frontend/                # 前端（独立 npm 工程）
@@ -70,7 +70,6 @@ Student-Growth-PorfolioPlatform/
 │   ├── Dockerfile
 │   ├── nginx.conf           # 生产托管 + /api 反代
 │   └── README.md            # 前端说明：职责、页面、依赖、命令
-├── fonts/                   # PDF 导出用中文字体（内置 Noto Sans SC，OFL 授权）
 ├── scripts/                 # 跨端工程脚本：契约对齐、Flyway 基线、压测、安全与权限冒烟
 ├── .github/workflows/ci.yml # CI：后端测试 / 前端检查 / compose 校验 / API drift
 ├── openapi.yaml             # 接口契约（OpenAPI 3.0.3，两端共用）
@@ -82,11 +81,10 @@ Student-Growth-PorfolioPlatform/
 
 | 位置 | 内容 | 详细说明 |
 |---|---|---|
-| `backend/` | 后端代码（365 个主代码类、32 个 Controller、47 个测试类） | [backend/README.md](backend/README.md) |
-| `frontend/` | 前端代码（27 条路由、96 项 mock 断言） | [frontend/README.md](frontend/README.md) |
-| `openapi.yaml` | 接口契约（107 条路径） | 用编辑器或 Swagger 系工具打开 |
+| `backend/` | 后端代码（382 个主代码类、33 个 Controller、58 个测试类） | [backend/README.md](backend/README.md) |
+| `frontend/` | 前端代码（29 条路由、112 项 mock 断言） | [frontend/README.md](frontend/README.md) |
+| `openapi.yaml` | 接口契约（110 条路径） | 用编辑器或 Swagger 系工具打开 |
 | `scripts/` | 契约对齐、Flyway 基线、压测与安全冒烟 | 见「七、构建与验证」 |
-| `fonts/` | PDF 导出字体（内置 Noto Sans SC + OFL 许可全文） | [fonts/README.md](fonts/README.md) |
 
 这样划分的原因：两端各有独立的构建系统与依赖清单（Maven / npm），把后端构建文件放在根目录会让「根目录」既是项目根又是后端工程根，IDE 导入和 `mvn` 执行的位置都容易搞混。分开后，一个人只需打开自己那一端的目录或构建文件。
 
@@ -129,11 +127,13 @@ Student-Growth-PorfolioPlatform/
 | 学生与建档 | `student` `enroll` `importer` | 学生下拉、批量建档、xlsx 模板导入（预览/部分成功/错误回执） |
 | 学业成果 | `academic/record` | 成绩轨迹、证书、竞赛科研、认定与导入 |
 | 归档与解冻 | `archive` `completion` | 批量归档、完成标记、归档解冻审批、导师归档后更正 |
-| 导出与文件 | `export` `file` | 单人 PDF、班级汇总 Excel（敏感列审批）、附件上传下载 |
+| 导出与文件 | `export` `file` | 单人档案 Excel、班级汇总 Excel（敏感列二次确认）、附件上传下载 |
 | 过程留痕 | `change` `audit` | 变更记录与申诉、审计日志、登录日志 |
 | 运营支撑 | `dict` `notification` `grant` `ledger` `dashboard` | 数据字典、站内通知、临时授权、班级台账、首页看板 |
 
-前端路由共 27 条：登录、改密、总览、六大板块、审核列表/详情、班级台账、批量建档、毕业归档、变更记录、班级导出，以及系统管理下的字段权限、字段定义、学生导入、组织架构、账号管理、临时授权、解冻审批、数据字典、审计日志；另有 403 与 404 兜底页。菜单按「角色 + 临时授权」计算，路由守卫同步拦截手输 URL。
+前端路由共 28 条：登录、改密、总览、六大板块、审核列表/详情、班级台账、批量建档、毕业归档、变更记录、班级导出，以及系统管理下的字段权限、字段定义、学生导入、组织架构、账号管理、临时授权、解冻审批、数据字典、审计日志；另有 403 与 404 兜底页。菜单按「角色 + 临时授权 + 系统管理位」计算（管理员界面不显示六大板块入口，板块页仍可直接访问），路由守卫同步拦截手输 URL。
+
+**角色之上还有两个可授予的位**（`sys_user.sys_admin` / `super_admin`）：系统管理位决定是否出现「系统管理」菜单与能否调用系统管理接口，**不改变任何业务数据范围与字段级权限**；最高权限全系统唯一，只有它能授予/收回系统管理位、转交最高权限。历史 `ADMIN` 账号在 `V12` 迁移时自动获得两个位，行为与改造前一致。交接给学院维护时的授予、收回、转交流程与自救脚本见 [功能说明.md](功能说明.md) 第 2.5 节。
 
 ## 六、运行要求与启动方式
 
@@ -180,7 +180,7 @@ npm --prefix frontend run dev
 
 **只看前端**：跳过第 1、2 步，`cd frontend && npm install` 后，在 `.env.local` 写 `VITE_USE_MOCK=true` 再 `npm run dev`；默认（`false`）仍需要后端在 8080，否则页面会提示网络异常。
 
-**首次启动不需要手工建库**：后端启动时 Flyway 会按 `V1 → V5` 自动建表并写入种子数据，`sys_user` 的演示账号也在其中；`backend/src/main/resources/db/sql/` 下的原始脚本保留给手工初始化与排障，见 [backend/README.md](backend/README.md)。
+**首次启动不需要手工建库**：后端启动时 Flyway 会按 `V1 → V12` 自动建表并写入种子数据，`sys_user` 的演示账号也在其中；`backend/src/main/resources/db/sql/` 下的原始脚本保留给手工初始化与排障，见 [backend/README.md](backend/README.md)。
 
 页面会先跳登录页，用 `2024010101`（学生）/ `cou9001`（辅导员，软件 2401、2402）/ `cou9003`（辅导员，软件 2403）/ `admin0`（无业务授权管理员）或 `admin`（持临时授权，只读），密码统一 `Passw0rd!`（完整清单见 [backend/README.md](backend/README.md)）。种子数据规模为 1 学院 / 2 专业 / 4 班级 / 40 学生 / 3 辅导员。
 
@@ -188,7 +188,6 @@ npm --prefix frontend run dev
 
 ```bash
 cp .env.example .env          # 按需修改口令与密钥
-# 字体已在仓库内（fonts/NotoSansSC-Regular.ttf），无需手动放置；换字体见 fonts/README.md
 docker compose up -d --build
 ```
 
@@ -201,6 +200,8 @@ docker compose up -d --build
 
 整栈与本地开发**不要同时启动**：compose 的 `backend` 与 `frontend` 分别占用 8080 和 80，本机再起后端会端口冲突。切换前先 `docker compose down`。
 
+**启用可选的 AI 能力**：在 `.env` 中设置 `AI_ENABLED=true` 与 `AI_API_KEY=<你的密钥>`（可选 `AI_MODEL`），再 `docker compose up -d backend`。未配置时两个 AI 接口返回 `EC-50301`，不影响其它功能。简历/总结会把必要的学生档案或聚合统计发送到该外部模型服务，启用前请先确认学校的数据合规口径。
+
 ## 七、构建与验证
 
 ### 后端
@@ -211,7 +212,7 @@ docker compose up -d --build
 |---|---|
 | `mvn -q compile` | 仅编译 |
 | `mvn spring-boot:run` | 启动服务（默认 8080） |
-| `mvn test` | 单元测试：47 个测试类、297 条用例（2 条跳过） |
+| `mvn test` | 单元测试：58 个测试类、369 条用例（2 条跳过） |
 | `mvn clean package` | 编译 + 测试 + 打包，产物 `target/student-growth-platform.jar` |
 
 ### 前端
@@ -223,8 +224,8 @@ docker compose up -d --build
 | `npm run dev` | 开发服务器 |
 | `npm run build` | 类型检查 + 生产构建，产物 `dist/` |
 | `npm run type-check` | 仅类型检查 |
-| `npm run smoke:mock` | mock 冒烟，96 项断言 |
-| `npm run check:nav` | 菜单口径回归，5 项断言 |
+| `npm run smoke:mock` | mock 冒烟，112 项断言 |
+| `npm run check:nav` | 菜单口径回归，8 项断言 |
 
 ### 工程校验
 
@@ -236,7 +237,7 @@ docker compose up -d --build
 ## 八、数据库与迁移
 
 - **Flyway 为唯一建库入口**：`V1__baseline`（脚本 01→29 全量）、`V2__stage_c_schema`（脚本 30）、`V3__auth_session`（脚本 31）、`V4__clear_stale_pending`（脚本 32）、`V5__demo_seed_40_students`（脚本 33），共 31 张业务表。
-- **存量库**：`baseline-on-migrate: true` + `baseline-version: 0`，首次启动打基线后继续增量；已发布的迁移不要改，新增变更另起 `V6__*.sql`。
+- **存量库**：`baseline-on-migrate: true` + `baseline-version: 0`，首次启动打基线后继续增量；已发布的迁移不要改，新增变更另起 `V13__*.sql`。
 - **手工脚本**：`backend/src/main/resources/db/sql/01–33` 与迁移内容一致，仅用于排障或逐条核对。
 - **演示数据**：`07` 学生种子、`09` 账号种子、`03/10/12/30` 字段定义（六板块共 51 个字段）；
   `33`（V5）把规模补到需求 9.3 V6 的 **1 学院 / 2 专业 / 4 班级 / 40 学生 / 3 辅导员**，
@@ -248,14 +249,15 @@ docker compose up -d --build
 |---|---|
 | 六大板块 | **已完成**：字段定义驱动、字段级权限与脱敏、待确认区、提交/撤回/审核、导师时间线与更正 |
 | 登录鉴权与数据范围 | **已完成**：JWT、登出吊销、首次登录强制改密、失败锁定、学生/辅导员/管理员三级范围 |
-| 组织、账号与权限点 | **已完成**：学院/专业/班级、辅导员绑定、账号全生命周期、按班批量开通、36 条权限点 |
+| 组织、账号与权限点 | **已完成**：学院/专业/班级、辅导员绑定、账号全生命周期、按班批量开通、35 条权限点 |
 | 字段定义与权限配置 | **已完成**：字段增改、必填/类型/校验/选项、四档可编辑角色、恢复默认、固定只读保护 |
 | 审核与归档 | **已完成**：待审列表、通过/退回、批量建档、批量归档、归档解冻、完成标记重算 |
 | 学业成果 | **已完成**：成绩轨迹、证书、竞赛科研、辅导员认定、成绩/证书导入 |
-| 导出与附件 | **已完成**：单人 PDF（水印、24 小时下载）、班级汇总 Excel（敏感列审批）、附件上传下载（10MB，图片/PDF） |
+| 导出与附件 | **已完成**：单人档案 Excel（24 小时下载）、班级汇总 Excel（敏感列二次确认）、附件上传下载（10MB，图片/PDF） |
 | 过程留痕与运营 | **已完成**：变更记录与申诉、审计/登录日志、站内通知、数据字典、临时授权、班级台账、首页看板 |
-| 契约与 mock | **已完成**：`openapi.yaml` 107 条路径；mock 96 项断言、菜单 5 项断言全部通过 |
-| 数据库 | **已完成**：Flyway V1–V5，31 张业务表，六板块 51 个字段 |
+| AI 生成（可选） | **已完成（默认关闭）**：学生简历、学院/班级现状总结；服务端脱敏、每日限额与结果缓存，密钥只走环境变量 |
+| 契约与 mock | **已完成**：`openapi.yaml` 110 条路径；mock 112 项断言、菜单 8 项断言全部通过 |
+| 数据库 | **已完成**：Flyway V1–V12，31 张业务表，六板块 51 个字段 |
 | 上线工程 | **部分完成**：五容器 compose、CI 四作业、权限/安全/压测脚本与数据核对脚本已就位；完整安全扫描、MinIO 备份恢复演练、三方 UAT 签字未完成 |
 
 ## 十、协作约定

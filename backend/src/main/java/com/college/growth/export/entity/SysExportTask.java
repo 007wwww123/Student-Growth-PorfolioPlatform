@@ -14,7 +14,7 @@ public class SysExportTask {
     @TableId(type = IdType.AUTO)
     private Long id;
 
-    /** PROFILE_PDF */
+    /** PROFILE_EXCEL */
     private String taskType;
 
     private Long studentId;

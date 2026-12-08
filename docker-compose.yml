@@ -79,12 +79,15 @@ services:
       ID_CARD_KEY: ${ID_CARD_KEY:-MDEyMzQ1Njc4OWFiY2RlZjAxMjM0NTY3ODlhYmNkZWY=}
       FILE_DIR: /data/files
       EXPORT_DIR: /data/export
-      EXPORT_FONT_PATH: /fonts/NotoSansSC-Regular.ttf
+      # AI 可选能力：默认关闭；密钥只从 .env 注入，不写进镜像
+      AI_ENABLED: ${AI_ENABLED:-false}
+      AI_BASE_URL: ${AI_BASE_URL:-https://maas-api.simple-server.cn/v1}
+      AI_API_KEY: ${AI_API_KEY:-}
+      AI_MODEL: ${AI_MODEL:-qwen3.8-flash}
     ports:
       - "8080:8080"
     volumes:
       - growth-backend-data:/data
-      - ./fonts:/fonts:ro
     depends_on:
       mysql:
         condition: service_healthy

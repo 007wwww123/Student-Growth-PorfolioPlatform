@@ -39,7 +39,7 @@ import org.springframework.web.filter.OncePerRequestFilter;
  *
  * <p><b>为什么每个请求都要读一次 sys_user：</b>权限变更必须「在下一次请求生效，
  * 不要求重新登录」。只信任令牌里的角色与授权位做不到这一点，所以令牌只负责证明「你是谁」，
- * 角色、停用、令牌版本、临时授权都以数据库当前值为准。代价是一次主键查询，
+ * 角色、停用、令牌版本、临时授权、系统管理位都以数据库当前值为准。代价是一次主键查询，
  * 换来的是停用/改密/改角色立即生效，这笔账在 200 并发下仍然划算。</p>
  */
 @Component
@@ -132,7 +132,7 @@ public class JwtAuthFilter extends OncePerRequestFilter {
             }
 
             UserContext.set(new CurrentUser(user.getId(), UserRoleEnum.fromCode(user.getRole()),
-                    effectiveTempGrant(user)));
+                    effectiveTempGrant(user), flag(user.getSysAdmin()), flag(user.getSuperAdmin())));
             try {
                 filterChain.doFilter(request, response);
             } finally {
@@ -161,6 +161,14 @@ public class JwtAuthFilter extends OncePerRequestFilter {
         }
         LocalDateTime expireAt = user.getTempGrantExpireAt();
         return expireAt == null || expireAt.isAfter(LocalDateTime.now());
+    }
+
+    /**
+     * 系统管理位与最高权限同样以数据库为准，且刻意不写进令牌载荷：
+     * 收回权限后旧令牌的下一次请求就必须失效为「无位」，不需要等重新登录。
+     */
+    private boolean flag(Integer value) {
+        return value != null && value == 1;
     }
 
     private int versionOf(SysUser user) {

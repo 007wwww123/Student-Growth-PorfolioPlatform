@@ -3,6 +3,7 @@ import { computed, onMounted, ref } from 'vue'
 import { RouterLink } from 'vue-router'
 import PageHeader from '@/components/PageHeader.vue'
 import { fetchDashboardOverview } from '@/api/dashboard'
+import { generateSummary, type AiSummary } from '@/api/ai'
 import { isApiError } from '@/api/http'
 import type { ClassProgress, DashboardOverview, SectionProgress } from '@/api/types'
 import { getUser } from '@/auth/session'
@@ -21,10 +22,16 @@ import { DEMO_ACADEMIC_YEAR, SECTIONS } from '@/sectionMeta'
 const user = getUser()
 
 const canSeeOverview = computed(
-  () => user?.role === 'COU' || (user?.role === 'ADMIN' && user?.tempGrant === true),
+  () =>
+    user?.role === 'COU' ||
+    user?.role === 'VIEWER' ||
+    (user?.role === 'ADMIN' && user?.tempGrant === true),
 )
 
 const introDesc = computed(() => {
+  if (user?.role === 'VIEWER') {
+    return `${DEMO_ACADEMIC_YEAR} 学年全院进度：建档规模、六板块完成情况、退回率与平均审核时长，数据按全院学生统计；查阅员只读，可进入各板块查看学生档案。`
+  }
   if (canSeeOverview.value) {
     return `${DEMO_ACADEMIC_YEAR} 学年进度：建档规模、六板块完成情况、退回率与平均审核时长，数据按你的带班范围统计。`
   }
@@ -119,6 +126,36 @@ const kpis = computed<Kpi[]>(() => {
 })
 
 const classes = computed<ClassProgress[]>(() => overview.value?.classes ?? [])
+
+/**
+ * AI 现状总结。
+ *
+ * <p>只把看板已经算好的聚合数字交给服务端生成叙述，前端不做任何统计；
+ * 生成失败不影响看板本身，错误就地展示。</p>
+ */
+const summary = ref<AiSummary | null>(null)
+const summaryLoading = ref(false)
+const summaryError = ref('')
+const summaryErrorCode = ref('')
+
+async function runSummary(): Promise<void> {
+  summaryLoading.value = true
+  summaryError.value = ''
+  summaryErrorCode.value = ''
+  try {
+    summary.value = await generateSummary(DEMO_ACADEMIC_YEAR)
+  } catch (e) {
+    summary.value = null
+    if (isApiError(e)) {
+      summaryError.value = e.message
+      summaryErrorCode.value = e.code
+    } else {
+      summaryError.value = '生成失败，请稍后重试'
+    }
+  } finally {
+    summaryLoading.value = false
+  }
+}
 
 onMounted(load)
 </script>
@@ -227,6 +264,30 @@ onMounted(load)
               </div>
             </li>
           </ul>
+        </div>
+
+        <div class="panel">
+          <div class="panel__head">
+            <h2 class="panel__title">AI 现状总结</h2>
+            <span class="panel__scope">基于上方统计数字生成，仅供工作参考</span>
+          </div>
+          <div class="ai-summary__actions">
+            <button type="button" class="ai-summary__button" :disabled="summaryLoading" @click="runSummary">
+              {{ summaryLoading ? '生成中…（约 10–30 秒）' : summary ? '重新生成' : '生成现状总结' }}
+            </button>
+            <span v-if="summary" class="ai-summary__meta">
+              {{ summary.scopeLabel }} · {{ summary.academicYear }} · {{ summary.model }} · {{ summary.generatedAt }}
+              <span v-if="summary.cached">（缓存）</span>
+            </span>
+          </div>
+          <p v-if="summaryError" class="ai-summary__error">
+            {{ summaryError }}<span v-if="summaryErrorCode" class="ai-summary__code">{{ summaryErrorCode }}</span>
+          </p>
+          <p v-else-if="summaryLoading" class="hint">AI 正在阅读统计数字并撰写总结…</p>
+          <pre v-else-if="summary" class="ai-summary__content">{{ summary.content }}</pre>
+          <p v-else class="hint">
+            按当前数据范围生成 300–500 字的现状总结；数字全部来自上方看板，AI 不会自行计算。
+          </p>
         </div>
       </template>
     </template>
@@ -535,6 +596,68 @@ onMounted(load)
   background: #fff;
   color: var(--color-danger);
   font-size: 12.5px;
+}
+
+.ai-summary__actions {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  flex-wrap: wrap;
+  margin-bottom: 10px;
+}
+
+.ai-summary__button {
+  padding: 7px 14px;
+  border: 1px solid var(--color-primary);
+  border-radius: 6px;
+  background: var(--color-primary);
+  color: #fff;
+  font-size: 13px;
+}
+
+.ai-summary__button:hover:not(:disabled) {
+  border-color: var(--color-primary-dark);
+  background: var(--color-primary-dark);
+}
+
+.ai-summary__button:disabled {
+  opacity: 0.6;
+  cursor: not-allowed;
+}
+
+.ai-summary__meta {
+  color: var(--color-text-muted);
+  font-size: 12px;
+}
+
+.ai-summary__error {
+  margin: 0;
+  padding: 8px 10px;
+  border: 1px solid #fecaca;
+  border-radius: 6px;
+  background: var(--color-danger-bg);
+  color: var(--color-danger);
+  font-size: 13px;
+}
+
+.ai-summary__code {
+  margin-left: 6px;
+  opacity: 0.7;
+  font-size: 12px;
+}
+
+.ai-summary__content {
+  margin: 0;
+  padding: 12px 14px;
+  border: 1px solid var(--color-border);
+  border-radius: 6px;
+  background: var(--color-bg);
+  color: var(--color-text);
+  font-family: inherit;
+  font-size: 13.5px;
+  line-height: 1.7;
+  white-space: pre-wrap;
+  word-break: break-word;
 }
 
 /* 六个板块：宽屏一排六张；放不下就两排、每排三张，不再出现 4+2 这种不对称 */

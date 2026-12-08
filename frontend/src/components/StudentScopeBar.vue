@@ -3,6 +3,7 @@ import { computed, onMounted, ref, watch } from 'vue'
 import { isApiError, type ApiError } from '@/api/http'
 import { fetchStudentOptions } from '@/api/students'
 import type { StudentOption } from '@/api/types'
+import { getUser } from '@/auth/session'
 import { useStudentScope, type ScopedStudent } from '@/auth/studentScope'
 
 /**
@@ -16,6 +17,9 @@ import { useStudentScope, type ScopedStudent } from '@/auth/studentScope'
  * 学生转班、毕业或权限被收回时，不能靠上一次的 sessionStorage 继续查看。</p>
  */
 const { selected, select, clear } = useStudentScope()
+
+/** 查阅员：全院学生，提示语与筛选入口与辅导员不同。 */
+const isViewer = computed(() => getUser()?.role === 'VIEWER')
 
 const options = ref<StudentOption[]>([])
 const loading = ref(false)
@@ -140,6 +144,9 @@ watch(
       <button type="button" class="scope__btn" :disabled="loading" @click="load">
         {{ loading ? '刷新中…' : '刷新' }}
       </button>
+      <RouterLink v-if="isViewer" class="scope__link" to="/college-students">
+        按学院 / 班级筛选
+      </RouterLink>
     </div>
 
     <p v-if="error" class="scope__error">
@@ -148,7 +155,12 @@ watch(
       <button type="button" class="scope__link" @click="load">重试</button>
     </p>
     <p v-else-if="!loading && options.length === 0" class="scope__hint">
-      当前范围内没有可选学生：若是辅导员，请确认管理员已把你绑定为班主任；管理员需持临时只读授权。
+      <template v-if="isViewer">
+        全院当前没有可查阅学生。若刚导入学生，请刷新；仍为空请联系管理员检查学籍数据。
+      </template>
+      <template v-else>
+        当前范围内没有可选学生：若是辅导员，请确认管理员已把你绑定为班主任；管理员需持临时只读授权。
+      </template>
     </p>
     <p v-else-if="selected" class="scope__current">
       <span class="scope__current-tag">正在查看</span>

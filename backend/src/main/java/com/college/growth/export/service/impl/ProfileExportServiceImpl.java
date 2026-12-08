@@ -31,8 +31,8 @@ import com.college.growth.auth.mapper.SysUserMapper;
 import com.college.growth.export.entity.SysExportTask;
 import com.college.growth.export.mapper.SysExportTaskMapper;
 import com.college.growth.export.service.ProfileExportData;
+import com.college.growth.export.service.ProfileExcelRenderer;
 import com.college.growth.export.service.ProfileExportService;
-import com.college.growth.export.service.ProfilePdfRenderer;
 import com.college.growth.export.vo.ExportTaskVO;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import java.io.File;
@@ -42,8 +42,11 @@ import java.nio.file.Paths;
 import java.time.LocalDateTime;
 import java.time.format.DateTimeFormatter;
 import java.util.ArrayList;
+import java.util.Arrays;
+import java.util.EnumSet;
 import java.util.List;
 import java.util.Map;
+import java.util.Set;
 import java.util.stream.Collectors;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
@@ -51,12 +54,12 @@ import org.springframework.beans.factory.annotation.Value;
 import org.springframework.stereotype.Service;
 
 /**
- * 单人档案 PDF 导出实现。
+ * 单人档案 Excel 导出实现。
  *
  * <p>同步生成：任务创建后立即渲染落盘，状态置 SUCCESS；下载有效期为 24 小时。
  * 学生导出要求六板块全部 APPROVED/LOCKED，辅导员可在任意状态导出。</p>
  *
- * <p>渲染内容不含身份证号、导师内部备注、学生不可见的重大事件备忘，
+ * <p>导出内容不含身份证号、导师内部备注、学生不可见的重大事件备忘，
  * 避免在导出文件中保留内部/高敏字段（7.5 安全禁止项）。</p>
  */
 @Service
@@ -64,7 +67,7 @@ public class ProfileExportServiceImpl implements ProfileExportService {
 
     private static final Logger log = LoggerFactory.getLogger(ProfileExportServiceImpl.class);
 
-    private static final String TASK_PROFILE_PDF = "PROFILE_PDF";
+    private static final String TASK_PROFILE_EXCEL = "PROFILE_EXCEL";
 
     private static final DateTimeFormatter TIME = DateTimeFormatter.ofPattern("yyyy-MM-dd HH:mm:ss");
 
@@ -93,7 +96,7 @@ public class ProfileExportServiceImpl implements ProfileExportService {
 
     private final AuditLogService auditLogService;
 
-    private final ProfilePdfRenderer renderer;
+    private final ProfileExcelRenderer renderer;
 
     private final Path exportDir;
 
@@ -103,7 +106,7 @@ public class ProfileExportServiceImpl implements ProfileExportService {
                                     ArcCertificateMapper certificateMapper, ArcEventMapper eventMapper,
                                     SysUserMapper userMapper, SysExportTaskMapper taskMapper,
                                     StudentClassService studentClassService, AuditLogService auditLogService,
-                                    ProfilePdfRenderer renderer,
+                                    ProfileExcelRenderer renderer,
                                     @Value("${growth.export.dir:}") String exportDir) {
         this.studentMapper = studentMapper;
         this.classMapper = classMapper;
@@ -124,37 +127,38 @@ public class ProfileExportServiceImpl implements ProfileExportService {
     }
 
     @Override
-    public ExportTaskVO create(Long studentId, String academicYear) {
+    public ExportTaskVO create(Long studentId, String academicYear, List<String> sections) {
         CurrentUser user = UserContext.get();
         String year = AcademicYearUtils.resolve(academicYear);
+        List<SectionCodeEnum> selected = resolveSections(sections);
         studentClassService.requireStudentScope(studentId, year, user);
         if (user.isStudent()) {
-            requireAllApproved(studentId, year);
+            requireAllApproved(studentId, year, selected);
         }
         StuStudent student = requireStudent(studentId);
         SysUser exporter = userMapper.selectById(user.userId());
-        ProfileExportData data = buildData(student, year, exporter);
+        ProfileExportData data = buildData(student, year, exporter, selected);
         byte[] bytes;
         try {
             bytes = renderer.render(data);
         } catch (Exception ex) {
             SysExportTask failed = failedTask(studentId, year, user.userId(), ex);
-            log.warn("PDF 导出失败 studentId={} taskId={}", studentId, failed.getId(), ex);
-            throw new BusinessException(ResultCode.PDF_RENDER_TIMEOUT, "档案生成失败，请稍后重试");
+            log.warn("Excel 导出失败 studentId={} taskId={}", studentId, failed.getId(), ex);
+            throw new BusinessException(ResultCode.EXPORT_GENERATE_FAILED, "档案生成失败，请稍后重试");
         }
 
         SysExportTask task = new SysExportTask();
-        task.setTaskType(TASK_PROFILE_PDF);
+        task.setTaskType(TASK_PROFILE_EXCEL);
         task.setStudentId(studentId);
         task.setAcademicYear(year);
         task.setStatus("SUCCESS");
         task.setOperatorId(user.userId());
         task.setExpireAt(LocalDateTime.now().plusHours(24));
-        task.setFileName("student-profile-" + student.getStudentNo() + ".pdf");
+        task.setFileName("student-profile-" + student.getStudentNo() + ".xlsx");
         taskMapper.insert(task);
         try {
             Files.createDirectories(exportDir);
-            Path file = exportDir.resolve("profile-" + task.getId() + ".pdf");
+            Path file = exportDir.resolve("profile-" + task.getId() + ".xlsx");
             Files.write(file, bytes);
             task.setFilePath(file.toAbsolutePath().toString());
             taskMapper.updateById(task);
@@ -164,8 +168,9 @@ public class ProfileExportServiceImpl implements ProfileExportService {
             taskMapper.updateById(task);
             throw new BusinessException(ResultCode.STORAGE_UNAVAILABLE, "文件保存失败，请稍后重试");
         }
-        audit(task, AuditLogService.ACTION_EXPORT, "导出单人档案：" + student.getStudentNo());
-        log.info("PDF 导出成功 studentId={} taskId={} operator={}", studentId, task.getId(), user.userId());
+        audit(task, AuditLogService.ACTION_EXPORT, "导出单人档案 Excel：" + student.getStudentNo()
+                + "；模块=" + selected.stream().map(SectionCodeEnum::getLabel).collect(Collectors.joining("、")));
+        log.info("Excel 导出成功 studentId={} taskId={} operator={}", studentId, task.getId(), user.userId());
         return toVO(task);
     }
 
@@ -185,7 +190,7 @@ public class ProfileExportServiceImpl implements ProfileExportService {
         }
         try {
             byte[] bytes = Files.readAllBytes(Paths.get(task.getFilePath()));
-            audit(task, AuditLogService.ACTION_DOWNLOAD, "下载单人档案 PDF");
+            audit(task, AuditLogService.ACTION_DOWNLOAD, "下载单人档案 Excel");
             return bytes;
         } catch (Exception ex) {
             throw new BusinessException(ResultCode.STORAGE_UNAVAILABLE, "导出文件不存在或不可读");
@@ -196,7 +201,8 @@ public class ProfileExportServiceImpl implements ProfileExportService {
     // 构建渲染数据
     // ------------------------------------------------------------------
 
-    private ProfileExportData buildData(StuStudent student, String year, SysUser exporter) {
+    private ProfileExportData buildData(StuStudent student, String year, SysUser exporter,
+                                        List<SectionCodeEnum> selected) {
         ProfileExportData data = new ProfileExportData();
         data.setStudentName(student.getName());
         data.setStudentNo(student.getStudentNo());
@@ -209,7 +215,7 @@ public class ProfileExportServiceImpl implements ProfileExportService {
         data.setMajorName(orgClass == null ? null : orgClass.getMajorName());
 
         List<ProfileExportData.Section> sections = new ArrayList<>();
-        for (SectionCodeEnum section : SectionCodeEnum.values()) {
+        for (SectionCodeEnum section : selected) {
             ArcProfile profile = profileMapper.selectOne(Wrappers.<ArcProfile>lambdaQuery()
                     .eq(ArcProfile::getStudentId, student.getId())
                     .eq(ArcProfile::getSectionCode, section.name())
@@ -232,18 +238,24 @@ public class ProfileExportServiceImpl implements ProfileExportService {
         }
         data.setSections(sections);
 
-        data.setCertificates(certificateMapper.selectList(Wrappers.<ArcCertificate>lambdaQuery()
-                        .eq(ArcCertificate::getStudentId, student.getId())
-                        .eq(ArcCertificate::getVerifyStatus, "PASSED")
-                        .orderByDesc(ArcCertificate::getId))
-                .stream().map(item -> item.getCertName() + "（" + item.getCertType() + "）")
-                .collect(Collectors.toList()));
-        data.setEvents(eventMapper.selectList(Wrappers.<ArcEvent>lambdaQuery()
-                        .eq(ArcEvent::getStudentId, student.getId())
-                        .eq(ArcEvent::getVerifyStatus, "PASSED")
-                        .orderByDesc(ArcEvent::getId))
-                .stream().map(item -> item.getTitle() + "（" + item.getLevel() + "）")
-                .collect(Collectors.toList()));
+        // 证书/竞赛属于「学业发展」的明细；未勾选该模块时不得出现在导出结果里
+        if (selected.contains(SectionCodeEnum.ACADEMIC)) {
+            data.setCertificates(certificateMapper.selectList(Wrappers.<ArcCertificate>lambdaQuery()
+                            .eq(ArcCertificate::getStudentId, student.getId())
+                            .eq(ArcCertificate::getVerifyStatus, "PASSED")
+                            .orderByDesc(ArcCertificate::getId))
+                    .stream().map(item -> item.getCertName() + "（" + item.getCertType() + "）")
+                    .collect(Collectors.toList()));
+            data.setEvents(eventMapper.selectList(Wrappers.<ArcEvent>lambdaQuery()
+                            .eq(ArcEvent::getStudentId, student.getId())
+                            .eq(ArcEvent::getVerifyStatus, "PASSED")
+                            .orderByDesc(ArcEvent::getId))
+                    .stream().map(item -> item.getTitle() + "（" + item.getLevel() + "）")
+                    .collect(Collectors.toList()));
+        } else {
+            data.setCertificates(List.of());
+            data.setEvents(List.of());
+        }
         return data;
     }
 
@@ -263,14 +275,14 @@ public class ProfileExportServiceImpl implements ProfileExportService {
         List<ProfileExportData.Line> lines = new ArrayList<>();
         for (ArcFieldDef def : defs) {
             String code = def.getFieldCode();
-            // 身份证与导师内部备注不进 PDF；附件只存文件 ID，导出为 ID 没有意义，
+            // 身份证与导师内部备注不进导出文件；附件只存文件 ID，导出为 ID 没有意义，
             // 重大事件备忘录的正文仍正常导出，学生本人也能看到自己的记录。
             if ("basic.idCard".equals(code) || "mentor.internalRemark".equals(code)
                     || "life.majorEventFile".equals(code)) {
                 continue;
             }
             String value = valueByCode.get(code);
-            // 认定结论缺失时按「待判断」导出，避免 PDF 上留下空白被误读成「无需资助」
+            // 认定结论缺失时按「待判断」导出，避免表格里留下空白被误读成「无需资助」
             if (TextUtils.isBlank(value) && "life.aidNeed".equals(code)) {
                 value = "PENDING";
             }
@@ -324,13 +336,46 @@ public class ProfileExportServiceImpl implements ProfileExportService {
     // 内部方法
     // ------------------------------------------------------------------
 
-    private void requireAllApproved(Long studentId, String year) {
+    /**
+     * 解析导出模块。
+     *
+     * <p>空参数按「全部六个」处理，兼容旧前端；显式传入时只导出所选模块，
+     * 并统一按枚举顺序去重，保证工作表顺序稳定。支持逗号分隔与重复参数两种写法。</p>
+     */
+    private List<SectionCodeEnum> resolveSections(List<String> requested) {
+        if (requested == null || requested.isEmpty()) {
+            return List.of(SectionCodeEnum.values());
+        }
+        Set<SectionCodeEnum> selected = EnumSet.noneOf(SectionCodeEnum.class);
+        for (String raw : requested) {
+            if (TextUtils.isBlank(raw)) {
+                continue;
+            }
+            for (String part : raw.split(",")) {
+                String value = part.trim();
+                if (value.isEmpty()) {
+                    continue;
+                }
+                SectionCodeEnum section = SectionCodeEnum.tryFromCode(value);
+                if (section == null) {
+                    throw new BusinessException(ResultCode.PARAM_INVALID, "不支持的导出模块：" + value);
+                }
+                selected.add(section);
+            }
+        }
+        if (selected.isEmpty()) {
+            throw new BusinessException(ResultCode.PARAM_MISSING, "请至少选择一个导出模块");
+        }
+        return Arrays.stream(SectionCodeEnum.values()).filter(selected::contains).toList();
+    }
+
+    private void requireAllApproved(Long studentId, String year, List<SectionCodeEnum> selected) {
         List<ArcProfile> profiles = profileMapper.selectList(Wrappers.<ArcProfile>lambdaQuery()
                 .eq(ArcProfile::getStudentId, studentId)
                 .eq(ArcProfile::getAcademicYear, year));
         Map<String, String> statusBySection = profiles.stream().collect(Collectors.toMap(
                 ArcProfile::getSectionCode, ArcProfile::getStatus, (a, b) -> a));
-        for (SectionCodeEnum section : SectionCodeEnum.values()) {
+        for (SectionCodeEnum section : selected) {
             String status = statusBySection.get(section.name());
             if (!"APPROVED".equals(status) && !"LOCKED".equals(status)) {
                 throw new BusinessException(ResultCode.EXPORT_NOT_READY,
@@ -360,7 +405,7 @@ public class ProfileExportServiceImpl implements ProfileExportService {
 
     private SysExportTask failedTask(Long studentId, String year, Long operatorId, Exception ex) {
         SysExportTask task = new SysExportTask();
-        task.setTaskType(TASK_PROFILE_PDF);
+        task.setTaskType(TASK_PROFILE_EXCEL);
         task.setStudentId(studentId);
         task.setAcademicYear(year);
         task.setStatus("FAILED");

@@ -11,7 +11,7 @@
 | 修改业务、校验、数据访问 | [后端 README](backend/README.md)，再查 backend/src/main/java/com/college/growth 下对应模块 |
 | 修改页面、请求封装或模拟数据 | [前端 README](frontend/README.md)，再查 frontend/src 下的 views、api 或 mocks |
 
-当前为**功能完成、待 UAT** 阶段：六大板块、审核闭环、权限与组织账号、导入导出、审计通知均已落地，Flyway V1–V5、五容器 compose 与 CI 已就位。开发默认直连真实后端（`VITE_USE_MOCK=false`）；mock 仅用于脱离后端调样式，且只覆盖登录、板块、审核、建档归档、完成度、看板、权限与通知，新模块没有 mock。验收时分别说明验证的是模拟流程还是真实接口。
+当前为**功能完成、待 UAT** 阶段：六大板块、审核闭环、权限与组织账号、导入导出、审计通知均已落地，Flyway V1–V12、五容器 compose 与 CI 已就位。开发默认直连真实后端（`VITE_USE_MOCK=false`）；mock 仅用于脱离后端调样式，且只覆盖登录、板块、审核、建档归档、完成度、看板、权限与通知，新模块没有 mock。验收时分别说明验证的是模拟流程还是真实接口。
 
 ## 跨端修改
 
@@ -25,7 +25,7 @@
 - 跨模块通过 Service 接口调用。单表操作沿用 MyBatis-Plus，复杂查询写 Mapper XML。
 - 实现配置驱动校验时按 arc_field_def.validator 标识匹配规则。状态流转沿用现有五状态模型，状态更新和变更日志在同一事务中提交。
 - 身份证、手机号、压力自评和重大事件按敏感级别在接口层剔除或脱敏，日志禁止记录明文。
-- 数据库迁移放入 backend/src/main/resources/db/migration，沿用连续编号的 V{n}__{描述}.sql。已执行脚本的修正通过新迁移交付（当前已到 V4，下一个是 V5）。
+- 数据库迁移放入 backend/src/main/resources/db/migration，沿用连续编号的 V{n}__{描述}.sql。已执行脚本的修正通过新迁移交付（当前已到 V12，下一个是 V13）。
 
 ## 本地运行与验证
 

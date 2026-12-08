@@ -84,10 +84,31 @@ class PermissionServiceTest {
         assertTrue(service.has("account:user:manage"));
     }
 
+    /**
+     * 系统管理位只叠加「系统维护」类权限点。
+     *
+     * <p>这条断言是防止越权的最后一道闸：一旦把业务数据权限也叠进来，
+     * 持位学生就能读到全院档案，而菜单看起来「只是多了一组系统管理」。</p>
+     */
+    @Test
+    @DisplayName("学生持系统管理位：放开组织维护，但不放开档案读取与审核")
+    void sysAdminStudentGetsSystemPermissionsOnly() {
+        UserContext.set(new CurrentUser(1001L, UserRoleEnum.STU, false, true, false));
+        when(rolePermissionMapper.selectList(any())).thenReturn(List.of(
+                grant("archive:profile:read", "SELF")));
+
+        assertTrue(service.has("org:class:manage"));
+        assertTrue(service.has("account:user:manage"));
+        assertTrue(service.has("archive:profile:read"));
+        // 业务数据权限没有被放大：审核、台账、导出都不在叠加范围内
+        assertFalse(service.has("archive:profile:review"));
+        assertFalse(service.has("export:class:excel"));
+        assertFalse(service.has("stat:completion:read"));
+    }
+
     @Test
     @DisplayName("权限清单带出数据范围")
-    void currentPermissionsCarryScope() {
-        when(rolePermissionMapper.selectList(any())).thenReturn(List.of(
+    void currentPermissionsCarryScope() {        when(rolePermissionMapper.selectList(any())).thenReturn(List.of(
                 grant("archive:profile:read", "CLASS"),
                 grant("archive:profile:review", "CLASS")));
         SysPermission read = permission("archive:profile:read", "档案读取");

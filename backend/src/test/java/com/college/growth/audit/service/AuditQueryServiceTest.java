@@ -78,7 +78,7 @@ class AuditQueryServiceTest {
     @Test
     @DisplayName("admin login log page maps rows")
     void adminLoginLogPage() {
-        UserContext.set(new CurrentUser(9003L, UserRoleEnum.ADMIN, false));
+        UserContext.set(new CurrentUser(9003L, UserRoleEnum.ADMIN, false, true, false));
         SysLoginLog row = new SysLoginLog();
         row.setId(1L);
         row.setUsername("2024010101");

@@ -382,8 +382,8 @@ public class ChangeAppealServiceImpl implements ChangeAppealService {
 
     private CurrentUser requireCounselor() {
         CurrentUser user = UserContext.get();
-        if (user == null || (user.role() != UserRoleEnum.COU && user.role() != UserRoleEnum.ADMIN)) {
-            throw new BusinessException(ResultCode.PERMISSION_DENIED, "仅辅导员或管理员可处理申诉");
+        if (user == null || (user.role() != UserRoleEnum.COU && !user.canManageSystem())) {
+            throw new BusinessException(ResultCode.PERMISSION_DENIED, "仅辅导员或持系统管理位者可处理申诉");
         }
         return user;
     }
@@ -400,7 +400,7 @@ public class ChangeAppealServiceImpl implements ChangeAppealService {
     }
 
     private void requireClassScope(SysApproval appeal, CurrentUser approver) {
-        if (approver.role() == UserRoleEnum.ADMIN) {
+        if (approver.canManageSystem()) {
             return;
         }
         if (appeal.getStudentId() == null

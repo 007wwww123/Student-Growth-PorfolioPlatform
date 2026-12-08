@@ -9,7 +9,6 @@ import com.college.growth.audit.vo.AuditLogVO;
 import com.college.growth.audit.vo.LoginLogVO;
 import com.college.growth.common.context.CurrentUser;
 import com.college.growth.common.context.UserContext;
-import com.college.growth.common.enums.UserRoleEnum;
 import com.college.growth.common.exception.BusinessException;
 import com.college.growth.common.log.entity.SysAuditLog;
 import com.college.growth.common.log.mapper.SysAuditLogMapper;
@@ -46,7 +45,7 @@ public class AuditQueryService {
         if (user.userId() == null || user.userId() <= 0) {
             throw new BusinessException(ResultCode.UNAUTHORIZED);
         }
-        Long scopedOperator = user.role() == UserRoleEnum.ADMIN ? operatorId : user.userId();
+        Long scopedOperator = user.canManageSystem() ? operatorId : user.userId();
         IPage<SysAuditLog> page = auditLogMapper.selectPage(page(pageNum, pageSize),
                 Wrappers.<SysAuditLog>lambdaQuery()
                         .eq(!TextUtils.isBlank(bizType), SysAuditLog::getBizType, normalize(bizType))
@@ -63,8 +62,8 @@ public class AuditQueryService {
     public PageResult<LoginLogVO> loginLogs(String username, Integer success, LocalDate from, LocalDate to,
                                             long pageNum, long pageSize) {
         CurrentUser user = UserContext.get();
-        if (user.role() != UserRoleEnum.ADMIN) {
-            throw new BusinessException(ResultCode.PERMISSION_DENIED, "仅管理员可以查看登录日志");
+        if (!user.canManageSystem()) {
+            throw new BusinessException(ResultCode.PERMISSION_DENIED, "仅持系统管理位者可查看登录日志");
         }
         IPage<SysLoginLog> page = loginLogMapper.selectPage(page(pageNum, pageSize),
                 Wrappers.<SysLoginLog>lambdaQuery()

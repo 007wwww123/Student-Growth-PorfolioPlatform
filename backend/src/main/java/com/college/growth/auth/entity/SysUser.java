@@ -41,6 +41,23 @@ public class SysUser {
     /** 临时授权到期时间；为空表示未设置（历史演示账号）。 */
     private LocalDateTime tempGrantExpireAt;
 
+    /**
+     * 1 表示持系统管理位。
+     *
+     * <p>可授予、可收回：只加系统能力（菜单与系统管理接口），不改变基础角色带来的
+     * 业务数据范围与字段级权限。</p>
+     */
+    private Integer sysAdmin;
+
+    /** 1 表示最高权限：全系统唯一，可授予/收回他人 {@code sys_admin}、可转交自身。 */
+    private Integer superAdmin;
+
+    /** 授予人 user_id：账号管理页要能看出「谁授的」。 */
+    private Long sysAdminGrantedBy;
+
+    /** 授予时间：账号管理页要能看出「什么时候授的」。 */
+    private LocalDateTime sysAdminGrantedAt;
+
     /** 1 启用 / 0 停用。 */
     private Integer status;
 

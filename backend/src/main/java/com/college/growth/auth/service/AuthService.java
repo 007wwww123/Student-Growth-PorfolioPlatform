@@ -265,6 +265,8 @@ public class AuthService {
                 role.getLabel(),
                 user.getStudentId(),
                 user.getTempGrant() != null && user.getTempGrant() == 1,
-                mustChange(user));
+                mustChange(user),
+                user.getSysAdmin() != null && user.getSysAdmin() == 1,
+                user.getSuperAdmin() != null && user.getSuperAdmin() == 1);
     }
 }

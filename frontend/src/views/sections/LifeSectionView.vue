@@ -17,6 +17,7 @@ import { getUser } from '@/auth/session'
 import type { SectionVO } from '@/api/types'
 
 const isStudent = computed(() => getUser()?.role === 'STU')
+const isViewer = computed(() => getUser()?.role === 'VIEWER')
 
 /** 派生字段，不进表单网格。 */
 const HIDDEN_KEYS = ['careFlag']
@@ -45,6 +46,10 @@ function careHint(section: SectionVO): string {
             压力自评只有你本人能看到，辅导员端只看到上面的关注标记；关注标记不会触发任何自动通知。
             资助来源由你填写，允许留空；资助认定结论由辅导员填写，未填写时显示「待判断」。
             重大事件备忘录由你填写，并可上传佐证材料；保存后作为修改申请，需辅导员确认后生效。
+          </template>
+          <template v-else-if="isViewer">
+            查阅员视角：可查看本板块全部字段（含压力自评原始分值与重大事件备忘录）以及待确认申请，
+            但只能查阅，不能修改、确认或驳回。
           </template>
           <template v-else>
             心理自评的原始分值不对辅导员展示，本板块内你只能看到关注标记与压力来源；

@@ -4,7 +4,6 @@ import com.baomidou.mybatisplus.core.toolkit.Wrappers;
 import com.college.growth.common.context.CurrentUser;
 import com.college.growth.common.context.UserContext;
 import com.college.growth.common.enums.SectionCodeEnum;
-import com.college.growth.common.enums.UserRoleEnum;
 import com.college.growth.common.exception.BusinessException;
 import com.college.growth.common.field.entity.ArcFieldDef;
 import com.college.growth.common.field.mapper.ArcFieldDefMapper;
@@ -160,8 +159,8 @@ public class FieldPermissionServiceImpl implements FieldPermissionService {
 
     private void requireAdmin() {
         CurrentUser user = UserContext.get();
-        if (user.role() != UserRoleEnum.ADMIN) {
-            throw new BusinessException(ResultCode.PERMISSION_DENIED, "仅管理员可以配置字段编辑权限");
+        if (!user.canManageSystem()) {
+            throw new BusinessException(ResultCode.PERMISSION_DENIED, "仅持系统管理位者可配置字段编辑权限");
         }
     }
 

@@ -19,7 +19,7 @@ import {
 import { createExportTask, downloadExport } from '@/api/export'
 import type { SectionCode, SectionVO } from '@/api/types'
 import { formatValue, formFromFields, renderFieldsOf, type PendingItem } from '@/fieldMeta'
-import { DEMO_ACADEMIC_YEAR, DEMO_STUDENT_ID, SECTION_MAP, STATUS_LABELS } from '@/sectionMeta'
+import { DEMO_ACADEMIC_YEAR, DEMO_STUDENT_ID, SECTIONS, SECTION_MAP, STATUS_LABELS } from '@/sectionMeta'
 
 /**
  * 板块页面的公共外壳。
@@ -57,6 +57,10 @@ const confirmingWithdraw = ref(false)
 const error = ref<ApiError | null>(null)
 const notice = ref('')
 const exporting = ref(false)
+/** 导出模块多选：默认全选，保持「一键导出整份档案」的旧习惯。 */
+const exportPanelOpen = ref(false)
+const exportSections = ref<SectionCode[]>(SECTIONS.map((item) => item.code))
+const allExportSelected = computed(() => exportSections.value.length === SECTIONS.length)
 /** 表单有未保存修改；35 秒定时器只在这种情况下自动保存。 */
 const dirty = ref(false)
 
@@ -115,8 +119,17 @@ watch(form, () => {
  * 没有权限；强制只读也保证即使某个字段的 editable 位被误配为 true，也不会在管理端出现输入框。</p>
  */
 const isAdmin = computed(() => user?.role === 'ADMIN')
+/**
+ * 查阅员（教务处 / 学院领导）：全院只读。
+ *
+ * <p>服务端对查阅员返回的 {@code editable} 恒为 false，写接口也会返回 EC-40303；
+ * 这里再显式收口，避免字段权限被误配后管理端出现输入框。</p>
+ */
+const isViewer = computed(() => user?.role === 'VIEWER')
 /** 没有详情（未选学生 / 加载中 / 出错）时一律不可编辑，避免对着空白表单提交。 */
-const editable = computed(() => section.value != null && section.value.editable && !isAdmin.value)
+const editable = computed(
+  () => section.value != null && section.value.editable && !isAdmin.value && !isViewer.value,
+)
 const statusLabel = computed(() =>
   section.value ? (STATUS_LABELS[section.value.status] ?? section.value.status) : '',
 )
@@ -346,17 +359,26 @@ function buildPayload(): Record<string, unknown> | null {
   }
 }
 
+function toggleAllExport(): void {
+  exportSections.value = allExportSelected.value ? [] : SECTIONS.map((item) => item.code)
+}
+
 async function onExport(): Promise<void> {
   const targetId = studentId.value
   if (exporting.value || targetId == null) {
     return
   }
+  if (exportSections.value.length === 0) {
+    notice.value = '请至少选择一个导出模块'
+    return
+  }
   exporting.value = true
   error.value = null
   try {
-    const task = await createExportTask(targetId, DEMO_ACADEMIC_YEAR)
-    await downloadExport(task.id)
-    notice.value = 'PDF 已生成并开始下载（链接 24 小时内有效）'
+    const task = await createExportTask(targetId, DEMO_ACADEMIC_YEAR, exportSections.value)
+    await downloadExport(task.id, task.fileName)
+    notice.value = `已按所选 ${exportSections.value.length} 个模块生成 Excel（链接 24 小时内有效）`
+    exportPanelOpen.value = false
   } catch (e) {
     error.value = isApiError(e) ? e : null
   } finally {
@@ -497,9 +519,9 @@ onBeforeUnmount(() => clearInterval(autoSaveTimer))
             type="button"
             class="btn btn--small"
             :disabled="exporting"
-            @click="onExport"
+            @click="exportPanelOpen = true"
           >
-            {{ exporting ? '生成中…' : '导出 PDF' }}
+            {{ exporting ? '生成中…' : '导出 Excel' }}
           </button>
         </div>
       </template>
@@ -508,6 +530,41 @@ onBeforeUnmount(() => clearInterval(autoSaveTimer))
     <div v-if="studentBasic" class="board__guide">
       <strong>请核对你的基本信息</strong>
       <p>学籍信息由学校维护；可编辑字段以实际权限为准。修改部分信息后可能需要辅导员确认。</p>
+    </div>
+
+    <!-- 导出模块多选：只导出勾选模块，全部勾选时仍是一个包含六模块的工作簿 -->
+    <div v-if="exportPanelOpen" class="export">
+      <div class="export__head">
+        <div>
+          <strong>选择导出模块</strong>
+          <p>只导出勾选的模块；勾选全部六个时，生成一个包含全部模块的 Excel 文件。</p>
+        </div>
+        <button type="button" class="btn btn--ghost btn--small" @click="exportPanelOpen = false">
+          关闭
+        </button>
+      </div>
+      <div class="export__grid">
+        <label v-for="item in SECTIONS" :key="item.code" class="export__item">
+          <input v-model="exportSections" type="checkbox" :value="item.code" />
+          <span>{{ item.name }}</span>
+        </label>
+      </div>
+      <div class="export__actions">
+        <button type="button" class="btn btn--small" @click="toggleAllExport">
+          {{ allExportSelected ? '清空' : '全选' }}
+        </button>
+        <span class="export__hint">已选 {{ exportSections.length }} / {{ SECTIONS.length }} 个模块</span>
+        <span class="export__spacer" />
+        <button type="button" class="btn" @click="exportPanelOpen = false">取消</button>
+        <button
+          type="button"
+          class="btn btn--primary"
+          :disabled="exporting || exportSections.length === 0"
+          @click="onExport"
+        >
+          {{ exporting ? '生成中…' : '确认导出' }}
+        </button>
+      </div>
     </div>
 
     <!-- 辅导员/管理员：先选学生，再看板块。未选择时不加载任何板块数据 -->
@@ -523,6 +580,16 @@ onBeforeUnmount(() => clearInterval(autoSaveTimer))
           <RouterLink :to="{ path: '/admin/permissions', query: { section: props.code } }">
             本板块字段权限
           </RouterLink>。
+        </span>
+      </div>
+
+      <!-- 查阅员模式：全院只读，提供回到「全院学生」筛选页的入口 -->
+      <div v-else-if="isViewer" class="alert alert--viewer">
+        <strong>查阅员只读</strong>
+        <span>
+          可查看全院学生本板块的全部内容并导出 Excel，不能新增、编辑、删除或提交数据。
+          按学院 / 班级筛选学生请前往
+          <RouterLink to="/college-students">全院学生</RouterLink>。
         </span>
       </div>
 
@@ -576,10 +643,10 @@ onBeforeUnmount(() => clearInterval(autoSaveTimer))
           <template v-if="studentBasic">
             <section v-for="group in basicGroups" :key="group.title" class="basic-group">
               <div class="basic-group__head"><h2>{{ group.title }}</h2><p>{{ group.desc }}</p></div>
-              <FieldList :fields="group.fields" :form="form" :errors="fieldHints" :readonly="isAdmin" :student-id="studentId ?? undefined" class="basic-fields" />
+              <FieldList :fields="group.fields" :form="form" :errors="fieldHints" :readonly="isAdmin || isViewer" :student-id="studentId ?? undefined" class="basic-fields" />
             </section>
           </template>
-          <FieldList v-else :fields="fields" :form="form" :errors="fieldHints" :readonly="isAdmin" :student-id="studentId ?? undefined" :class="{ 'basic-fields': isStudent }" />
+          <FieldList v-else :fields="fields" :form="form" :errors="fieldHints" :readonly="isAdmin || isViewer" :student-id="studentId ?? undefined" :class="{ 'basic-fields': isStudent }" />
 
           <div class="board__actions">
             <!-- 可编辑：草稿 / 已退回。辅导员只改本班维护字段，提交动作始终由学生本人发起 -->
@@ -616,7 +683,9 @@ onBeforeUnmount(() => clearInterval(autoSaveTimer))
               </span>
             </template>
 
-            <span v-else class="board__lock">当前状态不可编辑</span>
+            <span v-else class="board__lock">
+              {{ isViewer ? '查阅员为只读角色，当前内容仅供查阅' : '当前状态不可编辑' }}
+            </span>
 
             <button type="button" class="btn btn--ghost" @click="load">重新加载</button>
           </div>
@@ -647,7 +716,7 @@ onBeforeUnmount(() => clearInterval(autoSaveTimer))
             <div class="basic-aside__row"><span>当前状态</span><strong>{{ statusLabel }}</strong></div>
             <div class="basic-aside__row"><span>完整度</span><strong>{{ completenessText }}</strong></div>
             <p>状态与完整度根据当前档案信息计算。</p>
-            <button v-if="!isAdmin" type="button" class="btn" :disabled="exporting" @click="onExport">{{ exporting ? '生成中…' : '导出 PDF' }}</button>
+            <button v-if="!isAdmin" type="button" class="btn" :disabled="exporting" @click="exportPanelOpen = true">{{ exporting ? '生成中…' : '导出 Excel' }}</button>
           </section>
           <section class="basic-aside__tips"><h2>填写说明</h2><p>请检查个人信息是否准确。如学校维护的信息有误，请联系辅导员。</p><p>提交后可查看审核状态。</p></section>
         </aside>
@@ -728,6 +797,20 @@ onBeforeUnmount(() => clearInterval(autoSaveTimer))
 
 .alert--admin a {
   color: #1d4ed8;
+  font-weight: 600;
+  text-decoration: underline;
+}
+
+.alert--viewer {
+  display: flex;
+  gap: 10px;
+  border: 1px solid #fde68a;
+  background: #fffbeb;
+  color: #92400e;
+}
+
+.alert--viewer a {
+  color: #b45309;
   font-weight: 600;
   text-decoration: underline;
 }
@@ -875,5 +958,77 @@ onBeforeUnmount(() => clearInterval(autoSaveTimer))
   color: #b45454;
   font-size: 12px;
   font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+}
+
+.btn--small {
+  padding: 4px 9px;
+  font-size: 12.5px;
+}
+
+.export {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  padding: 14px 16px;
+  border: 1px solid #bfdbfe;
+  border-radius: var(--radius);
+  background: #eff6ff;
+}
+
+.export__head {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 12px;
+}
+
+.export__head strong {
+  color: #1e3a8a;
+  font-size: 13.5px;
+}
+
+.export__head p {
+  margin: 4px 0 0;
+  color: #1e40af;
+  font-size: 12.5px;
+  line-height: 1.5;
+}
+
+.export__grid {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 8px 12px;
+}
+
+.export__item {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  padding: 7px 10px;
+  border: 1px solid #dbeafe;
+  border-radius: 6px;
+  background: #fff;
+  color: #1f2937;
+  font-size: 13px;
+  cursor: pointer;
+}
+
+.export__item input {
+  accent-color: var(--color-primary);
+}
+
+.export__actions {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+
+.export__hint {
+  color: #1e40af;
+  font-size: 12px;
+}
+
+.export__spacer {
+  flex: 1;
 }
 </style>

@@ -57,8 +57,8 @@ frontend/
 ├── public/
 │   └── mockServiceWorker.js   # MSW 拦截脚本，由 npx msw init 生成，随仓库提交
 ├── scripts/
-│   ├── smoke-mock.mts         # mock 冒烟（96 项断言，含鉴权、状态机、错误码）
-│   └── check-nav.mts          # 菜单口径回归（5 项断言，按角色与临时授权）
+│   ├── smoke-mock.mts         # mock 冒烟（109 项断言，含鉴权、状态机、错误码）
+│   └── check-nav.mts          # 菜单口径回归（8 项断言，按角色 + 临时授权 + 系统管理位）
 ├── src/
 │   ├── api/                   # 按业务域拆分的请求层（28 个文件）
 │   │   ├── constants.ts       # 成功码 '0'、接口前缀
@@ -80,8 +80,8 @@ frontend/
 │   │   ├── account.ts         # 账号管理
 │   │   ├── import.ts          # 学生导入
 │   │   ├── records.ts         # 学业成果与导入
-│   │   ├── export.ts          # 单人 PDF 导出
-│   │   ├── classExport.ts     # 班级 Excel 与敏感列审批
+│   │   ├── export.ts          # 单人档案 Excel 导出
+│   │   ├── classExport.ts     # 班级 Excel 导出
 │   │   ├── files.ts           # 附件
 │   │   ├── changes.ts         # 变更记录与申诉
 │   │   ├── audit.ts           # 审计 / 登录日志
@@ -106,8 +106,8 @@ frontend/
 │   │   ├── data.ts            # 内存数据 + 账号、权限与状态机模拟
 │   │   ├── handlers.ts        # 登录与业务接口的 mock 实现
 │   │   └── browser.ts         # Service Worker 启动
-│   ├── router/index.ts        # 27 条路由，含登录、角色、改密与授权守卫
-│   ├── navMenu.ts             # 按「角色 + 临时授权」计算侧边菜单
+│   ├── router/index.ts        # 28 条路由，含登录、角色、改密与授权守卫
+│   ├── navMenu.ts             # 按「角色 + 临时授权 + 系统管理位」计算侧边菜单
 │   ├── views/
 │   │   ├── LoginView.vue / ChangePasswordView.vue / ForbiddenView.vue / NotFoundView.vue
 │   │   ├── HomeView.vue       # 总览 / 学生端入口
@@ -154,7 +154,7 @@ frontend/
 | `/changes` | `changes` | `ChangeLogView.vue` | STU / COU / ADMIN | 变更记录与申诉 |
 | `/enroll` | `enroll` | `EnrollView.vue` | COU | 批量建档 |
 | `/archive` | `archive` | `ArchiveView.vue` | COU | 毕业归档 |
-| `/class-export` | `class-export` | `admin/ClassExportView.vue` | COU / ADMIN | 班级汇总 Excel 与敏感列审批 |
+| `/class-export` | `class-export` | `admin/ClassExportView.vue` | COU | 班级汇总 Excel（敏感列导出前二次确认） |
 | `/admin/permissions` | `admin-permissions` | `admin/PermissionView.vue` | ADMIN | 字段权限配置 |
 | `/admin/fields` | `admin-fields` | `admin/FieldDefView.vue` | ADMIN | 字段定义 |
 | `/admin/import` | `admin-import` | `admin/StudentImportView.vue` | COU / ADMIN | 学生导入 |
@@ -171,14 +171,24 @@ frontend/
 
 ### 菜单（`navMenu.ts`）
 
-| 角色 | 菜单 |
+| 角色 / 能力位 | 菜单 |
 |---|---|
-| 学生 | 档案板块 ×6 + 变更记录（7 项） |
-| 辅导员 | 总览 + 六板块 + 审核（审核工作台 / 班级台账 / 变更记录）+ 档案管理（批量建档 / 毕业归档 / 学生导入 / 班级导出），共 14 项 |
-| 管理员（`tempGrant=true`） | 总览 + 六板块 + 审核（审核工作台 / 变更记录）+ 系统管理 ×11（含台账），共 20 项 |
-| 管理员（`tempGrant=false`） | 仅系统管理 ×11 |
+| 学生（无管理位） | 档案板块 ×6 + 变更记录（7 项） |
+| 学生 + 系统管理位 | 档案板块 ×6 + 变更记录 + 系统管理 ×9（字段权限、字段定义、学生导入、组织架构、账号管理、临时授权、审计日志、数据字典、解冻审批），共 16 项；**没有**总览、审核、建档、归档、台账 |
+| 辅导员（无管理位） | 总览 + 六板块 + 审核（审核工作台 / 班级台账 / 变更记录）+ 档案管理（批量建档 / 毕业归档 / 学生导入 / 班级导出），共 14 项 |
+| 辅导员 + 系统管理位 | 现有 14 项 + 系统管理（去掉与学生导入、变更记录重复的两项后新增 8 项），共 22 项 |
+| 管理员（`tempGrant=true`） | 总览 + 审核（审核工作台 / 变更记录）+ 系统管理 ×10（含台账），共 13 项；**不含六大板块入口** |
+| 管理员（`tempGrant=false`） | 仅系统管理 ×10 |
+| 管理员（管理位已收回） | 空菜单：没有任何可用页面，守卫直接送 `/forbidden` |
+| 查阅员 | 总览 + 全院学生 + 六板块（8 项） |
+
+「系统管理」组按路径去重：学生持位时变更记录留在原分组、辅导员持位时学生导入留在「档案管理」，不会重复出现同一入口。
+
+**管理员界面不出现「六大板块」入口**：管理员的职责是配系统与审流程，不写档案内容；需要看学生档案时走审核详情或直接访问板块页。这里只去掉侧边栏的六个入口，`/sections/*` 路由、页面与审核详情跳转都不动，手输 URL 照常可用。
 
 无授权管理员默认没有业务数据权限：看板、待审列表、台账返回 `EC-40302`，板块详情只回空视图，因此菜单里不出现这些入口；路由守卫同步拦截手输 URL，统一送到 `/admin/permissions`。字段权限、组织、账号等系统管理能力不接触档案内容，无授权也保留。
+
+**系统管理位不是角色**：系统管理相关路由除 `meta.roles` 外还带 `meta.sysAdmin: true`，守卫按「角色在名单内 **或** 持管理位」放行（没有伪造 `SYS_ADMIN` 角色串）。审核、台账、建档、归档这些业务页没有该标记，持位学生照旧被拒；`ADMIN && !tempGrant` 的兜底重定向只对基础角色是 `ADMIN` 的账号生效，持位学生不会被踢到 `/admin/permissions`，登录后仍落在 `/sections/basic`。
 
 ### 登录与守卫
 
@@ -187,9 +197,9 @@ frontend/
 1. **登录**：目标路由非 `public` 且 `isLoggedIn()` 为假 → 跳 `/login?redirect=<原路径>`；
 2. **首次改密**：`mustChangePassword=true` 时除改密页外一律拦回 `/change-password`（服务端同样有 `EC-40305`）；
 3. **已登录访问登录页** → 回总览；
-4. **角色**：目标路由有 `meta.roles` 且当前角色不在其中 → 跳 `/forbidden`（不静默跳首页）；
+4. **角色**：目标路由有 `meta.roles` 且当前角色不在其中（且未持 `meta.sysAdmin` 要求的系统管理位）→ 跳 `/forbidden`（不静默跳首页）；
 5. **学生首页**：`home` 对 `STU` 重定向到 `section-basic`；
-6. **无授权管理员**：访问 `home` / `section-*` / `review*` / `ledger*` → 送到 `/admin/permissions`。
+6. **无授权管理员**：访问 `home` / `section-*` / `review*` / `ledger*` → 送到 `/admin/permissions`；管理位已被收回的管理员没有任何可用页，直接送 `/forbidden`。
 
 令牌存 `localStorage`（`growth.token` / `growth.user`），读出时留 30 秒余量判定过期。`api/http.ts` 的请求拦截器统一注入 `Authorization: Bearer <token>`；响应 401 且不是登录接口时清会话并跳登录页，其余错误抛 `ApiError` 交给页面展示。`redirect` 只接受站内路径，防开放跳转。
 
@@ -245,8 +255,8 @@ HomeView / SectionShell / ReviewListView / EnrollView / ArchiveView / LedgerView
 | `npm run build` | `vue-tsc --noEmit` 类型检查 + Vite 生产构建，产物在 `dist/` |
 | `npm run type-check` | 仅类型检查，不构建 |
 | `npm run preview` | 本地预览 `dist/` 产物 |
-| `npm run smoke:mock` | 用 `msw/node` 复跑 mock handlers，校验响应结构、权限与状态机（96 项断言） |
-| `npm run check:nav` | 菜单口径回归：四类角色的可见项、管理员按 `tempGrant` 收敛、菜单路径唯一（5 项断言） |
+| `npm run smoke:mock` | 用 `msw/node` 复跑 mock handlers，校验响应结构、权限与状态机（109 项断言） |
+| `npm run check:nav` | 菜单口径回归：学生/学生持位/辅导员/辅导员持位/管理员/查阅员的可见项，收回管理位后回到原样，菜单路径唯一（8 项断言） |
 
 改动 `src/mocks/` 或 `src/api/types.ts` 后建议跑一次 `smoke:mock`，能挡住大部分契约漂移。
 
@@ -261,7 +271,7 @@ HomeView / SectionShell / ReviewListView / EnrollView / ArchiveView / LedgerView
 
 mock 覆盖：登录 / 当前用户 / 改密 / 登出、六板块详情 / 保存 / 提交 / 撤回、待确认值确认与驳回、敏感字段明文、待审列表（按辅导员班级过滤）、通过 / 退回、完成标记读取与重算、批量建档、批量归档、首页看板、字段权限矩阵、学生下拉、通知（未读数 / 已读 / 全部已读）。
 
-**未覆盖**：组织、账号、学生导入、学业成果导入、数据字典、审计日志、变更申诉、临时授权、解冻审批、台账、PDF/Excel 导出、附件。这些页面在 mock 模式下会因请求穿透而报网络错误。
+**未覆盖**：组织、账号、学生导入、学业成果导入、数据字典、审计日志、变更申诉、临时授权、解冻审批、台账、单人/班级 Excel 导出、附件。这些页面在 mock 模式下会因请求穿透而报网络错误。
 
 mock 令牌格式为 `mock.<userId>.<role>.<grant>`，不是 JWT，真实后端一律 401；**不要在后端已启动时开着 mock 登录**，否则表现为「登录成功却立刻退回登录页」。mock 的 `EC-40101`、`EC-40104`、`EC-40301`、`EC-40302`、`EC-40303`、`EC-40902`、`EC-40903`、`EC-42202`、`EC-42203` 等错误码与后端保持一致。
 

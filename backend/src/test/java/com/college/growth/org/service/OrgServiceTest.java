@@ -71,7 +71,7 @@ class OrgServiceTest {
     void setUp() {
         service = new OrgServiceImpl(collegeMapper, majorMapper, classMapper, userMapper,
                 studentMapper, auditLogService);
-        UserContext.set(new CurrentUser(9003L, UserRoleEnum.ADMIN, false));
+        UserContext.set(new CurrentUser(9003L, UserRoleEnum.ADMIN, false, true, false));
     }
 
     @AfterEach

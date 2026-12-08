@@ -29,6 +29,9 @@ public final class DashboardConstants {
 
     public static final String SCOPE_MY_CLASSES = "我的班级";
 
+    /** 查阅员（教务处 / 学院领导）的数据范围：全院学生。 */
+    public static final String SCOPE_COLLEGE = "全院";
+
     private DashboardConstants() {
     }
 }
