@@ -6,6 +6,9 @@ import com.college.growth.common.context.CurrentUser;
 import com.college.growth.common.context.UserContext;
 import com.college.growth.common.exception.BusinessException;
 import com.college.growth.common.org.entity.OrgClass;
+import com.college.growth.common.org.service.StudentClassService;
+import com.college.growth.common.profile.entity.ArcProfile;
+import com.college.growth.common.profile.mapper.ArcProfileMapper;
 import com.college.growth.common.org.entity.OrgCollege;
 import com.college.growth.common.org.entity.OrgMajor;
 import com.college.growth.common.org.mapper.OrgClassMapper;
@@ -14,6 +17,7 @@ import com.college.growth.common.org.mapper.OrgMajorMapper;
 import com.college.growth.common.result.ResultCode;
 import com.college.growth.common.student.entity.StuStudent;
 import com.college.growth.common.student.mapper.StuStudentMapper;
+import com.college.growth.common.util.AcademicYearUtils;
 import com.college.growth.common.util.TextUtils;
 import com.college.growth.student.service.StudentOptionService;
 import com.college.growth.student.vo.StudentOptionVO;
@@ -54,12 +58,20 @@ public class StudentOptionServiceImpl implements StudentOptionService {
 
     private final OrgMajorMapper orgMajorMapper;
 
+    private final StudentClassService studentClassService;
+
+    private final ArcProfileMapper profileMapper;
+
     public StudentOptionServiceImpl(StuStudentMapper studentMapper, OrgClassMapper orgClassMapper,
-                                    OrgCollegeMapper orgCollegeMapper, OrgMajorMapper orgMajorMapper) {
+                                    OrgCollegeMapper orgCollegeMapper, OrgMajorMapper orgMajorMapper,
+                                    StudentClassService studentClassService,
+                                    ArcProfileMapper profileMapper) {
         this.studentMapper = studentMapper;
         this.orgClassMapper = orgClassMapper;
         this.orgCollegeMapper = orgCollegeMapper;
         this.orgMajorMapper = orgMajorMapper;
+        this.studentClassService = studentClassService;
+        this.profileMapper = profileMapper;
     }
 
     @Override
@@ -92,6 +104,35 @@ public class StudentOptionServiceImpl implements StudentOptionService {
                     .like(StuStudent::getStudentNo, normalizedKeyword));
         }
         return toOptions(studentMapper.selectList(wrapper), scopedClasses);
+    }
+
+    /**
+     * 学生有档案的学年清单。
+     *
+     * <p>权限用与板块详情完全相同的一把尺子（{@link StudentClassService#requireStudentScope}）：
+     * 辅导员限本班、查阅员全院、学生限本人、管理员需临时授权。带班判定取学籍主数据里的班级，
+     * 与学年无关，因此这里传当前学年即可，不必逐年判定。</p>
+     */
+    @Override
+    public List<String> listAcademicYears(Long studentId) {
+        CurrentUser user = UserContext.get();
+        if (user == null || !user.canReadBusinessData()) {
+            throw new BusinessException(ResultCode.DATA_SCOPE_DENIED, "管理员默认无业务数据权限");
+        }
+        studentClassService.requireStudentScope(studentId, AcademicYearUtils.current(), user);
+        List<Object> years = profileMapper.selectObjs(Wrappers.<ArcProfile>lambdaQuery()
+                .select(ArcProfile::getAcademicYear)
+                .eq(ArcProfile::getStudentId, studentId)
+                .groupBy(ArcProfile::getAcademicYear)
+                .orderByDesc(ArcProfile::getAcademicYear));
+        List<String> result = new ArrayList<>();
+        for (Object year : years) {
+            String text = year == null ? null : String.valueOf(year).trim();
+            if (!TextUtils.isBlank(text)) {
+                result.add(text);
+            }
+        }
+        return result;
     }
 
     /** 辅导员必须有合法用户 ID，否则数据范围无从判定，宁可报错也不返回全量。 */

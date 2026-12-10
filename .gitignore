@@ -26,6 +26,9 @@ application-local.yaml
 
 ### 其他 ###
 *.tmp
+# 本地助手记忆与标记，仅本机使用
+.memsearch/
+.hallmark/
 # curl 联调时保存的令牌，禁止入库
 .token_*
 

@@ -1,4 +1,5 @@
 import { computed, readonly, ref } from 'vue'
+import type { IdValue } from '@/api/types'
 import { getUser } from './session'
 
 /**
@@ -19,8 +20,8 @@ import { getUser } from './session'
  */
 
 export interface ScopedStudent {
-  /** 学生 ID，板块详情的路径参数 */
-  studentId: number
+  /** 学生 ID，板块详情的路径参数；雪花 ID 可能是字符串，比较前先 String() 归一 */
+  studentId: IdValue
   /** 姓名，仅用于页面标题与选择器回显 */
   studentName?: string
   /** 学号，用于区分同名 */
@@ -50,12 +51,21 @@ function readStored(userId: number): ScopedStudent | null {
       return null
     }
     const parsed = JSON.parse(raw) as Partial<ScopedStudent>
-    // 存储里的脏数据（手改、旧版本结构）按「未选择」处理，不要让它进到请求路径里
-    if (typeof parsed?.studentId !== 'number' || parsed.studentId <= 0) {
+    // 存储里的脏数据（手改、旧版本结构）按「未选择」处理，不要让它进到请求路径里。
+    // 后端可能把雪花 ID 序列化成字符串，因此两种类型都要接受（早期只认 number 会丢掉选择）。
+    const rawId = parsed?.studentId
+    if (rawId == null) {
+      return null
+    }
+    if (typeof rawId === 'string') {
+      if (rawId.trim() === '') {
+        return null
+      }
+    } else if (typeof rawId !== 'number' || rawId <= 0) {
       return null
     }
     return {
-      studentId: parsed.studentId,
+      studentId: rawId,
       studentName: parsed.studentName,
       studentNo: parsed.studentNo,
       classCode: parsed.classCode,

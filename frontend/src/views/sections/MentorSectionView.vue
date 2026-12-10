@@ -3,13 +3,14 @@ import { computed, reactive, ref, watch } from 'vue'
 import { isApiError, type ApiError } from '@/api/http'
 import { appendMentorNote, correctMentorNote, fetchMentorSection, submitMentorFeedback } from '@/api/mentor'
 import { submitSection, withdrawSection } from '@/api/sections'
-import type { MentorNoteVO, MentorSectionVO } from '@/api/types'
+import { fetchStudentYears } from '@/api/students'
+import type { IdValue, MentorNoteVO, MentorSectionVO } from '@/api/types'
 import { getUser } from '@/auth/session'
 import { useStudentScope } from '@/auth/studentScope'
 import PageHeader from '@/components/PageHeader.vue'
 import StudentScopeBar from '@/components/StudentScopeBar.vue'
 import StudentScopeEmpty from '@/components/StudentScopeEmpty.vue'
-import { DEMO_ACADEMIC_YEAR, DEMO_STUDENT_ID, STATUS_LABELS } from '@/sectionMeta'
+import { DEMO_STUDENT_ID, STATUS_LABELS, currentAcademicYear } from '@/sectionMeta'
 
 /**
  * 板块六 导师寄语：独立谈话时间线页面。
@@ -30,11 +31,16 @@ const { isStaff, selected: scopedStudent } = useStudentScope()
  * 当前学生：教师/管理员取显式选择，没有选择就是 null（不回落到演示学生，
  * 否则会一直显示同一个人，切换学生看起来「没生效」）。
  */
-const studentId = computed<number | null>(() =>
+const studentId = computed<IdValue | null>(() =>
   isStaff.value ? scopedStudent.value?.studentId ?? null : user?.studentId ?? DEMO_STUDENT_ID,
 )
 const ready = computed(() => studentId.value != null)
-const academicYear = ref(DEMO_ACADEMIC_YEAR)
+/**
+ * 学年：以该学生实际有档案的学年为准。
+ *
+ * <p>导入/建档写入当前学年，若这里固定用演示学年，新导入学生的时间线会一直是空的。</p>
+ */
+const academicYear = ref(currentAcademicYear())
 const isStudent = computed(() => user?.role === 'STU')
 const isCounselor = computed(() => user?.role === 'COU')
 
@@ -43,7 +49,7 @@ const loading = ref(false)
 const appending = ref(false)
 const submitting = ref(false)
 const withdrawing = ref(false)
-const feedbacking = ref<number | null>(null)
+const feedbacking = ref<IdValue | null>(null)
 const error = ref<ApiError | null>(null)
 const notice = ref('')
 
@@ -57,10 +63,11 @@ const draft = reactive({
   starLevel: 0,
   internalRemark: '',
 })
-const feedbackDrafts = reactive<Record<number, string>>({})
+/** 以字符串 ID 为键：雪花 ID 可能是字符串，模板索引时统一 String()。 */
+const feedbackDrafts = reactive<Record<string, string>>({})
 
 /** 归档后更正：同一时刻只展开一条，避免多条表单同时编辑。 */
-const correctingId = ref<number | null>(null)
+const correctingId = ref<IdValue | null>(null)
 const correcting = ref(false)
 const correctionDraft = reactive({ reason: '', advice: '' })
 
@@ -93,6 +100,20 @@ const canSubmit = computed(
 /** 每次加载的序号：切换学生后，慢响应不能覆盖当前学生的时间线。 */
 let loadSeq = 0
 
+/** 该学生实际有档案的学年；查不到时退回当前学年，由详情请求统一报错。 */
+async function resolveAcademicYear(targetId: IdValue): Promise<string> {
+  try {
+    const years = await fetchStudentYears(targetId)
+    const current = currentAcademicYear()
+    if (years.length === 0) {
+      return current
+    }
+    return years.includes(current) ? current : years[0]
+  } catch {
+    return currentAcademicYear()
+  }
+}
+
 async function load(): Promise<void> {
   const seq = ++loadSeq
   const targetId = studentId.value
@@ -106,6 +127,10 @@ async function load(): Promise<void> {
   // 先清空：切换学生时不能把上一位学生的谈话记录留在页面上
   section.value = null
   try {
+    academicYear.value = await resolveAcademicYear(targetId)
+    if (seq !== loadSeq) {
+      return
+    }
     const data = await fetchMentorSection(targetId, academicYear.value)
     if (seq !== loadSeq) {
       return
@@ -125,7 +150,7 @@ async function load(): Promise<void> {
 }
 
 /** 写操作都必须有明确的学生；未选择时提示而不发请求。 */
-function requireStudentId(): number | null {
+function requireStudentId(): IdValue | null {
   if (studentId.value == null) {
     notice.value = '请先选择学生档案'
     return null
@@ -177,10 +202,10 @@ async function onFeedback(note: MentorNoteVO): Promise<void> {
   try {
     await submitMentorFeedback(targetId, note.id, {
       academicYear: academicYear.value,
-      feedback: feedbackDrafts[note.id] ?? '',
+      feedback: feedbackDrafts[String(note.id)] ?? '',
     })
     notice.value = '反馈已提交，该条谈话不可再次反馈。'
-    delete feedbackDrafts[note.id]
+    delete feedbackDrafts[String(note.id)]
     await load()
   } catch (e) {
     error.value = isApiError(e) ? e : null
@@ -207,11 +232,11 @@ function cancelCorrection(): void {
 }
 
 /** 原记录在时间线里的序号（1 起）；找不到时返回 0，模板里退化显示「—」。 */
-function noteIndex(id: number | null | undefined): number {
-  if (!id) {
+function noteIndex(id: IdValue | null | undefined): number {
+  if (id == null) {
     return 0
   }
-  return (section.value?.notes ?? []).findIndex((item) => item.id === id) + 1
+  return (section.value?.notes ?? []).findIndex((item) => String(item.id) === String(id)) + 1
 }
 
 /** 归档后追加更正：只新增记录，原记录与学生既有反馈都不动（BR-S07）。 */
@@ -454,7 +479,7 @@ load()
             >
               <label>
                 <span>我的反馈与承诺（≤500 字，提交后不可修改）</span>
-                <textarea v-model="feedbackDrafts[note.id]" rows="2" maxlength="500" required />
+                <textarea v-model="feedbackDrafts[String(note.id)]" rows="2" maxlength="500" required />
               </label>
               <button class="mentor__btn" type="submit" :disabled="feedbacking === note.id">
                 {{ feedbacking === note.id ? '提交中…' : '提交反馈' }}

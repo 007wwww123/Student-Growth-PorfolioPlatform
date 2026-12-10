@@ -28,6 +28,16 @@ export interface Result<T> {
   details?: FieldErrorDetail[]
 }
 
+/**
+ * 业务主键：雪花 ID。
+ *
+ * <p>19 位雪花 ID 超出 JavaScript 能精确表示的整数范围（2^53-1），后端会把它序列化成
+ * 字符串；安全范围内的 ID（演示数据、字典等）仍是数字。前端因此一律按「字符串或数字」
+ * 处理，比较、拼 URL、写进表单前先用 {@code String(...)} 归一——
+ * 直接用 {@code Number(id)} 或 {@code JSON.parse} 会把低位截掉，请求到一个不存在的 ID。</p>
+ */
+export type IdValue = string | number
+
 /** 分页载体，列表接口统一使用。 */
 export interface PageResult<T> {
   records: T[]
@@ -60,7 +70,7 @@ export interface SessionUser {
   /** 角色中文名 */
   roleLabel: string
   /** 学生账号关联的学生 ID，其他角色为空 */
-  studentId?: number
+  studentId?: IdValue
   /** 管理员是否持临时只读授权 */
   tempGrant: boolean
   /** 首次登录未改密：为 true 时只能访问改密页 */
@@ -127,7 +137,7 @@ export interface FieldMeta {
  * 因此前端表单应按 fieldMeta 渲染而不是硬编码表单字段。
  */
 export interface SectionVO {
-  studentId: number
+  studentId: IdValue
   academicYear: string
   sectionCode: string
   sectionName: string
@@ -158,9 +168,9 @@ export interface SectionVO {
  * （服务端按角色裁剪，不是前端隐藏），作者只显示「辅导员」。</p>
  */
 export interface MentorNoteVO {
-  id: number
+  id: IdValue
   /** 更正记录指向的原记录 ID；普通记录为 null/缺省 */
-  correctsNoteId?: number | null
+  correctsNoteId?: IdValue | null
   /** 更正原因（仅更正记录有值） */
   correctionReason?: string | null
   talkDate: string
@@ -179,7 +189,7 @@ export interface MentorNoteVO {
   /** 仅辅导员端返回；无备注时为 null */
   internalRemark?: string | null
   /** 仅辅导员端返回 */
-  counselorId?: number
+  counselorId?: IdValue
 }
 
 /** 导师寄语详情：统一信封 + 子表时间线。fields 恒为空（本板块无主表字段值）。 */
@@ -195,8 +205,8 @@ export interface MentorSectionVO extends SectionVO {
  * 避免审核模块复制一套字段渲染与权限逻辑。
  */
 export interface ReviewTask {
-  profileId?: number
-  studentId: number
+  profileId?: IdValue
+  studentId: IdValue
   /** 学生姓名，取自基本信息板块 basic.name */
   studentName?: string
   classId?: string
@@ -210,7 +220,7 @@ export interface ReviewTask {
   completeness?: number
   submitCount?: number
   submittedAt?: string
-  reviewerId?: number
+  reviewerId?: IdValue
   reviewedAt?: string
 }
 
@@ -248,7 +258,7 @@ export interface ReviewDecision {
  * 不含任何档案内容，选择器 / 全院学生列表不是数据视图。
  */
 export interface StudentOption {
-  studentId: number
+  studentId: IdValue
   studentName?: string
   studentNo?: string
   classCode?: string
@@ -285,7 +295,7 @@ export interface EnrollClass {
 
 /** 单个学生的建档结果，对应后端 StudentEnrollItemVO。 */
 export interface EnrollStudentResult {
-  studentId: number
+  studentId: IdValue
   studentNo?: string
   studentName?: string
   classCode?: string
@@ -327,7 +337,7 @@ export interface ArchiveSectionStatus {
  * 口径：六板块齐全且每块 APPROVED / LOCKED 才可归档；已归档也计入「完成」。
  */
 export interface ArchiveCandidate {
-  studentId: number
+  studentId: IdValue
   studentNo?: string
   studentName?: string
   classCode?: string
@@ -342,7 +352,7 @@ export interface ArchiveCandidate {
 
 /** 单个学生的归档结果，对应后端 ArchiveStudentResultVO。 */
 export interface ArchiveStudentResult {
-  studentId: number
+  studentId: IdValue
   studentNo?: string
   studentName?: string
   className?: string
@@ -383,7 +393,7 @@ export interface CompletionSection {
  * 标记是服务端派生值，前端不自行统计「几块通过了几块」，否则两边口径会漂。
  */
 export interface CompletionStatus {
-  studentId: number
+  studentId: IdValue
   studentNo?: string
   studentName?: string
   classCode?: string
@@ -567,8 +577,8 @@ export interface LedgerClassRow {
  */
 export interface LedgerRow {
   /** 板块实例 ID；未建档行没有 */
-  profileId?: number
-  studentId: number
+  profileId?: IdValue
+  studentId: IdValue
   studentNo?: string
   studentName?: string
   classCode?: string
@@ -583,7 +593,7 @@ export interface LedgerRow {
   submitCount?: number
   submittedAt?: string
   reviewedAt?: string
-  reviewerId?: number
+  reviewerId?: IdValue
   reviewerName?: string
 }
 

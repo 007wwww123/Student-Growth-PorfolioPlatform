@@ -21,7 +21,8 @@ const error = ref<ApiError | null>(null)
 const auditQuery = reactive({
   bizType: '',
   action: '',
-  studentId: undefined as number | undefined,
+  /** 学生 ID 按字符串收：雪花 ID 19 位，输入端转数字会丢低位。 */
+  studentId: '',
   from: '',
   to: '',
   pageNum: 1,
@@ -43,7 +44,7 @@ async function loadAudit(): Promise<void> {
     const page = await fetchAuditLogs({
       bizType: auditQuery.bizType || undefined,
       action: auditQuery.action || undefined,
-      studentId: auditQuery.studentId,
+      studentId: auditQuery.studentId.trim() || undefined,
       from: auditQuery.from || undefined,
       to: auditQuery.to || undefined,
       pageNum: auditQuery.pageNum,
@@ -114,7 +115,7 @@ onMounted(loadAudit)
       <div class="filters">
         <input v-model="auditQuery.bizType" placeholder="业务类型，如 REVIEW" />
         <input v-model="auditQuery.action" placeholder="动作，如 APPROVE" />
-        <input v-model.number="auditQuery.studentId" type="number" placeholder="学生 ID" />
+        <input v-model.trim="auditQuery.studentId" type="text" inputmode="numeric" placeholder="学生 ID" />
         <input v-model="auditQuery.from" type="date" />
         <input v-model="auditQuery.to" type="date" />
         <button class="btn" @click="auditQuery.pageNum = 1; loadAudit()">查询</button>

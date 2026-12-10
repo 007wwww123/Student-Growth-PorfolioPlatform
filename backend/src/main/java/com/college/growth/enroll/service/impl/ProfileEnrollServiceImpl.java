@@ -7,11 +7,14 @@ import com.college.growth.common.context.UserContext;
 import com.college.growth.common.enums.ProfileStatusEnum;
 import com.college.growth.common.enums.SectionCodeEnum;
 import com.college.growth.common.exception.BusinessException;
+import com.college.growth.common.field.entity.ArcFieldDef;
+import com.college.growth.common.field.service.FieldDefService;
 import com.college.growth.common.log.service.AuditLogService;
 import com.college.growth.common.org.entity.OrgClass;
 import com.college.growth.common.org.mapper.OrgClassMapper;
 import com.college.growth.common.profile.entity.ArcProfile;
 import com.college.growth.common.profile.mapper.ArcProfileMapper;
+import com.college.growth.common.profile.service.ProfileMaterializeService;
 import com.college.growth.common.result.ResultCode;
 import com.college.growth.common.student.entity.StuStudent;
 import com.college.growth.common.student.mapper.StuStudentMapper;
@@ -42,8 +45,11 @@ import org.springframework.transaction.annotation.Transactional;
 /**
  * 批量建档实现。
  *
- * <p>建档只写 {@code arc_profile}，六个板块各一条 DRAFT 记录；字段值区分文不动，
- * 因此这里不需要字段定义、不需要校验器，也不会触碰 {@code arc_profile_item}。</p>
+ * <p>建档为六个板块各写一条 DRAFT 记录，随后立即把学生主数据里的 SIS 字段物化进
+ * {@code arc_profile_item}（见 {@link ProfileMaterializeService}）：只建壳不填值的话，
+ * 学生首次打开基本信息是空白，完成度恒为 0，一提交就被「请退回补填」拦下。</p>
+ *
+ * <p>物化只补空值、不覆盖学生已填内容，也不做校验器判定——建档不是填报，不承担必填校验。</p>
  *
  * <p>关于「已存在则跳过」：唯一键是「学生 × 板块 × 学年」，
  * 因此逐板块判断，而不是逐学生判断——上学期只建了一半的档案，这次会把缺的补齐，
@@ -65,14 +71,22 @@ public class ProfileEnrollServiceImpl implements ProfileEnrollService {
 
     private final AuditLogService auditLogService;
 
+    private final FieldDefService fieldDefService;
+
+    private final ProfileMaterializeService profileMaterializeService;
+
     public ProfileEnrollServiceImpl(ArcProfileMapper profileMapper,
                                     StuStudentMapper studentMapper,
                                     OrgClassMapper orgClassMapper,
-                                    AuditLogService auditLogService) {
+                                    AuditLogService auditLogService,
+                                    FieldDefService fieldDefService,
+                                    ProfileMaterializeService profileMaterializeService) {
         this.profileMapper = profileMapper;
         this.studentMapper = studentMapper;
         this.orgClassMapper = orgClassMapper;
         this.auditLogService = auditLogService;
+        this.fieldDefService = fieldDefService;
+        this.profileMaterializeService = profileMaterializeService;
     }
 
     @Override
@@ -155,6 +169,9 @@ public class ProfileEnrollServiceImpl implements ProfileEnrollService {
         int createdProfiles = 0;
         int existingProfiles = 0;
         int createdStudents = 0;
+        int materializedFields = 0;
+        // 字段定义是静态配置，整个批次复用，避免 500 人 × 6 板块各查一次。
+        Map<String, List<ArcFieldDef>> defsBySection = new HashMap<>();
 
         for (StuStudent student : students) {
             Set<String> owned = existing.getOrDefault(student.getId(), Set.of());
@@ -166,7 +183,11 @@ public class ProfileEnrollServiceImpl implements ProfileEnrollService {
                 }
                 // 逐条插入而不是 insert(Collection)：单批不超过 500 人，逐条走的是同一事务，
                 // 出错时整批回滚，语义比批量会话更好懂。
-                profileMapper.insert(newProfile(student.getId(), section.name(), year));
+                ArcProfile profile = newProfile(student.getId(), section.name(), year);
+                profileMapper.insert(profile);
+                // insert 之后主键已回填，物化才带得上 profile_id。
+                materializedFields += profileMaterializeService.materialize(profile,
+                        defsBySection.computeIfAbsent(section.name(), fieldDefService::listActive));
                 createdSections.add(section.name());
                 createdProfiles++;
             }
@@ -202,8 +223,8 @@ public class ProfileEnrollServiceImpl implements ProfileEnrollService {
         result.setCreatedProfiles(createdProfiles);
         result.setExistingProfiles(existingProfiles);
         result.setStudents(items);
-        log.info("批量建档完成 year={} classes={} students={} createdProfiles={} existingProfiles={}",
-                year, classCodes, students.size(), createdProfiles, existingProfiles);
+        log.info("批量建档完成 year={} classes={} students={} createdProfiles={} existingProfiles={} materializedFields={}",
+                year, classCodes, students.size(), createdProfiles, existingProfiles, materializedFields);
         return result;
     }
 

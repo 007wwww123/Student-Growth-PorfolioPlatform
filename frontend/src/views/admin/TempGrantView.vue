@@ -106,12 +106,12 @@ async function onRevoke(row: TempGrant): Promise<void> {
 }
 
 function canApprove(row: TempGrant): boolean {
-  return row.status === 'PENDING' && row.applicantId !== currentUserId.value
+  return row.status === 'PENDING' && String(row.applicantId) !== String(currentUserId.value)
 }
 
 function canRevoke(row: TempGrant): boolean {
   return (row.status === 'PENDING' || row.status === 'APPROVED')
-    && (row.applicantId === currentUserId.value || row.approverId === currentUserId.value)
+    && (String(row.applicantId) === String(currentUserId.value) || String(row.approverId) === String(currentUserId.value))
 }
 
 function statusText(status: string): string {

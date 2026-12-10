@@ -1,5 +1,5 @@
 import { request } from './http'
-import type { ArchiveCandidate, ArchiveResult } from './types'
+import type { ArchiveCandidate, ArchiveResult, IdValue } from './types'
 
 /**
  * 毕业归档接口。
@@ -26,7 +26,7 @@ export function fetchArchiveCandidates(
 /** 批量归档：六板块全部通过才执行，任一未完成整批拒绝。 */
 export function archiveBatch(payload: {
   academicYear: string
-  studentIds: number[]
+  studentIds: IdValue[]
 }): Promise<ArchiveResult> {
   return request<ArchiveResult>({
     url: '/archive/batch',

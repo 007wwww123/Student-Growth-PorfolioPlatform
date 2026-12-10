@@ -89,7 +89,7 @@ onMounted(loadTasks)
   <section class="admin">
     <PageHeader
       title="学生导入"
-      desc="上传 .xlsx 模板，先预览校验结果，再确认导入；合法行入库，非法行生成回执。"
+      desc="上传 .xlsx 模板，先预览校验结果，再确认导入；合法行入库，非法行生成回执。模板按当前账号可导入的班级生成，班级编码列为下拉选择。"
     >
       <template #aside>
         <button
@@ -110,7 +110,7 @@ onMounted(loadTasks)
         <input type="file" accept=".xlsx" @change="onFile" />
         <button class="btn" :disabled="!file || loading" @click="doPreview">{{ loading ? '处理中…' : '预览校验' }}</button>
       </div>
-      <p class="muted">表头顺序：学号、姓名、性别、民族、身份证号、籍贯、班级编码、入学年份；最多 2000 行。</p>
+      <p class="muted">表头顺序：学号、姓名、性别、民族、身份证号、籍贯、班级编码、入学年份；班级编码列可下拉选择本班；最多 2000 行。</p>
 
       <div v-if="preview" class="preview">
         <p>

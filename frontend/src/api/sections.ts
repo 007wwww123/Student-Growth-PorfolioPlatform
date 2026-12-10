@@ -1,5 +1,5 @@
 import { request } from './http'
-import type { PendingField, SectionCode, SectionVO, SensitiveField } from './types'
+import type { IdValue, PendingField, SectionCode, SectionVO, SensitiveField } from './types'
 
 /**
  * 六大板块接口封装。
@@ -12,7 +12,7 @@ import type { PendingField, SectionCode, SectionVO, SensitiveField } from './typ
 /** 查询板块详情。 */
 export function fetchSection(
   code: SectionCode,
-  studentId: number,
+  studentId: IdValue,
   academicYear?: string,
 ): Promise<SectionVO> {
   return request<SectionVO>({
@@ -25,7 +25,7 @@ export function fetchSection(
 /** 保存草稿。payload 的字段名必须与后端 SaveDTO 一致。 */
 export function saveSection(
   code: SectionCode,
-  studentId: number,
+  studentId: IdValue,
   payload: Record<string, unknown>,
 ): Promise<void> {
   return request<void>({
@@ -58,7 +58,7 @@ export interface LifeReviewCorrectionPayload {
  * <p>返回修正后的板块详情，调用方据此刷新页面。</p>
  */
 export function reviewLifeSection(
-  studentId: number,
+  studentId: IdValue,
   payload: LifeReviewCorrectionPayload,
 ): Promise<SectionVO> {
   return request<SectionVO>({
@@ -71,7 +71,7 @@ export function reviewLifeSection(
 /** 提交板块，由 DRAFT / RETURNED 转为 SUBMITTED。 */
 export function submitSection(
   code: SectionCode,
-  studentId: number,
+  studentId: IdValue,
   academicYear: string,
 ): Promise<void> {
   return request<void>({
@@ -88,7 +88,7 @@ export function submitSection(
  */
 export function withdrawSection(
   code: SectionCode,
-  studentId: number,
+  studentId: IdValue,
   academicYear: string,
 ): Promise<void> {
   return request<void>({
@@ -105,7 +105,7 @@ export function withdrawSection(
  */
 export function confirmPendingField(
   code: SectionCode,
-  studentId: number,
+  studentId: IdValue,
   fieldCode: string,
   academicYear: string,
 ): Promise<PendingField> {
@@ -119,7 +119,7 @@ export function confirmPendingField(
 /** 驳回待确认值：丢弃新值，对外仍返回旧值。 */
 export function rejectPendingField(
   code: SectionCode,
-  studentId: number,
+  studentId: IdValue,
   fieldCode: string,
   academicYear: string,
 ): Promise<void> {
@@ -138,7 +138,7 @@ export function rejectPendingField(
  */
 export function revealField(
   code: SectionCode,
-  studentId: number,
+  studentId: IdValue,
   fieldCode: string,
   academicYear: string,
 ): Promise<SensitiveField> {

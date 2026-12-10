@@ -1,10 +1,11 @@
 import { request } from './http'
+import type { IdValue } from './types'
 import type { ImportResult } from './import'
 
 /** 学业成果（成绩/证书/竞赛）接口与类型。 */
 
 export interface Rank {
-  id: number
+  id: IdValue
   academicYear: string
   classRank?: number
   majorRank?: number
@@ -13,8 +14,8 @@ export interface Rank {
 }
 
 export interface Certificate {
-  id: number
-  studentId: number
+  id: IdValue
+  studentId: IdValue
   certType: string
   certName: string
   score?: string
@@ -25,8 +26,8 @@ export interface Certificate {
 }
 
 export interface AcademicEvent {
-  id: number
-  studentId: number
+  id: IdValue
+  studentId: IdValue
   eventType: string
   title: string
   roleName?: string
@@ -41,7 +42,7 @@ export interface AcademicEvent {
 export interface AcademicRecords {
   enrollmentYear?: number
   certificatePresets: Array<{ certType: string; certName: string }>
-  studentId: number
+  studentId: IdValue
   ranks: Rank[]
   certificates: Certificate[]
   events: AcademicEvent[]
@@ -66,11 +67,11 @@ export interface EventPayload {
   description?: string
 }
 
-export function fetchAcademicRecords(studentId: number): Promise<AcademicRecords> {
+export function fetchAcademicRecords(studentId: IdValue): Promise<AcademicRecords> {
   return request<AcademicRecords>({ url: `/academic/records/${studentId}`, method: 'GET' })
 }
 
-export function createCertificate(studentId: number, payload: CertificatePayload): Promise<Certificate> {
+export function createCertificate(studentId: IdValue, payload: CertificatePayload): Promise<Certificate> {
   return request<Certificate>({
     url: `/academic/records/${studentId}/certificates`,
     method: 'POST',
@@ -79,8 +80,8 @@ export function createCertificate(studentId: number, payload: CertificatePayload
 }
 
 export function verifyCertificate(
-  studentId: number,
-  id: number,
+  studentId: IdValue,
+  id: IdValue,
   status: 'PASSED' | 'REJECTED',
   remark?: string,
 ): Promise<Certificate> {
@@ -91,7 +92,7 @@ export function verifyCertificate(
   })
 }
 
-export function createEvent(studentId: number, payload: EventPayload): Promise<AcademicEvent> {
+export function createEvent(studentId: IdValue, payload: EventPayload): Promise<AcademicEvent> {
   return request<AcademicEvent>({
     url: `/academic/records/${studentId}/events`,
     method: 'POST',
@@ -100,8 +101,8 @@ export function createEvent(studentId: number, payload: EventPayload): Promise<A
 }
 
 export function verifyEvent(
-  studentId: number,
-  id: number,
+  studentId: IdValue,
+  id: IdValue,
   status: 'PASSED' | 'REJECTED',
   remark?: string,
 ): Promise<AcademicEvent> {

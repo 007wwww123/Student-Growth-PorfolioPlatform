@@ -1,5 +1,5 @@
 import { request } from './http'
-import type { StudentOption } from './types'
+import type { IdValue, StudentOption } from './types'
 
 /**
  * 辅导员端「选择学生档案」接口。
@@ -25,5 +25,19 @@ export function fetchStudentOptions(query: StudentOptionQuery = {}): Promise<Stu
     url: '/students/options',
     method: 'GET',
     params: Object.keys(params).length > 0 ? params : undefined,
+  })
+}
+
+/**
+ * 查该学生「实际有档案」的学年，按学年倒序。
+ *
+ * <p>导入/建档写入的是当前学年，而页面默认学年可能早于它；只按默认学年取数会出现
+ * 「导入成功但打开是一片空白」。板块页因此先问服务端有哪些学年，再用存在的那个。
+ * 数据范围与板块详情一致，越权会被服务端拒绝（EC-40302）。</p>
+ */
+export function fetchStudentYears(studentId: IdValue): Promise<string[]> {
+  return request<string[]>({
+    url: `/students/${studentId}/years`,
+    method: 'GET',
   })
 }

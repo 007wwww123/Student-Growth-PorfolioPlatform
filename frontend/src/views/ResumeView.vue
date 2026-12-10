@@ -16,7 +16,7 @@ import { DEMO_ACADEMIC_YEAR, currentAcademicYear } from '@/sectionMeta'
  * 本页只保留学年选择、生成/导出按钮和平台上下文。</p>
  */
 const YEARS = Array.from(new Set([DEMO_ACADEMIC_YEAR, currentAcademicYear()]))
-const academicYear = ref(DEMO_ACADEMIC_YEAR)
+const academicYear = ref(currentAcademicYear())
 
 const resume = ref<AiResume | null>(null)
 const loading = ref(false)

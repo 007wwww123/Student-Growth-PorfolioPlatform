@@ -61,7 +61,7 @@ Student-Growth-PorfolioPlatform/
 │   ├── src/
 │   │   ├── main/java/com/college/growth/   # 业务模块 + 平台公共层（见第五节）
 │   │   ├── main/resources/                 # application.yml、Flyway 迁移、建表脚本、Mapper XML
-│   │   └── test/java/                      # 58 个测试类
+│   │   └── test/java/                      # 63 个测试类
 │   ├── Dockerfile
 │   └── README.md            # 后端说明：职责、分层、接口、配置、命令
 ├── frontend/                # 前端（独立 npm 工程）
@@ -81,7 +81,7 @@ Student-Growth-PorfolioPlatform/
 
 | 位置 | 内容 | 详细说明 |
 |---|---|---|
-| `backend/` | 后端代码（382 个主代码类、33 个 Controller、58 个测试类） | [backend/README.md](backend/README.md) |
+| `backend/` | 后端代码（382 个主代码类、33 个 Controller、63 个测试类） | [backend/README.md](backend/README.md) |
 | `frontend/` | 前端代码（29 条路由、112 项 mock 断言） | [frontend/README.md](frontend/README.md) |
 | `openapi.yaml` | 接口契约（110 条路径） | 用编辑器或 Swagger 系工具打开 |
 | `scripts/` | 契约对齐、Flyway 基线、压测与安全冒烟 | 见「七、构建与验证」 |
@@ -124,7 +124,7 @@ Student-Growth-PorfolioPlatform/
 | 登录鉴权 | `auth` | 账号密码换 JWT、当前用户、登出、修改密码、首次登录强制改密 |
 | 字段配置 | `config/field` `permission` | 字段定义增改、字段级编辑权限矩阵、恢复默认 |
 | 组织与账号 | `org` `account` | 学院/专业/班级、辅导员绑定、账号开通/停用/重置/角色、按班批量开通 |
-| 学生与建档 | `student` `enroll` `importer` | 学生下拉、批量建档、xlsx 模板导入（预览/部分成功/错误回执） |
+| 学生与建档 | `student` `enroll` `importer` | 学生下拉、批量建档、xlsx 模板导入（预览/部分成功/错误回执；模板按账号生成、班级编码下拉） |
 | 学业成果 | `academic/record` | 成绩轨迹、证书、竞赛科研、认定与导入 |
 | 归档与解冻 | `archive` `completion` | 批量归档、完成标记、归档解冻审批、导师归档后更正 |
 | 导出与文件 | `export` `file` | 单人档案 Excel、班级汇总 Excel（敏感列二次确认）、附件上传下载 |
@@ -134,6 +134,27 @@ Student-Growth-PorfolioPlatform/
 前端路由共 28 条：登录、改密、总览、六大板块、审核列表/详情、班级台账、批量建档、毕业归档、变更记录、班级导出，以及系统管理下的字段权限、字段定义、学生导入、组织架构、账号管理、临时授权、解冻审批、数据字典、审计日志；另有 403 与 404 兜底页。菜单按「角色 + 临时授权 + 系统管理位」计算（管理员界面不显示六大板块入口，板块页仍可直接访问），路由守卫同步拦截手输 URL。
 
 **角色之上还有两个可授予的位**（`sys_user.sys_admin` / `super_admin`）：系统管理位决定是否出现「系统管理」菜单与能否调用系统管理接口，**不改变任何业务数据范围与字段级权限**；最高权限全系统唯一，只有它能授予/收回系统管理位、转交最高权限。历史 `ADMIN` 账号在 `V12` 迁移时自动获得两个位，行为与改造前一致。交接给学院维护时的授予、收回、转交流程与自救脚本见 [功能说明.md](功能说明.md) 第 2.5 节。
+
+### SIS 基础字段物化与存量回填
+
+学生导入（`importer`）与批量建档（`enroll`）创建档案后，会按 `arc_field_def.source = 'SIS'` 把学籍主数据写入 `arc_profile_item`，随后刷新该档案完成度：只补空缺、不覆盖已有值，身份证写 `enc:v1:` 密文，派生字段（如 `majorId`）不落库。变更日志按档案一次批量写入；导入回执里物化失败会以「基础字段物化失败：…」与学号重复区分。
+
+该逻辑只对新建档案生效，修复前已存在的空白档案不会被自动补齐。存量数据用管理员端点补齐：
+
+```bash
+# 默认 http://127.0.0.1:8080/api，BASE_URL 需带 /api 前缀
+ADMIN_USER=admin ADMIN_PASSWORD='***' ./deploy/backfill-basic-fields.sh
+# 只补指定板块；SECTION=ALL 表示六板块
+SECTION=BASIC PAGE_SIZE=200 ./deploy/backfill-basic-fields.sh
+```
+
+对应接口 `POST /api/admin/maintenance/profile-materialize/backfill?section=BASIC&pageSize=200`，仅持系统管理位（`sys_admin`）的账号可调用；按主键分页、逐档案独立事务，跳过 `LOCKED` 归档档案，幂等可重复执行，结果写入审计日志（`COMPLETION / PROFILE / SYNC`）。回执字段：`scannedProfiles / updatedProfiles / unchangedProfiles / writtenFields / failedProfiles / failures / elapsedMs`。
+
+### 学生导入模板与班级下拉
+
+学生导入模板（`GET /api/admin/import/students/template`）按当前登录账号动态生成：辅导员的「班级编码」下拉只含本人绑定且启用的班级，持系统管理位（`sys_admin`）的账号含全部启用班级；账号没有可导入班级时不安装下拉，并在「填写说明」第 6 行提示先在班级台账绑定或启用班级。
+
+实现上使用隐藏 sheet「班级清单」+ 命名区域 `IMPORT_CLASS_CODES` 作为数据验证来源（Excel 内联列表公式上限 255 字符，班级多了会被截断），下拉覆盖 `G2:G2001`，与模板 2000 行上限一致。下拉只是输入引导：预览与执行仍校验班级存在、已启用以及辅导员归属，粘贴或旧模板绕过下拉同样会被拒。
 
 ## 六、运行要求与启动方式
 
@@ -212,7 +233,7 @@ docker compose up -d --build
 |---|---|
 | `mvn -q compile` | 仅编译 |
 | `mvn spring-boot:run` | 启动服务（默认 8080） |
-| `mvn test` | 单元测试：58 个测试类、369 条用例（2 条跳过） |
+| `mvn test` | 单元测试：63 个测试类、399 条用例（2 条跳过） |
 | `mvn clean package` | 编译 + 测试 + 打包，产物 `target/student-growth-platform.jar` |
 
 ### 前端
@@ -233,6 +254,7 @@ docker compose up -d --build
 - **契约对齐**：`python scripts/check-api-drift.py --jar backend/target/student-growth-platform.jar`，检查「前端 `src/api` 调用 → 后端映射 → `openapi.yaml` 声明 → jar 内 Controller」四者一致。
 - **压测与冒烟**：`scripts/load-test.mjs`（并发压测）、`scripts/perf-smoke.ps1`、`scripts/permission-matrix.ps1`、`scripts/security-smoke.ps1`；脚本默认指向 `http://127.0.0.1:18080/api`，按实际端口传参或改 `$BASE`。
 - **数据核对**：`scripts/data-consistency.sql` 检查重复档案、孤儿字段值、跨板块字段等，预期全部为 0。
+- **存量回填**：`deploy/backfill-basic-fields.sh` 调管理员回填端点（默认 `SECTION=BASIC`，幂等；`BASE_URL` 需带 `/api`）。
 
 ## 八、数据库与迁移
 

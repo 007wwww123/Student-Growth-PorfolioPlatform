@@ -17,7 +17,7 @@ import { DEMO_ACADEMIC_YEAR, currentAcademicYear } from '@/sectionMeta'
  */
 const YEARS = Array.from(new Set([DEMO_ACADEMIC_YEAR, currentAcademicYear()]))
 
-const academicYear = ref(DEMO_ACADEMIC_YEAR)
+const academicYear = ref(currentAcademicYear())
 const classes = ref<EnrollClass[]>([])
 const selected = ref<string[]>([])
 const loading = ref(false)

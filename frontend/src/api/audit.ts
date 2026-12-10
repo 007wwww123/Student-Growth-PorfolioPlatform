@@ -1,27 +1,27 @@
 import { request } from './http'
-import type { PageResult } from './types'
+import type { IdValue, PageResult } from './types'
 
 /** 审计与登录日志。 */
 
 export interface AuditLog {
-  id: number
+  id: IdValue
   bizType: string
   targetType?: string
-  targetId?: number
-  studentId?: number
+  targetId?: IdValue
+  studentId?: IdValue
   sectionCode?: string
   fieldCode?: string
   action: string
   detail?: string
-  operatorId?: number
+  operatorId?: IdValue
   operatorRole?: string
   traceId?: string
   createdAt: string
 }
 
 export interface LoginLog {
-  id: number
-  userId?: number
+  id: IdValue
+  userId?: IdValue
   username?: string
   success: number
   reason?: string
@@ -33,8 +33,8 @@ export interface LoginLog {
 export interface AuditQuery {
   bizType?: string
   action?: string
-  studentId?: number
-  operatorId?: number
+  studentId?: IdValue
+  operatorId?: IdValue
   from?: string
   to?: string
   pageNum?: number

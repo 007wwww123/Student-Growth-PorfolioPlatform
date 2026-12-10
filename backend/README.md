@@ -263,7 +263,7 @@ DRAFT（草稿） → SUBMITTED（已提交） → APPROVED（已通过） → L
 
 | 方法 | 路径 | 说明 |
 |---|---|---|
-| GET | `/admin/import/students/template` | 学生导入模板 |
+| GET | `/admin/import/students/template` | 学生导入模板（按当前账号可导入班级生成，「班级编码」列为下拉选择） |
 | POST | `/admin/import/students/preview` \| `/execute` | 前 20 行预览、部分成功入库 |
 | GET | `/admin/import/tasks` \| `/tasks/{id}/receipt` | 导入任务与错误回执 |
 | GET | `/academic/records/import/ranks/template` 等 | 成绩/证书导入模板、预览、执行、回执 |
@@ -272,6 +272,9 @@ DRAFT（草稿） → SUBMITTED（已提交） → APPROVED（已通过） → L
 | GET | `/export/tasks/{id}` \| `/tasks/{id}/download` | 任务状态与 24 小时下载 |
 | POST | `/export/class` | 班级汇总 Excel（敏感列页面二次确认） |
 | GET | `/files/{id}` \| `/files/{id}/download` | 附件查看与下载 |
+| POST | `/admin/maintenance/profile-materialize/backfill` | 存量档案补齐 SIS 字段（系统管理员，幂等） |
+
+**SIS 字段物化**：学生导入（`/admin/import/students/execute`）与批量建档（`/profiles/batch-create`）在创建六板块空档案后，会按 `arc_field_def` 中 `source = 'SIS'` 且配置了 `source_field` 的字段，把学籍主数据写入 `arc_profile_item`，只补空缺、不覆盖既有值、不触发必填校验，随后刷新该板块完成度。身份证字段（`basic.idCard`）专用加密存储（`enc:v1:` 前缀，由 `FieldValueCodec` 按字段编码特判，与 `sensitive_level` 无关），派生字段（如专业）不落库、由班级回查。因此导入/建档后基本信息页可直接看到姓名、学号、性别、民族、籍贯、班级等字段，学生只需补自填项（如紧急联系电话）即可完成填报。物化只作用于本次新建的档案；上线前已存在的空档案不会自愈，需由系统管理员调用 `POST /admin/maintenance/profile-materialize/backfill`（或 `deploy/backfill-basic-fields.sh`）一次性补齐——幂等、只补空缺、跳过已归档档案。
 
 ### 6.5 留痕与运营
 

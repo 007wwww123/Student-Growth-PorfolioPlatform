@@ -36,7 +36,8 @@ const APPEAL_REASON_MIN = 5
 const APPEAL_REASON_MAX = 500
 
 const query = reactive({
-  studentId: undefined as number | undefined,
+  /** 学生 ID 按字符串收：雪花 ID 19 位，输入端转数字会丢低位。 */
+  studentId: '',
   sectionCode: '',
   bizType: '',
   from: '',
@@ -51,7 +52,7 @@ async function loadChanges(): Promise<void> {
   error.value = null
   try {
     const page = await fetchChanges({
-      studentId: query.studentId,
+      studentId: query.studentId.trim() || undefined,
       sectionCode: query.sectionCode || undefined,
       bizType: query.bizType || undefined,
       from: query.from || undefined,
@@ -167,7 +168,7 @@ onMounted(loadChanges)
 
     <section v-if="tab === 'changes'" class="card">
       <div class="filters">
-        <input v-if="isStaff" v-model.number="query.studentId" type="number" placeholder="学生 ID（本班/全部）" />
+        <input v-if="isStaff" v-model.trim="query.studentId" type="text" inputmode="numeric" placeholder="学生 ID（本班/全部）" />
         <select v-model="query.sectionCode">
           <option value="">全部板块</option>
           <option value="BASIC">基本信息</option>

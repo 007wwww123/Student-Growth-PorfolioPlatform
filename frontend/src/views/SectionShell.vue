@@ -17,9 +17,10 @@ import {
   withdrawSection,
 } from '@/api/sections'
 import { createExportTask, downloadExport } from '@/api/export'
-import type { SectionCode, SectionVO } from '@/api/types'
+import { fetchStudentYears } from '@/api/students'
+import type { IdValue, SectionCode, SectionVO } from '@/api/types'
 import { formatValue, formFromFields, renderFieldsOf, type PendingItem } from '@/fieldMeta'
-import { DEMO_ACADEMIC_YEAR, DEMO_STUDENT_ID, SECTIONS, SECTION_MAP, STATUS_LABELS } from '@/sectionMeta'
+import { DEMO_STUDENT_ID, SECTIONS, SECTION_MAP, STATUS_LABELS, currentAcademicYear } from '@/sectionMeta'
 
 /**
  * 板块页面的公共外壳。
@@ -74,9 +75,32 @@ const { isStaff, selected: scopedStudent } = useStudentScope()
  * <p>学生账号取会话里的 studentId；教师/管理员取显式选择，没有选择就是 null。
  * 这里<b>不再回落到演示学生</b>——回落正是「切换学生后内容没变」的根因。</p>
  */
-const studentId = computed<number | null>(() =>
+const studentId = computed<IdValue | null>(() =>
   isStaff.value ? scopedStudent.value?.studentId ?? null : user?.studentId ?? DEMO_STUDENT_ID,
 )
+
+/**
+ * 当前展示的学年。
+ *
+ * <p>学年不再写死成演示学年：导入/建档写的是「当前学年」，而页面原来固定取 2025-2026-1，
+ * 于是新导入的学生明明有档案，打开却是一片空白。现在每次加载先问服务端「这名学生有哪些学年」，
+ * 当前学年在列表里就用当前学年，否则用最新的一年（学生跨年未填时也能看到最近档案）。</p>
+ */
+const academicYear = ref(currentAcademicYear())
+
+/** 解析该学生实际有档案的学年；接口失败时退回当前学年，由随后的详情请求统一报错。 */
+async function resolveAcademicYear(targetId: IdValue): Promise<string> {
+  try {
+    const years = await fetchStudentYears(targetId)
+    const current = currentAcademicYear()
+    if (years.length === 0) {
+      return current
+    }
+    return years.includes(current) ? current : years[0]
+  } catch {
+    return currentAcademicYear()
+  }
+}
 
 /** 教师/管理员视角：需要选择条；学生视角不需要。 */
 const needsPick = computed(() => isStaff.value)
@@ -227,7 +251,7 @@ async function onConfirmPending(key: string): Promise<void> {
       props.code,
       targetId,
       meta.fieldCode,
-      section.value?.academicYear ?? DEMO_ACADEMIC_YEAR,
+      section.value?.academicYear ?? academicYear.value,
     )
     // 先 reload 再落提示：load() 开头会清空 notice，顺序反了提示会被自己抹掉
     await load()
@@ -253,7 +277,7 @@ async function onRejectPending(key: string): Promise<void> {
       props.code,
       targetId,
       meta.fieldCode,
-      section.value?.academicYear ?? DEMO_ACADEMIC_YEAR,
+      section.value?.academicYear ?? academicYear.value,
     )
     await load()
     notice.value = `已驳回「${meta.fieldName}」的修改，档案保留原值`
@@ -299,7 +323,12 @@ async function load(): Promise<void> {
   initialForm.value = {}
   dirty.value = false
   try {
-    const data = await fetchSection(props.code, targetId, DEMO_ACADEMIC_YEAR)
+    const year = await resolveAcademicYear(targetId)
+    if (seq !== loadSeq) {
+      return
+    }
+    academicYear.value = year
+    const data = await fetchSection(props.code, targetId, year)
     // 期间又切了学生/板块：丢弃过期响应，避免慢请求覆盖当前学生的内容（串档）
     if (seq !== loadSeq) {
       return
@@ -354,7 +383,7 @@ function buildPayload(): Record<string, unknown> | null {
     return null
   }
   return {
-    academicYear: section.value?.academicYear ?? DEMO_ACADEMIC_YEAR,
+    academicYear: section.value?.academicYear ?? academicYear.value,
     fields: values,
   }
 }
@@ -375,7 +404,7 @@ async function onExport(): Promise<void> {
   exporting.value = true
   error.value = null
   try {
-    const task = await createExportTask(targetId, DEMO_ACADEMIC_YEAR, exportSections.value)
+    const task = await createExportTask(targetId, academicYear.value, exportSections.value)
     await downloadExport(task.id, task.fileName)
     notice.value = `已按所选 ${exportSections.value.length} 个模块生成 Excel（链接 24 小时内有效）`
     exportPanelOpen.value = false
@@ -427,7 +456,7 @@ async function onSubmit(): Promise<void> {
     await submitSection(
       props.code,
       targetId,
-      section.value?.academicYear ?? DEMO_ACADEMIC_YEAR,
+      section.value?.academicYear ?? academicYear.value,
     )
     notice.value = '已提交，等待审核'
     await load()
@@ -463,7 +492,7 @@ async function onWithdraw(): Promise<void> {
     await withdrawSection(
       props.code,
       targetId,
-      section.value?.academicYear ?? DEMO_ACADEMIC_YEAR,
+      section.value?.academicYear ?? academicYear.value,
     )
     notice.value = '已撤回，可继续修改后重新提交'
     confirmingWithdraw.value = false

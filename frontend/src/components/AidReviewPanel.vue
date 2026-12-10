@@ -11,13 +11,14 @@
 import { computed, ref, watch } from 'vue'
 import { isApiError, type ApiError } from '@/api/http'
 import { reviewLifeSection } from '@/api/sections'
-import type { SectionVO } from '@/api/types'
+import type { IdValue, SectionVO } from '@/api/types'
 import { getUser } from '@/auth/session'
 
 const props = withDefaults(
   defineProps<{
     section: SectionVO
-    studentId: number
+    /** 雪花 ID 由后端序列化为字符串，这里必须按 IdValue 收，转 number 会丢低位。 */
+    studentId: IdValue
     academicYear: string
     /** 是否显示「修正并通过 / 修正并退回」；板块页只保存修正，审核详情页才做结论 */
     allowDecision?: boolean

@@ -1,5 +1,5 @@
 import { request } from './http'
-import type { MentorNoteVO, MentorSectionVO } from './types'
+import type { IdValue, MentorNoteVO, MentorSectionVO } from './types'
 
 /**
  * 板块六 导师寄语（MENTOR）接口封装。
@@ -12,7 +12,7 @@ import type { MentorNoteVO, MentorSectionVO } from './types'
 
 /** 查询详情：统一信封 + 按 talkDate 倒序的谈话时间线。 */
 export function fetchMentorSection(
-  studentId: number,
+  studentId: IdValue,
   academicYear?: string,
 ): Promise<MentorSectionVO> {
   return request<MentorSectionVO>({
@@ -24,7 +24,7 @@ export function fetchMentorSection(
 
 /** 追加一条谈话记录（仅本班辅导员；只追加，不修改不删除）。 */
 export function appendMentorNote(
-  studentId: number,
+  studentId: IdValue,
   payload: {
     academicYear: string
     talkDate: string
@@ -45,8 +45,8 @@ export function appendMentorNote(
 
 /** 对一条谈话提交学生反馈（仅本人，每条仅一次，提交后锁定）。 */
 export function submitMentorFeedback(
-  studentId: number,
-  noteId: number,
+  studentId: IdValue,
+  noteId: IdValue,
   payload: { academicYear: string; feedback: string },
 ): Promise<MentorNoteVO> {
   return request<MentorNoteVO>({
@@ -63,8 +63,8 @@ export function submitMentorFeedback(
  * 原文与学生的既有反馈都保持不变，时间线上仍能看到改过什么。</p>
  */
 export function correctMentorNote(
-  studentId: number,
-  payload: { noteId: number; academicYear: string; reason: string; advice: string },
+  studentId: IdValue,
+  payload: { noteId: IdValue; academicYear: string; reason: string; advice: string },
 ): Promise<MentorNoteVO> {
   return request<MentorNoteVO>({
     url: `/sections/mentor/${studentId}/corrections`,

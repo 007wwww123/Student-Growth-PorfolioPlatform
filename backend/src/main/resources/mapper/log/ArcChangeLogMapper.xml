@@ -1,0 +1,26 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN"
+        "http://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<!--
+  变更日志批量写入。
+
+  为什么单独写一条批量语句：主数据同步一次会补 7 个字段，逐条 insert 是 7 次往返；
+  批量建档 500 人时语句数从 3500 降到 500，事务持有时间与锁竞争随之下降。
+  不写 created_at，交给列默认值 CURRENT_TIMESTAMP，保证每条记录的入库时间由数据库统一生成。
+-->
+<mapper namespace="com.college.growth.common.log.mapper.ArcChangeLogMapper">
+
+    <insert id="insertBatch">
+        INSERT INTO arc_change_log
+            (id, profile_id, student_id, section_code, biz_type, field_code,
+             old_value, new_value, from_status, to_status, operator_id, operator_role,
+             source, reason)
+        VALUES
+        <foreach collection="rows" item="row" separator=",">
+            (#{row.id}, #{row.profileId}, #{row.studentId}, #{row.sectionCode}, #{row.bizType},
+             #{row.fieldCode}, #{row.oldValue}, #{row.newValue}, #{row.fromStatus}, #{row.toStatus},
+             #{row.operatorId}, #{row.operatorRole}, #{row.source}, #{row.reason})
+        </foreach>
+    </insert>
+
+</mapper>

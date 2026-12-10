@@ -17,7 +17,7 @@ import {
 } from '@/api/sections'
 import type { CompletionStatus, SectionCode, SectionVO } from '@/api/types'
 import { formatValue, formFromFields, renderFieldsOf, type PendingItem } from '@/fieldMeta'
-import { DEMO_ACADEMIC_YEAR, SECTION_MAP, STATUS_LABELS } from '@/sectionMeta'
+import { SECTION_MAP, STATUS_LABELS, currentAcademicYear } from '@/sectionMeta'
 
 /**
  * 审核详情（详情 结论）。
@@ -32,8 +32,14 @@ const route = useRoute()
 const router = useRouter()
 
 const code = computed(() => String(route.params.code).toLowerCase() as SectionCode)
-const studentId = computed(() => Number(route.params.studentId))
-const academicYear = computed(() => String(route.query.academicYear ?? DEMO_ACADEMIC_YEAR))
+/**
+ * 路由里的学生 ID 必须按字符串取。
+ *
+ * <p>雪花 ID 有 19 位，Number(route.params.studentId) 会把低位截掉，
+ * 审核页随后请求的就是一个不存在的学生（表现为 EC-40302 或空白）。</p>
+ */
+const studentId = computed(() => String(route.params.studentId))
+const academicYear = computed(() => String(route.query.academicYear ?? currentAcademicYear()))
 
 const section = ref<SectionVO | null>(null)
 const form = ref<Record<string, string>>({})

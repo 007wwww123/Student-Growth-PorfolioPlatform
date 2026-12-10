@@ -1,15 +1,15 @@
 import { request } from './http'
-import type { PageResult, UserRole } from './types'
+import type { IdValue, PageResult, UserRole } from './types'
 
 /** 账号管理接口与视图类型。 */
 
 export interface AccountUser {
-  id: number
+  id: IdValue
   username: string
   displayName: string
   role: UserRole
   roleLabel: string
-  studentId?: number
+  studentId?: IdValue
   studentNo?: string
   classCode?: string
   className?: string
@@ -29,12 +29,12 @@ export interface CreateAccountPayload {
   username?: string
   displayName: string
   role: UserRole
-  studentId?: number
+  studentId?: IdValue
   password?: string
 }
 
 export interface CreateAccountResult {
-  id: number
+  id: IdValue
   username: string
   displayName: string
   role: string
@@ -43,7 +43,7 @@ export interface CreateAccountResult {
 }
 
 export interface ResetPasswordResult {
-  userId: number
+  userId: IdValue
   username: string
   newPassword: string
 }
@@ -53,7 +53,7 @@ export interface BatchOpenResult {
   created: number
   skipped: number
   accounts: Array<{
-    studentId: number
+    studentId: IdValue
     studentNo: string
     studentName: string
     username: string
@@ -77,18 +77,18 @@ export function createAccount(payload: CreateAccountPayload): Promise<CreateAcco
   return request<CreateAccountResult>({ url: '/account/users', method: 'POST', data: payload })
 }
 
-export function updateAccountStatus(id: number, status: number): Promise<void> {
+export function updateAccountStatus(id: IdValue, status: number): Promise<void> {
   return request<void>({ url: `/account/users/${id}/status`, method: 'PUT', data: { status } })
 }
 
-export function resetAccountPassword(id: number): Promise<ResetPasswordResult> {
+export function resetAccountPassword(id: IdValue): Promise<ResetPasswordResult> {
   return request<ResetPasswordResult>({
     url: `/account/users/${id}/reset-password`,
     method: 'POST',
   })
 }
 
-export function assignAccountRole(id: number, role: UserRole): Promise<void> {
+export function assignAccountRole(id: IdValue, role: UserRole): Promise<void> {
   return request<void>({ url: `/account/users/${id}/role`, method: 'PUT', data: { role } })
 }
 
@@ -106,7 +106,7 @@ export function batchOpenAccounts(classCodes: string[]): Promise<BatchOpenResult
  * <p>只有持最高权限的账号能调用；服务端会二次校验并返回 {@code EC-40304}。
  * 成功后目标账号的令牌版本递增，旧令牌下一次请求即失效。</p>
  */
-export function grantSysAdmin(id: number, enabled: boolean): Promise<void> {
+export function grantSysAdmin(id: IdValue, enabled: boolean): Promise<void> {
   return request<void>({
     url: `/account/users/${id}/sys-admin`,
     method: 'PUT',
@@ -115,7 +115,7 @@ export function grantSysAdmin(id: number, enabled: boolean): Promise<void> {
 }
 
 /** 转交最高权限：原持有人两个位清零、接收方两个位打开，双方令牌均失效。 */
-export function transferSuperAdmin(targetUserId: number): Promise<void> {
+export function transferSuperAdmin(targetUserId: IdValue): Promise<void> {
   return request<void>({
     url: '/account/super-admin/transfer',
     method: 'PUT',

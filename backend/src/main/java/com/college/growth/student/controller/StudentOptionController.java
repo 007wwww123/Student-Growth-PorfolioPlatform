@@ -5,6 +5,7 @@ import com.college.growth.student.service.StudentOptionService;
 import com.college.growth.student.vo.StudentOptionVO;
 import java.util.List;
 import org.springframework.web.bind.annotation.GetMapping;
+import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
@@ -40,5 +41,19 @@ public class StudentOptionController {
             @RequestParam(required = false) String classCode,
             @RequestParam(required = false) String keyword) {
         return Result.success(studentOptionService.listOptions(classCode, keyword));
+    }
+
+    /**
+     * 学生有档案的学年，倒序。
+     *
+     * <p>前端打开某个板块时用它决定「读哪一学年」：导入按当前学年落档，
+     * 写死学年会让刚导入的学生出现「有档案但页面空白」。没有档案时返回空列表，
+     * 前端回落到当前学年，由板块详情给出「该学年暂无档案」的提示。</p>
+     *
+     * <p>数据范围与板块详情一致，服务端按登录身份收口；越权时 {@code EC-40302}。</p>
+     */
+    @GetMapping("/{studentId}/years")
+    public Result<List<String>> academicYears(@PathVariable Long studentId) {
+        return Result.success(studentOptionService.listAcademicYears(studentId));
     }
 }

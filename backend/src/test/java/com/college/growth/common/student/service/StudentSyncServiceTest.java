@@ -5,7 +5,9 @@ import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.ArgumentMatchers.anyList;
 import static org.mockito.Mockito.never;
+import static org.mockito.Mockito.times;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.verifyNoInteractions;
 import static org.mockito.Mockito.when;
@@ -23,6 +25,7 @@ import com.college.growth.common.security.IdCardCrypto;
 import com.college.growth.common.profile.mapper.ArcProfileItemMapper;
 import com.college.growth.common.profile.service.ProfileItemService;
 import com.college.growth.common.student.entity.StuStudent;
+import java.util.ArrayList;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
@@ -32,7 +35,6 @@ import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
-import org.mockito.ArgumentCaptor;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
 
@@ -89,15 +91,23 @@ class StudentSyncServiceTest {
         ArcFieldDef phoneDef = def("basic.phone", "STU_CFM", null);
         Map<String, ArcProfileItem> items = new LinkedHashMap<>();
 
+        List<ArcChangeLog> logs = new ArrayList<>();
+        when(changeLogMapper.insertBatch(anyList())).thenAnswer(invocation -> {
+            List<ArcChangeLog> rows = invocation.getArgument(0);
+            logs.addAll(rows);
+            return rows.size();
+        });
+
         int written = syncService.fillAbsent(profile, List.of(nameDef, phoneDef), items);
 
         assertEquals(1, written);
         assertEquals("李明", items.get("basic.name").getValueText());
         assertNull(items.get("basic.phone"));
 
-        ArgumentCaptor<ArcChangeLog> captor = ArgumentCaptor.forClass(ArcChangeLog.class);
-        verify(changeLogMapper).insert(captor.capture());
-        ArcChangeLog log = captor.getValue();
+        // 一次同步只发一条批量 INSERT，不再逐字段 insert
+        verify(changeLogMapper, times(1)).insertBatch(anyList());
+        assertEquals(1, logs.size());
+        ArcChangeLog log = logs.get(0);
         assertEquals(ChangeLogService.SOURCE_IMPORT, log.getSource());
         assertEquals(ChangeLogService.SYSTEM_OPERATOR_ID, log.getOperatorId());
         assertEquals(ChangeLogService.ROLE_SYSTEM, log.getOperatorRole());
@@ -133,7 +143,8 @@ class StudentSyncServiceTest {
 
         // 再跑一次：值已一致，不应重复写日志
         assertEquals(0, syncService.overwrite(profile, List.of(nameDef), items));
-        verify(changeLogMapper).insert(any(ArcChangeLog.class));
+        // 第一次覆盖产生 1 条批量 INSERT，第二次值已一致不再写日志
+        verify(changeLogMapper, times(1)).insertBatch(anyList());
     }
 
     @Test
@@ -144,12 +155,18 @@ class StudentSyncServiceTest {
         idCardDef.setSensitiveLevel(2);
         ArcFieldDef genderDef = def("basic.gender", "SIS", "gender");
         Map<String, ArcProfileItem> items = new LinkedHashMap<>();
+        List<ArcChangeLog> logs = new ArrayList<>();
+        when(changeLogMapper.insertBatch(anyList())).thenAnswer(invocation -> {
+            List<ArcChangeLog> rows = invocation.getArgument(0);
+            logs.addAll(rows);
+            return rows.size();
+        });
 
         assertEquals(2, syncService.overwrite(profile, List.of(idCardDef, genderDef), items));
 
-        ArgumentCaptor<ArcChangeLog> captor = ArgumentCaptor.forClass(ArcChangeLog.class);
-        verify(changeLogMapper, org.mockito.Mockito.times(2)).insert(captor.capture());
-        ArcChangeLog idCardLog = captor.getAllValues().stream()
+        verify(changeLogMapper, times(1)).insertBatch(anyList());
+        assertEquals(2, logs.size());
+        ArcChangeLog idCardLog = logs.stream()
                 .filter(log -> "basic.idCard".equals(log.getFieldCode()))
                 .findFirst()
                 .orElseThrow();

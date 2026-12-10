@@ -11,11 +11,14 @@ import com.college.growth.common.enums.ProfileStatusEnum;
 import com.college.growth.common.enums.SectionCodeEnum;
 import com.college.growth.common.enums.UserRoleEnum;
 import com.college.growth.common.exception.BusinessException;
+import com.college.growth.common.field.entity.ArcFieldDef;
+import com.college.growth.common.field.service.FieldDefService;
 import com.college.growth.common.log.service.AuditLogService;
 import com.college.growth.common.org.entity.OrgClass;
 import com.college.growth.common.org.mapper.OrgClassMapper;
 import com.college.growth.common.profile.entity.ArcProfile;
 import com.college.growth.common.profile.mapper.ArcProfileMapper;
+import com.college.growth.common.profile.service.ProfileMaterializeService;
 import com.college.growth.common.result.ResultCode;
 import com.college.growth.common.security.IdCardCrypto;
 import com.college.growth.common.student.entity.StuStudent;
@@ -44,9 +47,14 @@ import java.util.Map;
 import java.util.Set;
 import java.util.stream.Collectors;
 import org.apache.poi.ss.usermodel.CellStyle;
+import org.apache.poi.ss.usermodel.DataValidation;
+import org.apache.poi.ss.usermodel.DataValidationConstraint;
+import org.apache.poi.ss.usermodel.DataValidationHelper;
 import org.apache.poi.ss.usermodel.Font;
+import org.apache.poi.ss.usermodel.Name;
 import org.apache.poi.ss.usermodel.Row;
 import org.apache.poi.ss.usermodel.Sheet;
+import org.apache.poi.ss.util.CellRangeAddressList;
 import org.apache.poi.xssf.usermodel.XSSFWorkbook;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
@@ -67,6 +75,11 @@ public class StudentImportServiceImpl implements StudentImportService {
     private static final Logger log = LoggerFactory.getLogger(StudentImportServiceImpl.class);
 
     private static final String TASK_STUDENT = "STUDENT";
+
+    /** 存放可选班级编码的隐藏 sheet 与对应的命名区域（供数据验证引用）。 */
+    private static final String CLASS_SHEET = "班级清单";
+
+    private static final String CLASS_RANGE = "IMPORT_CLASS_CODES";
 
     private static final String STATUS_SUCCESS = "SUCCESS";
 
@@ -90,6 +103,10 @@ public class StudentImportServiceImpl implements StudentImportService {
 
     private final AuditLogService auditLogService;
 
+    private final FieldDefService fieldDefService;
+
+    private final ProfileMaterializeService profileMaterializeService;
+
     private final ObjectMapper objectMapper;
 
     private final TransactionTemplate transactionTemplate;
@@ -98,6 +115,8 @@ public class StudentImportServiceImpl implements StudentImportService {
                                     SysUserMapper userMapper, OrgClassMapper classMapper,
                                     ArcProfileMapper profileMapper, SysImportTaskMapper taskMapper,
                                     PasswordHasher passwordHasher, AuditLogService auditLogService,
+                                    FieldDefService fieldDefService,
+                                    ProfileMaterializeService profileMaterializeService,
                                     ObjectMapper objectMapper, PlatformTransactionManager transactionManager) {
         this.parser = parser;
         this.studentMapper = studentMapper;
@@ -107,6 +126,8 @@ public class StudentImportServiceImpl implements StudentImportService {
         this.taskMapper = taskMapper;
         this.passwordHasher = passwordHasher;
         this.auditLogService = auditLogService;
+        this.fieldDefService = fieldDefService;
+        this.profileMaterializeService = profileMaterializeService;
         this.objectMapper = objectMapper;
         this.transactionTemplate = new TransactionTemplate(transactionManager);
     }
@@ -126,16 +147,30 @@ public class StudentImportServiceImpl implements StudentImportService {
                 cell.setCellStyle(headerStyle);
                 sheet.setColumnWidth(i, 18 * 256);
             }
+            // 班级编码列做成下拉：选项来自当前登录者可导入的班级，避免手填错码。
+            // 用隐藏 sheet + 命名区域而不是内联列表，因为 Excel 内联公式长度上限 255 字符。
+            List<OrgClass> classes = importableClasses();
+            int classColumn = StudentImportParser.HEADERS.indexOf("班级编码");
+            if (!classes.isEmpty() && classColumn >= 0) {
+                installClassDropDown(workbook, sheet, classes, classColumn);
+            }
             Sheet tips = workbook.createSheet("填写说明");
-            String[] lines = {
+            List<String> lines = new ArrayList<>(List.of(
                     "1. 仅支持 .xlsx；表头列名与顺序不可调整。",
                     "2. 学号为 8-12 位数字；身份证号 18 位且校验位正确。",
-                    "3. 班级编码必须是系统中已启用的班级；辅导员只能导入本班。",
+                    "3. 班级编码是下拉选择，只能选当前账号可导入的班级；不要手工输入。",
                     "4. 初始密码为身份证号后六位，首次登录后请及时修改。",
-                    "5. 合法行入库，非法行进入回执；同一文件内学号/身份证号不可重复。"
-            };
-            for (int i = 0; i < lines.length; i++) {
-                tips.createRow(i).createCell(0).setCellValue(lines[i]);
+                    "5. 合法行入库，非法行进入回执；同一文件内学号/身份证号不可重复。"));
+            if (classes.isEmpty()) {
+                lines.add("6. 当前账号没有可导入的班级，请先在班级台账中绑定或启用班级后再下载模板。");
+            } else {
+                lines.add("6. 本模板可选班级：" + classes.stream()
+                        .map(item -> item.getClassCode() + "（" + nullSafe(item.getClassName()) + "）")
+                        .limit(50)
+                        .collect(Collectors.joining("、")));
+            }
+            for (int i = 0; i < lines.size(); i++) {
+                tips.createRow(i).createCell(0).setCellValue(lines.get(i));
             }
             tips.setColumnWidth(0, 100 * 256);
             workbook.write(out);
@@ -143,6 +178,48 @@ public class StudentImportServiceImpl implements StudentImportService {
         } catch (Exception ex) {
             throw new BusinessException(ResultCode.IMPORT_TEMPLATE_INVALID, "模板生成失败");
         }
+    }
+
+    /** 当前账号可导入的班级：系统管理员为全部启用班级，辅导员仅本班。 */
+    private List<OrgClass> importableClasses() {
+        CurrentUser user = UserContext.get();
+        if (user == null) {
+            return List.of();
+        }
+        var query = Wrappers.<OrgClass>lambdaQuery()
+                .eq(OrgClass::getStatus, 1)
+                .orderByAsc(OrgClass::getClassCode);
+        if (!user.canManageSystem() && user.role() == UserRoleEnum.COU) {
+            query.eq(OrgClass::getCounselorUserId, user.userId());
+        }
+        return classMapper.selectList(query);
+    }
+
+    /** 把班级编码写入隐藏 sheet，并以命名区域挂到「班级编码」列 2..2001 行的下拉上。 */
+    private void installClassDropDown(XSSFWorkbook workbook, Sheet sheet, List<OrgClass> classes,
+                                      int classColumn) {
+        Sheet classSheet = workbook.createSheet(CLASS_SHEET);
+        for (int i = 0; i < classes.size(); i++) {
+            Row row = classSheet.createRow(i);
+            row.createCell(0).setCellValue(classes.get(i).getClassCode());
+            row.createCell(1).setCellValue(nullSafe(classes.get(i).getClassName()));
+        }
+        Name range = workbook.createName();
+        range.setNameName(CLASS_RANGE);
+        range.setRefersToFormula("'" + CLASS_SHEET + "'!$A$1:$A$" + classes.size());
+        workbook.setSheetHidden(workbook.getSheetIndex(classSheet), true);
+
+        DataValidationHelper helper = sheet.getDataValidationHelper();
+        DataValidationConstraint constraint = helper.createFormulaListConstraint(CLASS_RANGE);
+        CellRangeAddressList addresses = new CellRangeAddressList(1,
+                StudentImportParser.MAX_ROWS, classColumn, classColumn);
+        DataValidation validation = helper.createValidation(constraint, addresses);
+        validation.setShowErrorBox(true);
+        validation.setErrorStyle(DataValidation.ErrorStyle.STOP);
+        validation.createErrorBox("班级编码", "请从下拉列表中选择你负责的班级编码");
+        validation.setShowPromptBox(true);
+        validation.createPromptBox("班级编码", "下拉列表来自当前账号可导入的班级");
+        sheet.addValidationData(validation);
     }
 
     @Override
@@ -167,6 +244,8 @@ public class StudentImportServiceImpl implements StudentImportService {
         ParseResult parsed = parser.parse(file);
         List<RowCheck> checks = validate(parsed.getRows());
         List<ImportRowVO> failures = new ArrayList<>();
+        // 字段定义是静态配置：整份文件复用一份缓存，避免每行每人重复查 6 次。
+        Map<String, List<ArcFieldDef>> defsBySection = new HashMap<>();
         int success = 0;
         for (RowCheck check : checks) {
             if (!check.errors.isEmpty()) {
@@ -174,13 +253,18 @@ public class StudentImportServiceImpl implements StudentImportService {
                 continue;
             }
             try {
-                transactionTemplate.executeWithoutResult(status -> insertRow(check.row));
+                transactionTemplate.executeWithoutResult(status ->
+                        insertRow(check.row, defsBySection));
                 success++;
             } catch (Exception ex) {
-                check.errors.add("入库失败：" + rootMessage(ex));
+                // 物化失败自带可辨识前缀，不能再被 rootMessage 拆成最底层原因；
+                // 否则回执里只剩 SQL 报错，会被误判成学号/身份证重复。
+                String reason = ex instanceof MaterializeFailure failure
+                        ? failure.getMessage() : rootMessage(ex);
+                check.errors.add("入库失败：" + reason);
                 failures.add(toVO(check));
                 log.warn("导入行失败 row={} studentNo={} reason={}",
-                        check.row.getRowNo(), check.row.getStudentNo(), rootMessage(ex));
+                        check.row.getRowNo(), check.row.getStudentNo(), reason);
             }
         }
         int failed = checks.size() - success;
@@ -393,7 +477,7 @@ public class StudentImportServiceImpl implements StudentImportService {
         return Character.toUpperCase(idCard.charAt(17)) == expected;
     }
 
-    private void insertRow(StudentRow row) {
+    private void insertRow(StudentRow row, Map<String, List<ArcFieldDef>> defsBySection) {
         long studentId = IdWorker.getId();
         StuStudent student = new StuStudent();
         student.setId(studentId);
@@ -422,6 +506,7 @@ public class StudentImportServiceImpl implements StudentImportService {
         user.setTempGrant(0);
         userMapper.insert(user);
 
+        int materialized = 0;
         for (SectionCodeEnum section : SectionCodeEnum.values()) {
             ArcProfile profile = new ArcProfile();
             profile.setStudentId(studentId);
@@ -434,10 +519,21 @@ public class StudentImportServiceImpl implements StudentImportService {
             profile.setWithdrawCount(0);
             profile.setVersion(0);
             profileMapper.insert(profile);
+            // 建壳之后立刻把主数据里的 SIS 字段物化进来，否则学生首次打开基本信息是空白，
+            // 完成度恒为 0、提交被「请退回补填」拦下。物化与建档在同一事务内，失败整行回滚。
+            try {
+                materialized += profileMaterializeService.materialize(profile,
+                        defsBySection.computeIfAbsent(section.name(), fieldDefService::listActive));
+            } catch (RuntimeException ex) {
+                // 回执里必须能分清「主数据/完成度写不进去」和「学号重复」：
+                // 都只显示最底层原因时，排查会被误导成数据重复。
+                throw new MaterializeFailure("基础字段物化失败：" + rootMessage(ex), ex);
+            }
         }
         auditLogService.record(AuditLogService.BIZ_IMPORT, AuditLogService.TARGET_STUDENT,
                 studentId, studentId, null, null, AuditLogService.ACTION_IMPORT,
-                "导入学生：" + row.getStudentNo() + "（" + row.getName() + "）");
+                "导入学生：" + row.getStudentNo() + "（" + row.getName() + "）"
+                        + (materialized > 0 ? "，物化基础字段 " + materialized + " 项" : ""));
     }
 
     /** 导入学生默认建档学年：当前学年（与批量建档口径一致）。 */
@@ -478,6 +574,19 @@ public class StudentImportServiceImpl implements StudentImportService {
 
     private String nullSafe(String value) {
         return value == null ? "" : value;
+    }
+
+    /**
+     * 物化失败标记。
+     *
+     * <p>只有它会被原样拼进回执：message 里已带「基础字段物化失败：」前缀，
+     * 若继续走 {@link #rootMessage} 拆到最底层，前缀和语义都会丢失。</p>
+     */
+    private static class MaterializeFailure extends RuntimeException {
+
+        MaterializeFailure(String message, Throwable cause) {
+            super(message, cause);
+        }
     }
 
     /** 行 + 错误。 */

@@ -12,6 +12,7 @@ import type {
   EnrollStudentResult,
   FieldMeta,
   FieldPermission,
+  IdValue,
   MentorNoteVO,
   MentorSectionVO,
   PermissionMatrix,
@@ -1630,6 +1631,16 @@ export interface TaskQuery {
   pageSize?: number
 }
 
+/**
+ * mock 数据的索引一律是数字 ID。
+ *
+ * <p>接口类型为了兼容雪花 ID 放宽成 string | number，这里统一收敛回数字：
+ * mock 数据都是小整数，转换不会丢精度。</p>
+ */
+function mockStudentId(studentId: IdValue): number {
+  return typeof studentId === 'number' ? studentId : Number(studentId)
+}
+
 function classOfStudent(studentId: number, year: string): string {
   const basic = store.get(keyOf('basic', studentId, year))
   const fromField = basic?.fields.classId
@@ -1666,18 +1677,18 @@ export function listTasks(
     if (query.academicYear && section.academicYear !== query.academicYear) {
       continue
     }
-    const classId = classOfStudent(section.studentId, section.academicYear)
+    const classId = classOfStudent(mockStudentId(section.studentId), section.academicYear)
     if (role === 'COU' && CLASS_COUNSELOR[classId] !== userId) {
       continue
     }
     if (query.classId && classId !== query.classId) {
       continue
     }
-    const basic = store.get(keyOf('basic', section.studentId, section.academicYear))
+    const basic = store.get(keyOf('basic', mockStudentId(section.studentId), section.academicYear))
     rows.push({
       profileId: undefined,
       studentId: section.studentId,
-      studentName: String(basic?.fields.name ?? STUDENTS[section.studentId]?.name ?? ''),
+      studentName: String(basic?.fields.name ?? STUDENTS[mockStudentId(section.studentId)]?.name ?? ''),
       classId,
       className: CLASS_NAMES[classId],
       sectionCode: section.sectionCode,
@@ -1898,7 +1909,7 @@ export function refreshCompletion(
   const studentIds = new Set<number>()
   for (const section of store.values()) {
     if (section.academicYear === academicYear) {
-      studentIds.add(section.studentId)
+      studentIds.add(mockStudentId(section.studentId))
     }
   }
   let completedStudents = 0
@@ -1977,7 +1988,7 @@ export function dashboardOverview(
     if (section.academicYear !== academicYear) {
       continue
     }
-    const classId = classOfStudent(section.studentId, academicYear)
+    const classId = classOfStudent(mockStudentId(section.studentId), academicYear)
     if (role === 'COU' && CLASS_COUNSELOR[classId] !== userId) {
       continue
     }
@@ -2005,7 +2016,7 @@ export function dashboardOverview(
       reviewedProfiles: 0,
       reviewSeconds: 0,
     }
-    bucket.students.add(section.studentId)
+    bucket.students.add(mockStudentId(section.studentId))
     if (section.status === 'SUBMITTED') bucket.pendingReview += 1
     if (section.status === 'RETURNED') bucket.returnedProfiles += 1
     if (section.status === 'DRAFT') bucket.draftProfiles += 1
@@ -2017,9 +2028,9 @@ export function dashboardOverview(
     }
     buckets.set(classId, bucket)
 
-    const list = sectionsByStudent.get(section.studentId) ?? []
+    const list = sectionsByStudent.get(mockStudentId(section.studentId)) ?? []
     list.push(section)
-    sectionsByStudent.set(section.studentId, list)
+    sectionsByStudent.set(mockStudentId(section.studentId), list)
   }
 
   // 六板块全部完成的学生

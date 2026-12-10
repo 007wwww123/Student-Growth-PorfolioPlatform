@@ -4,7 +4,7 @@ import { archiveBatch, fetchArchiveCandidates } from '@/api/archive'
 import { applyUnfreeze } from '@/api/unfreeze'
 import PageHeader from '@/components/PageHeader.vue'
 import { isApiError, type ApiError } from '@/api/http'
-import type { ArchiveCandidate, ArchiveResult } from '@/api/types'
+import type { ArchiveCandidate, ArchiveResult, IdValue } from '@/api/types'
 import { DEMO_ACADEMIC_YEAR, currentAcademicYear } from '@/sectionMeta'
 
 /**
@@ -19,10 +19,10 @@ import { DEMO_ACADEMIC_YEAR, currentAcademicYear } from '@/sectionMeta'
  */
 const YEARS = Array.from(new Set([DEMO_ACADEMIC_YEAR, currentAcademicYear()]))
 
-const academicYear = ref(DEMO_ACADEMIC_YEAR)
+const academicYear = ref(currentAcademicYear())
 const classCode = ref('')
 const candidates = ref<ArchiveCandidate[]>([])
-const selected = ref<number[]>([])
+const selected = ref<IdValue[]>([])
 const loading = ref(false)
 const submitting = ref(false)
 const error = ref<ApiError | null>(null)

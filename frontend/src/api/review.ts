@@ -1,5 +1,5 @@
 import { request } from './http'
-import type { PageResult, ReviewDecision, ReviewTask, SectionCode } from './types'
+import type { IdValue, PageResult, ReviewDecision, ReviewTask, SectionCode } from './types'
 
 /**
  * 审核接口封装。
@@ -51,7 +51,7 @@ export function fetchReviewTasks(query: ReviewTaskQuery = {}): Promise<PageResul
  */
 export function approveSection(
   code: SectionCode,
-  studentId: number,
+  studentId: IdValue,
   decision: ReviewDecision = {},
 ): Promise<void> {
   return request<void>({
@@ -64,7 +64,7 @@ export function approveSection(
 /** 审核退回：理由必填且不少于 10 字，学生可见。 */
 export function rejectSection(
   code: SectionCode,
-  studentId: number,
+  studentId: IdValue,
   decision: ReviewDecision,
 ): Promise<void> {
   return request<void>({

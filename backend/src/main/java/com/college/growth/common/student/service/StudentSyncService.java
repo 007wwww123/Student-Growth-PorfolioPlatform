@@ -12,6 +12,7 @@ import com.college.growth.common.profile.service.ProfileItemService;
 import com.college.growth.common.security.IdCardCrypto;
 import com.college.growth.common.student.entity.StuStudent;
 import com.college.growth.common.util.TextUtils;
+import java.util.ArrayList;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
@@ -48,8 +49,13 @@ public class StudentSyncService {
     /** 系统同步的操作人标识：0 表示非人工操作，日志里据此与真实用户区分。 */
     private static final long SYSTEM_OPERATOR_ID = 0L;
 
-    /** 允许同步的来源：只有 SIS 字段由主数据维护。 */
-    private static final String SOURCE_SIS = "SIS";
+    /**
+     * 允许同步的来源：只有 SIS 字段由主数据维护。
+     *
+     * <p>对外开放是给 {@code ProfileMaterializeService} 判断「本板块是否有可物化字段」用的：
+     * 没有 SIS 字段的板块应当零查询早退，而不是逐条进 {@link #apply} 再被跳过。</p>
+     */
+    public static final String SOURCE_SIS = "SIS";
 
     /** 待确认区状态：主数据同步的值不需要学生二次确认，直接落 NONE。 */
     private static final String CONFIRM_NONE = "NONE";
@@ -121,6 +127,9 @@ public class StudentSyncService {
             return 0;
         }
         int written = 0;
+        // 变更日志先攒起来，循环结束后一次批量插入：一次同步补 7 个字段时，
+        // 逐条 insert 会把语句数放大 7 倍，批量建档 500 人时差距更明显。
+        List<ChangeLogService.FieldChange> changes = new ArrayList<>();
         for (ArcFieldDef def : defs) {
             if (!SOURCE_SIS.equalsIgnoreCase(def.getSource()) || TextUtils.isBlank(def.getSourceField())) {
                 continue;
@@ -143,10 +152,12 @@ public class StudentSyncService {
             if (force && FieldValueCodec.same(def, current, incoming)) {
                 continue;
             }
-            if (write(profile, def, item, items, incoming)) {
+            if (write(profile, def, item, items, changes, incoming)) {
                 written++;
             }
         }
+        // 与字段写入同事务：日志写失败必须让整批回滚，不能出现「值改了、日志没写」。
+        changeLogService.recordImports(profile, changes);
         if (written > 0) {
             log.info("学生 {} 板块 {} 同步主数据 {} 个字段（force={}）",
                     profile.getStudentId(), profile.getSectionCode(), written, force);
@@ -155,7 +166,8 @@ public class StudentSyncService {
     }
 
     private boolean write(ArcProfile profile, ArcFieldDef def, ArcProfileItem item,
-                          Map<String, ArcProfileItem> items, String incoming) {
+                          Map<String, ArcProfileItem> items,
+                          List<ChangeLogService.FieldChange> changes, String incoming) {
         Object oldValue = FieldValueCodec.read(def, item);
         boolean newItem = item == null;
         if (newItem) {
@@ -170,8 +182,8 @@ public class StudentSyncService {
         itemService.save(item);
         items.put(def.getFieldCode(), item);
 
-        changeLogService.recordImport(profile, def.getFieldCode(),
-                describe(def, oldValue), describe(def, incoming));
+        changes.add(new ChangeLogService.FieldChange(def.getFieldCode(),
+                describe(def, oldValue), describe(def, incoming)));
         return true;
     }
 

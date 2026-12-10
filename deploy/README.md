@@ -35,6 +35,7 @@
 ├── .env                      # 600 权限，含三个密钥
 ├── bootstrap.sh
 ├── backup.sh
+├── backfill-basic-fields.sh  # 存量档案补齐学籍字段（一次性/可重复）
 ├── backend/
 │   ├── Dockerfile            # 精简运行镜像
 │   └── app.jar               # 本地 mvn package 产物
@@ -209,6 +210,19 @@ docker compose start backend
 | 应用日志级别 | `.env` 加 `LOG_LEVEL_APP=debug` 后 `docker compose up -d backend` | 排查时，用完改回 |
 
 容量红线：系统盘 >80%（56 GB）时加数据盘或清理备份；MySQL 单表过大先看 `audit_log`、`change_log` 这类流水表。
+
+### 9.1 存量档案回填（一次性，可重复执行）
+
+上线「导入/建档自动物化学籍字段」之前的档案可能只有壳、没有值：学生首次打开基本信息是空白、完成度恒为 0。用下面的脚本补一次，幂等（只补空缺、不覆盖已有值），已归档档案自动跳过：
+
+```bash
+# 在服务器 /opt/growth 下执行；密码走环境变量，不进 shell 历史
+ADMIN_USER=admin ADMIN_PASSWORD='***' ./backfill-basic-fields.sh
+# 只想补基本信息板块（默认就是 BASIC）
+SECTION=ALL ADMIN_USER=admin ADMIN_PASSWORD='***' ./backfill-basic-fields.sh
+```
+
+返回体里重点看 `updatedProfiles`、`writtenFields`、`failedProfiles`；失败样本会带上 profileId 与原因，失败档案已整条回滚，修完原因后可重跑。每次执行都会写一条 `sys_audit_log`（业务类型 COMPLETION，动作 SYNC）。
 
 ---
 

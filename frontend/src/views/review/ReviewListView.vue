@@ -30,7 +30,7 @@ const YEARS = Array.from(new Set([DEMO_ACADEMIC_YEAR, currentAcademicYear()]))
 const filters = ref<{ sectionCode: '' | SectionCode; status: string; academicYear: string }>({
   sectionCode: '',
   status: 'SUBMITTED',
-  academicYear: DEMO_ACADEMIC_YEAR,
+  academicYear: currentAcademicYear(),
 })
 
 const page = ref<PageResult<ReviewTask> | null>(null)

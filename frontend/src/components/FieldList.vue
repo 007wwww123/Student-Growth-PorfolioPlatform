@@ -10,6 +10,7 @@
 import { ref } from 'vue'
 import type { RenderField } from '@/fieldMeta'
 import { downloadFile, uploadFile } from '@/api/files'
+import type { IdValue } from '@/api/types'
 
 const props = withDefaults(
   defineProps<{
@@ -23,8 +24,8 @@ const props = withDefaults(
     revealable?: boolean
     /** 强制只读，用于审核页，避免依赖每个字段的 editable 位 */
     readonly?: boolean
-    /** 附件上传归属学生；为空时只显示已上传文件 */
-    studentId?: number
+    /** 附件上传归属学生；为空时只显示已上传文件。雪花 ID 可能是字符串。 */
+    studentId?: IdValue
   }>(),
   { errors: () => ({}), revealed: () => ({}), revealable: false, readonly: false },
 )
@@ -47,9 +48,15 @@ async function onFile(field: RenderField, event: Event): Promise<void> {
   }
 }
 
-function fileIdOf(field: RenderField): number | null {
-  const value = Number(props.form[field.key])
-  return Number.isFinite(value) && value > 0 ? value : null
+/**
+ * 已有附件的 ID。
+ *
+ * <p>不能走 {@code Number()}：附件 ID 同样是雪花 ID，转成数字会丢低位，下载到别人的文件
+ * 或直接 404。表单里存的就是后端返回的字符串，这里原样取出并用字符串判断是否为空。</p>
+ */
+function fileIdOf(field: RenderField): IdValue | null {
+  const value = String(props.form[field.key] ?? '').trim()
+  return value === '' || value === '0' ? null : value
 }
 
 async function onDownload(field: RenderField): Promise<void> {

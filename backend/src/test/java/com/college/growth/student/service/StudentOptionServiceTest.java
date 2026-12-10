@@ -4,9 +4,14 @@ import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.ArgumentMatchers.eq;
+import static org.mockito.Mockito.doThrow;
 import static org.mockito.Mockito.lenient;
+import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
+import com.baomidou.mybatisplus.core.MybatisConfiguration;
+import com.baomidou.mybatisplus.core.metadata.TableInfoHelper;
 import com.college.growth.common.context.CurrentUser;
 import com.college.growth.common.context.UserContext;
 import com.college.growth.common.enums.UserRoleEnum;
@@ -17,12 +22,18 @@ import com.college.growth.common.org.entity.OrgMajor;
 import com.college.growth.common.org.mapper.OrgClassMapper;
 import com.college.growth.common.org.mapper.OrgCollegeMapper;
 import com.college.growth.common.org.mapper.OrgMajorMapper;
+import com.college.growth.common.org.service.StudentClassService;
+import com.college.growth.common.profile.mapper.ArcProfileMapper;
 import com.college.growth.common.result.ResultCode;
 import com.college.growth.common.student.entity.StuStudent;
 import com.college.growth.common.student.mapper.StuStudentMapper;
+import com.college.growth.common.util.AcademicYearUtils;
 import com.college.growth.student.service.impl.StudentOptionServiceImpl;
 import com.college.growth.student.vo.StudentOptionVO;
+import com.college.growth.common.profile.entity.ArcProfile;
+import java.util.Arrays;
 import java.util.List;
+import org.apache.ibatis.builder.MapperBuilderAssistant;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
@@ -41,6 +52,13 @@ import org.mockito.junit.jupiter.MockitoExtension;
 @ExtendWith(MockitoExtension.class)
 class StudentOptionServiceTest {
 
+    static {
+        // 学年查询用了 LambdaQueryWrapper.select(ArcProfile::getAcademicYear)：
+        // 纯单测没有 MyBatis 启动流程，需先登记实体的列缓存，否则解析列名时报错。
+        TableInfoHelper.initTableInfo(
+                new MapperBuilderAssistant(new MybatisConfiguration(), ""), ArcProfile.class);
+    }
+
     private static final long COUNSELOR_ID = 9001L;
 
     @Mock
@@ -55,12 +73,18 @@ class StudentOptionServiceTest {
     @Mock
     private OrgMajorMapper orgMajorMapper;
 
+    @Mock
+    private StudentClassService studentClassService;
+
+    @Mock
+    private ArcProfileMapper profileMapper;
+
     private StudentOptionServiceImpl service;
 
     @BeforeEach
     void setUp() {
         service = new StudentOptionServiceImpl(studentMapper, orgClassMapper,
-                orgCollegeMapper, orgMajorMapper);
+                orgCollegeMapper, orgMajorMapper, studentClassService, profileMapper);
         lenient().when(orgClassMapper.selectOne(any())).thenReturn(null);
     }
 
@@ -206,6 +230,54 @@ class StudentOptionServiceTest {
         assertEquals("ZJGCS", options.get(0).getCollegeCode());
         assertEquals(2024, options.get(0).getGradeYear());
         assertEquals("电子信息工程", options.get(1).getMajorName());
+    }
+
+    @Test
+    @DisplayName("学年清单：按学生返回倒序学年，并沿用板块详情的数据范围判定")
+    void academicYearsOfStudent() {
+        UserContext.set(new CurrentUser(COUNSELOR_ID, UserRoleEnum.COU, false));
+        when(profileMapper.selectObjs(any()))
+                .thenReturn(List.of("2026-2027-1", "2025-2026-1"));
+
+        List<String> years = service.listAcademicYears(2131022335863885825L);
+
+        assertEquals(List.of("2026-2027-1", "2025-2026-1"), years);
+        verify(studentClassService).requireStudentScope(
+                eq(2131022335863885825L), eq(AcademicYearUtils.current()), any());
+    }
+
+    @Test
+    @DisplayName("学年清单：空串与 null 被丢弃，不产生空学年请求")
+    void academicYearsSkipBlank() {
+        UserContext.set(new CurrentUser(COUNSELOR_ID, UserRoleEnum.COU, false));
+        when(profileMapper.selectObjs(any()))
+                .thenReturn(Arrays.asList("2026-2027-1", " ", null));
+
+        assertEquals(List.of("2026-2027-1"), service.listAcademicYears(1001L));
+    }
+
+    @Test
+    @DisplayName("学年清单：无权看该学生时把 EC-40302 原样抛给前端，不返回学年")
+    void academicYearsDeniedPropagates() {
+        UserContext.set(new CurrentUser(COUNSELOR_ID, UserRoleEnum.COU, false));
+        doThrow(new BusinessException(ResultCode.DATA_SCOPE_DENIED, "无权访问该学生的档案"))
+                .when(studentClassService).requireStudentScope(any(), any(), any());
+
+        BusinessException ex = assertThrows(BusinessException.class,
+                () -> service.listAcademicYears(2131022335863885825L));
+
+        assertEquals(ResultCode.DATA_SCOPE_DENIED, ex.getResultCode());
+    }
+
+    @Test
+    @DisplayName("学年清单：无临时授权的管理员不返回任何学年")
+    void academicYearsAdminWithoutGrantDenied() {
+        UserContext.set(new CurrentUser(9004L, UserRoleEnum.ADMIN, false));
+
+        BusinessException ex = assertThrows(BusinessException.class,
+                () -> service.listAcademicYears(1001L));
+
+        assertEquals(ResultCode.DATA_SCOPE_DENIED, ex.getResultCode());
     }
 
     private OrgClass orgClass(String code, String name, Long counselorId) {

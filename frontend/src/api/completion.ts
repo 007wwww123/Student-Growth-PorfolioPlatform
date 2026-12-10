@@ -1,5 +1,5 @@
 import { request } from './http'
-import type { CompletionRefreshResult, CompletionStatus } from './types'
+import type { CompletionRefreshResult, CompletionStatus, IdValue } from './types'
 
 /**
  * 完成标记接口。
@@ -10,7 +10,7 @@ import type { CompletionRefreshResult, CompletionStatus } from './types'
 
 /** 读取某学生某学年的完成标记与逐板块状态；学年为空取当前学年。 */
 export function fetchCompletionStatus(
-  studentId: number,
+  studentId: IdValue,
   academicYear?: string,
 ): Promise<CompletionStatus> {
   const params: Record<string, string> = {}
@@ -32,14 +32,14 @@ export function fetchCompletionStatus(
  */
 export function refreshCompletion(
   academicYear?: string,
-  studentId?: number,
+  studentId?: IdValue,
 ): Promise<CompletionRefreshResult> {
-  const params: Record<string, string | number> = {}
+  const params: Record<string, string> = {}
   if (academicYear) {
     params.academicYear = academicYear
   }
   if (studentId) {
-    params.studentId = studentId
+    params.studentId = String(studentId)
   }
   return request<CompletionRefreshResult>({
     url: '/completion/refresh',

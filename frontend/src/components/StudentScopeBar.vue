@@ -2,7 +2,7 @@
 import { computed, onMounted, ref, watch } from 'vue'
 import { isApiError, type ApiError } from '@/api/http'
 import { fetchStudentOptions } from '@/api/students'
-import type { StudentOption } from '@/api/types'
+import type { IdValue, StudentOption } from '@/api/types'
 import { getUser } from '@/auth/session'
 import { useStudentScope, type ScopedStudent } from '@/auth/studentScope'
 
@@ -26,8 +26,13 @@ const loading = ref(false)
 const error = ref<ApiError | null>(null)
 /** 姓名/学号筛选：清单一次取回后在前端过滤，避免每敲一个字就打一次接口。 */
 const keyword = ref('')
-/** 下拉的受控值；真正的状态在 scoped student 里，这里只是回显。 */
-const pickedId = ref<number>(selected.value?.studentId ?? 0)
+/**
+ * 下拉的受控值；真正的状态在 scoped student 里，这里只是回显。
+ *
+ * <p>原生 select 的 value 一律是字符串，而雪花 ID 在接口里也可能是字符串；
+ * 统一按字符串存、按字符串比较，避免 19 位 ID 被隐式 Number() 截断后选错人。</p>
+ */
+const pickedId = ref<string>(selected.value?.studentId != null ? String(selected.value.studentId) : '')
 
 const filtered = computed(() => {
   const kw = keyword.value.trim()
@@ -76,12 +81,12 @@ function toScoped(item: StudentOption): ScopedStudent {
 }
 
 function onPick(): void {
-  const picked = options.value.find((item) => item.studentId === pickedId.value)
+  const picked = options.value.find((item) => String(item.studentId) === pickedId.value)
   select(picked ? toScoped(picked) : null)
 }
 
 function onClear(): void {
-  pickedId.value = 0
+  pickedId.value = ''
   clear()
 }
 
@@ -91,7 +96,7 @@ async function load(): Promise<void> {
   try {
     options.value = await fetchStudentOptions()
     const current = selected.value
-    if (current && !options.value.some((item) => item.studentId === current.studentId)) {
+    if (current && !options.value.some((item) => String(item.studentId) === String(current.studentId))) {
       // 选择不在清单里：说明已不在数据范围（转班/毕业/授权收回），不能继续看
       onClear()
     }
@@ -108,8 +113,8 @@ onMounted(load)
 /** 其他位置（如读存储）改动选择时，让下拉框跟着回显。 */
 watch(
   () => selected.value?.studentId,
-  (id) => {
-    pickedId.value = id ?? 0
+  (id: IdValue | null | undefined) => {
+    pickedId.value = id == null ? '' : String(id)
   },
 )
 </script>
@@ -132,11 +137,11 @@ watch(
         aria-label="选择学生档案"
         @change="onPick"
       >
-        <option :value="0">
+        <option :value="''">
           {{ loading ? '加载中…' : options.length === 0 ? '没有可选学生' : '请选择学生…' }}
         </option>
         <optgroup v-for="group in groups" :key="group.key" :label="group.label">
-          <option v-for="item in group.students" :key="item.studentId" :value="item.studentId">
+          <option v-for="item in group.students" :key="String(item.studentId)" :value="String(item.studentId)">
             {{ item.studentName || '未命名' }}（{{ item.studentNo || item.studentId }}）
           </option>
         </optgroup>

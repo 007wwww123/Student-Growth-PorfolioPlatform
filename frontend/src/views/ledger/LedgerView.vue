@@ -40,7 +40,7 @@ const STATUS_TABS: Array<{ value: LedgerStatus; label: string }> = [
   { value: 'UNARCHIVED', label: '未建档' },
 ]
 
-const academicYear = ref(DEMO_ACADEMIC_YEAR)
+const academicYear = ref(currentAcademicYear())
 const classCode = ref('')
 const status = ref<LedgerStatus>('ALL')
 const keyword = ref('')

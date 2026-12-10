@@ -17,6 +17,7 @@ import com.college.growth.common.context.CurrentUser;
 import com.college.growth.common.context.UserContext;
 import com.college.growth.common.enums.UserRoleEnum;
 import com.college.growth.common.exception.BusinessException;
+import com.college.growth.common.field.service.FieldDefService;
 import com.college.growth.common.log.entity.SysAuditLog;
 import com.college.growth.common.log.mapper.SysAuditLogMapper;
 import com.college.growth.common.log.service.AuditLogService;
@@ -24,6 +25,7 @@ import com.college.growth.common.org.entity.OrgClass;
 import com.college.growth.common.org.mapper.OrgClassMapper;
 import com.college.growth.common.profile.entity.ArcProfile;
 import com.college.growth.common.profile.mapper.ArcProfileMapper;
+import com.college.growth.common.profile.service.ProfileMaterializeService;
 import com.college.growth.common.result.ResultCode;
 import com.college.growth.common.student.entity.StuStudent;
 import com.college.growth.common.student.mapper.StuStudentMapper;
@@ -73,6 +75,12 @@ class ProfileEnrollServiceTest {
     @Mock
     private SysAuditLogMapper auditLogMapper;
 
+    @Mock
+    private FieldDefService fieldDefService;
+
+    @Mock
+    private ProfileMaterializeService profileMaterializeService;
+
     private ProfileEnrollServiceImpl service;
 
     private final List<ArcProfile> inserted = new ArrayList<>();
@@ -81,11 +89,20 @@ class ProfileEnrollServiceTest {
     void setUp() {
         UserContext.set(new CurrentUser(COUNSELOR_ID, UserRoleEnum.COU, false));
         lenient().when(profileMapper.insert(any(ArcProfile.class))).thenAnswer(invocation -> {
-            inserted.add(invocation.getArgument(0));
+            ArcProfile profile = invocation.getArgument(0);
+            // ArcProfile 是雪花 ID（@TableId ASSIGN_ID），真库在 insert 前就由 MyBatis-Plus 赋值；
+            // mock 里补上，否则物化分支拿不到 profile_id，测不到真实调用路径。
+            if (profile.getId() == null) {
+                profile.setId(9000L + inserted.size());
+            }
+            inserted.add(profile);
             return 1;
         });
+        lenient().when(fieldDefService.listActive(any())).thenReturn(List.of());
+        lenient().when(profileMaterializeService.materialize(any(ArcProfile.class), any()))
+                .thenReturn(0);
         service = new ProfileEnrollServiceImpl(profileMapper, studentMapper, orgClassMapper,
-                new AuditLogService(auditLogMapper));
+                new AuditLogService(auditLogMapper), fieldDefService, profileMaterializeService);
     }
 
     @AfterEach
@@ -170,6 +187,8 @@ class ProfileEnrollServiceTest {
         assertTrue(inserted.stream().allMatch(item -> Boolean.FALSE.equals(item.getCompleted())));
         assertTrue(inserted.stream().allMatch(item -> YEAR.equals(item.getAcademicYear())));
         verify(auditLogMapper, times(1)).insert(any(SysAuditLog.class));
+        // 每建一条档案壳都跟着物化一次，否则建完档学生打开是空白页
+        verify(profileMaterializeService, times(6)).materialize(any(ArcProfile.class), any());
     }
 
     @Test
@@ -207,6 +226,7 @@ class ProfileEnrollServiceTest {
         assertEquals(1, result.getSkippedStudents());
         assertTrue(inserted.isEmpty());
         verify(auditLogMapper, never()).insert(any(SysAuditLog.class));
+        verify(profileMaterializeService, never()).materialize(any(ArcProfile.class), any());
     }
 
     @Test

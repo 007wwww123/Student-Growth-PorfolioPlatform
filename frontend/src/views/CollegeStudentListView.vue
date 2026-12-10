@@ -127,7 +127,9 @@ function openProfile(row: StudentOption): void {
 }
 
 function isCurrent(row: StudentOption): boolean {
-  return selected.value?.studentId === row.studentId
+  // 大 ID 后端序列化为字符串、种子学生仍是数字，直接用 === 会误判，统一按字符串比较。
+  if (selected.value?.studentId == null) return false
+  return String(selected.value.studentId) === String(row.studentId)
 }
 
 onMounted(load)

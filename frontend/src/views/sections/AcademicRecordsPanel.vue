@@ -14,6 +14,7 @@ import { downloadExcel, type ImportResult } from '@/api/import'
 import { isApiError, type ApiError } from '@/api/http'
 import { getUser } from '@/auth/session'
 import { useStudentScope } from '@/auth/studentScope'
+import type { IdValue } from '@/api/types'
 import { semesterRanks } from './semesterRanks'
 import { DEMO_STUDENT_ID } from '@/sectionMeta'
 
@@ -29,7 +30,7 @@ const { isStaff, selected: scopedStudent } = useStudentScope()
  * 当前学生：教师/管理员取板块页顶部的显式选择，未选择时不请求。
  * 学业成果是「某个学生」的子表数据，跟着板块页的学生走，不能回落到演示学生。
  */
-const studentId = computed<number | null>(() =>
+const studentId = computed<IdValue | null>(() =>
   isStaff.value ? scopedStudent.value?.studentId ?? null : user?.studentId ?? DEMO_STUDENT_ID,
 )
 const isStudent = user?.role === 'STU'
@@ -42,7 +43,7 @@ const error = ref<ApiError | null>(null)
 const message = ref('')
 const showCertForm = ref(false)
 const showEventForm = ref(false)
-const verify = ref<{ type: 'cert' | 'event'; id: number; remark: string } | null>(null)
+const verify = ref<{ type: 'cert' | 'event'; id: IdValue; remark: string } | null>(null)
 const rankFile = ref<File | null>(null)
 const certFile = ref<File | null>(null)
 const importing = ref(false)
@@ -89,7 +90,7 @@ async function load(): Promise<void> {
 }
 
 /** 写操作必须有明确的学生；未选择时直接返回，避免请求到错误的档案上。 */
-function requireStudentId(): number | null {
+function requireStudentId(): IdValue | null {
   return studentId.value
 }
 
@@ -147,7 +148,7 @@ async function submitEvent(): Promise<void> {
   }
 }
 
-async function pass(type: 'cert' | 'event', id: number): Promise<void> {
+async function pass(type: 'cert' | 'event', id: IdValue): Promise<void> {
   const targetId = requireStudentId()
   if (targetId == null) return
   try {
@@ -160,7 +161,7 @@ async function pass(type: 'cert' | 'event', id: number): Promise<void> {
   }
 }
 
-function openReject(type: 'cert' | 'event', id: number): void {
+function openReject(type: 'cert' | 'event', id: IdValue): void {
   verify.value = { type, id, remark: '' }
 }
 

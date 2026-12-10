@@ -1,11 +1,11 @@
 import { request } from './http'
-import type { PageResult } from './types'
+import type { IdValue, PageResult } from './types'
 
 /** 变更记录与申诉。 */
 
 export interface ChangeLog {
-  id: number
-  studentId: number
+  id: IdValue
+  studentId: IdValue
   studentName?: string
   sectionCode: string
   sectionName?: string
@@ -16,20 +16,20 @@ export interface ChangeLog {
   newValue?: string
   fromStatus?: string
   toStatus?: string
-  operatorId?: number
+  operatorId?: IdValue
   operatorName?: string
   operatorRole?: string
   source?: string
   reason?: string
   createdAt: string
-  appealId?: number
+  appealId?: IdValue
   appealStatus?: string
 }
 
 export interface Appeal {
-  id: number
-  changeId: number
-  studentId: number
+  id: IdValue
+  changeId: IdValue
+  studentId: IdValue
   studentName?: string
   sectionName?: string
   fieldName?: string
@@ -44,7 +44,7 @@ export interface Appeal {
 }
 
 export interface ChangeQuery {
-  studentId?: number
+  studentId?: IdValue
   sectionCode?: string
   bizType?: string
   from?: string
@@ -57,7 +57,7 @@ export function fetchChanges(query: ChangeQuery): Promise<PageResult<ChangeLog>>
   return request<PageResult<ChangeLog>>({ url: '/changes', method: 'GET', params: query })
 }
 
-export function createAppeal(changeId: number, reason: string): Promise<Appeal> {
+export function createAppeal(changeId: IdValue, reason: string): Promise<Appeal> {
   return request<Appeal>({
     url: `/changes/${changeId}/appeals`,
     method: 'POST',
@@ -73,10 +73,10 @@ export function fetchAppeals(status = '', pageNum = 1, pageSize = 20): Promise<P
   })
 }
 
-export function approveAppeal(id: number, remark: string): Promise<Appeal> {
+export function approveAppeal(id: IdValue, remark: string): Promise<Appeal> {
   return request<Appeal>({ url: `/changes/appeals/${id}/approve`, method: 'POST', data: { remark } })
 }
 
-export function rejectAppeal(id: number, remark: string): Promise<Appeal> {
+export function rejectAppeal(id: IdValue, remark: string): Promise<Appeal> {
   return request<Appeal>({ url: `/changes/appeals/${id}/reject`, method: 'POST', data: { remark } })
 }

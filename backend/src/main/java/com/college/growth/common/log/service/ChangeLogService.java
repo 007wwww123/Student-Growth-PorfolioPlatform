@@ -1,5 +1,6 @@
 package com.college.growth.common.log.service;
 
+import com.baomidou.mybatisplus.core.toolkit.IdWorker;
 import com.baomidou.mybatisplus.core.toolkit.Wrappers;
 import com.college.growth.common.context.CurrentUser;
 import com.college.growth.common.context.UserContext;
@@ -7,6 +8,8 @@ import com.college.growth.common.enums.ProfileStatusEnum;
 import com.college.growth.common.log.entity.ArcChangeLog;
 import com.college.growth.common.log.mapper.ArcChangeLogMapper;
 import com.college.growth.common.profile.entity.ArcProfile;
+import java.util.ArrayList;
+import java.util.List;
 import java.util.Optional;
 import org.springframework.stereotype.Service;
 
@@ -80,10 +83,58 @@ public class ChangeLogService {
                 "学工系统同步", SOURCE_IMPORT, SYSTEM_OPERATOR_ID, ROLE_SYSTEM);
     }
 
+    /**
+     * 一次写多条「外部系统同步」日志（批量插入，单次往返）。
+     *
+     * <p>主数据同步一次会补多个字段，逐条 insert 在大批量建档/导入时会把语句数放大数倍。
+     * 本方法把同一学生、同一板块、同一业务动作产生的字段级日志合成一条 INSERT，
+     * 语义与逐条调用 {@link #recordImport} 完全一致（同一事务、同一操作人、同一来源）。</p>
+     *
+     * @param profile 所属板块实例，不能为空
+     * @param changes 字段级变更，空集合直接返回、不产生 SQL
+     */
+    public void recordImports(ArcProfile profile, List<FieldChange> changes) {
+        if (profile == null || changes == null || changes.isEmpty()) {
+            return;
+        }
+        List<ArcChangeLog> rows = new ArrayList<>(changes.size());
+        for (FieldChange change : changes) {
+            if (change == null) {
+                continue;
+            }
+            rows.add(buildRow(profile, BIZ_FIELD_EDIT, change.fieldCode(), change.oldValue(),
+                    change.newValue(), null, null, "学工系统同步",
+                    SOURCE_IMPORT, SYSTEM_OPERATOR_ID, ROLE_SYSTEM));
+        }
+        if (!rows.isEmpty()) {
+            changeLogMapper.insertBatch(rows);
+        }
+    }
+
+    /**
+     * 一条字段级变更的留痕内容。
+     *
+     * @param fieldCode 字段编码
+     * @param oldValue  变更前值，敏感字段只传脱敏值
+     * @param newValue  变更后值，敏感字段只传脱敏值
+     */
+    public record FieldChange(String fieldCode, String oldValue, String newValue) {
+    }
+
     private void insert(ArcProfile profile, String bizType, String fieldCode, String oldValue,
                         String newValue, String fromStatus, String toStatus, String reason,
                         String source, Long operatorId, String operatorRole) {
+        changeLogMapper.insert(buildRow(profile, bizType, fieldCode, oldValue, newValue,
+                fromStatus, toStatus, reason, source, operatorId, operatorRole));
+    }
+
+    private ArcChangeLog buildRow(ArcProfile profile, String bizType, String fieldCode, String oldValue,
+                                  String newValue, String fromStatus, String toStatus, String reason,
+                                  String source, Long operatorId, String operatorRole) {
         ArcChangeLog changeLog = new ArcChangeLog();
+        // 批量语句不走 MyBatis-Plus 的主键生成器，必须在这里显式赋值；
+        // 单条插入沿用同一个入口，行为不变（雪花 ID 由 IdWorker 统一生成）。
+        changeLog.setId(IdWorker.getId());
         changeLog.setProfileId(profile.getId());
         changeLog.setStudentId(profile.getStudentId());
         changeLog.setSectionCode(profile.getSectionCode());
@@ -97,7 +148,7 @@ public class ChangeLogService {
         changeLog.setOperatorRole(operatorRole);
         changeLog.setSource(source);
         changeLog.setReason(reason);
-        changeLogMapper.insert(changeLog);
+        return changeLog;
     }
 
     /**

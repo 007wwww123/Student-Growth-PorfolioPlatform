@@ -1,4 +1,5 @@
 import http, { request } from './http'
+import type { IdValue } from './types'
 
 /**
  * AI 生成接口。
@@ -35,7 +36,7 @@ export interface AiResumeBasic {
 
 /** AI 生成的简历结果，对应后端 AiResumeVO。 */
 export interface AiResume {
-  studentId: number
+  studentId: IdValue
   academicYear: string
   model: string
   cached: boolean

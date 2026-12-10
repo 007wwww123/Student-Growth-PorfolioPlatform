@@ -2826,6 +2826,7 @@ paths:
       tags: [系统管理]
       operationId: downloadStudentImportTemplate
       summary: 下载学生导入模板（xlsx）
+      description: 按当前登录账号生成：辅导员的「班级编码」下拉仅含本人绑定且启用的班级，系统管理位账号含全部启用班级；下拉为输入引导，预览/执行仍校验班级存在、启用与归属。
       responses:
         '200':
           description: xlsx 文件
