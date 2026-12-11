@@ -10,6 +10,17 @@ export interface ImportRow {
   errors: string[]
 }
 
+/** 一个班级在这份文件里的行数，以及“导入后归谁看”。 */
+export interface ImportClassSummary {
+  classCode: string
+  className?: string
+  counselorName?: string
+  rows: number
+  validRows: number
+  /** false 表示该班不在当前账号的可导入范围内，这些行会被拦下 */
+  inScope: boolean
+}
+
 export interface ImportPreview {
   fileName: string
   headers: string[]
@@ -19,6 +30,14 @@ export interface ImportPreview {
   validRows: number
   invalidRows: number
   rows: ImportRow[]
+  /** 当前账号是否可导入全部班级（仅管理员为 true） */
+  allClasses: boolean
+  /** 范围说明，如“全部启用班级”“本班：RJ2401” */
+  scopeDescription: string
+  classSummary: ImportClassSummary[]
+  /** 全部非法行（不是前 20 行样本） */
+  errors: ImportRow[]
+  errorsTruncated: boolean
 }
 
 export interface ImportResult {
@@ -28,6 +47,8 @@ export interface ImportResult {
   failedRows: number
   status: string
   errors: ImportRow[]
+  /** 本次导入涉及的班级编码，逗号分隔 */
+  classCodes?: string
 }
 
 export interface ImportTask {
@@ -37,6 +58,7 @@ export interface ImportTask {
   successRows: number
   failedRows: number
   status: string
+  classCodes?: string
   operatorId?: number
   createdAt?: string
 }

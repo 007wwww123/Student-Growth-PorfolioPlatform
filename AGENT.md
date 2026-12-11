@@ -26,7 +26,7 @@
 - 实现配置驱动校验时按 arc_field_def.validator 标识匹配规则。状态流转沿用现有五状态模型，状态更新和变更日志在同一事务中提交。
 - 身份证、手机号、压力自评和重大事件按敏感级别在接口层剔除或脱敏，日志禁止记录明文。
 - SIS 字段物化：导入与建档创建档案后，按 `arc_field_def.source = 'SIS'` 把学籍主数据写入 `arc_profile_item`（只补空缺、不覆盖、身份证 `enc:v1:`、派生字段不落库），随后刷新完成度，变更日志同事务批量写入。存量空白档案不会被自动补齐，用 `deploy/backfill-basic-fields.sh` 或 `POST /api/admin/maintenance/profile-materialize/backfill`（仅系统管理位、幂等、跳过归档、逐档案独立事务）回填；脚本 `BASE_URL` 默认 `http://127.0.0.1:8080/api`，需带 `/api`。
-- 学生导入模板按 `UserContext` 动态生成：辅导员仅本人绑定且启用的班级，持系统管理位者含全部启用班级；班级编码用隐藏 sheet「班级清单」+ 命名区域 `IMPORT_CLASS_CODES` 挂 `G2:G2001` 下拉，无班级时不装下拉并在「填写说明」提示。下拉只是输入引导，预览/执行仍校验班级存在、启用与辅导员归属。
+- 学生导入模板按 `UserContext` 动态生成，可导入班级 ⊆ 可查看班级：`ADMIN` 含全部启用班级，辅导员仅本人绑定且启用的班级（持系统管理位 `sys_admin` 同样受限，该系统位不扩大业务数据范围）；其他角色不可导入。班级编码用隐藏 sheet「班级清单」+ 命名区域 `IMPORT_CLASS_CODES` 挂 `G2:G2001` 下拉，无班级时不装下拉并在「填写说明」提示。下拉只是输入引导，预览/执行仍校验班级存在、启用以及在可导入范围内。预览返回 `allClasses/scopeDescription/classSummary` 与全量 `errors`（上限 200），导入任务记 `class_codes`。
 - 数据库迁移放入 backend/src/main/resources/db/migration，沿用连续编号的 V{n}__{描述}.sql。已执行脚本的修正通过新迁移交付（当前已到 V12，下一个是 V13）。
 
 ## 本地运行与验证

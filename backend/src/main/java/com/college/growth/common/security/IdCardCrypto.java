@@ -4,6 +4,7 @@ import java.nio.charset.StandardCharsets;
 import java.security.MessageDigest;
 import java.security.SecureRandom;
 import java.util.Base64;
+import java.util.Locale;
 import javax.crypto.Cipher;
 import javax.crypto.spec.GCMParameterSpec;
 import javax.crypto.spec.SecretKeySpec;
@@ -88,6 +89,19 @@ public final class IdCardCrypto {
             return plainValue;
         }
         return decrypt(cipherValue);
+    }
+
+    /**
+     * 身份证号规范化：去掉所有空白并转大写。
+     *
+     * <p>查重与写入必须共用这一个口径：Excel 里手填的身份证号可能带空格、
+     * 末位校验码可能是小写 x，不规范化会让同一个人算出两个不同的哈希。</p>
+     */
+    public static String normalize(String plain) {
+        if (plain == null) {
+            return null;
+        }
+        return plain.replaceAll("\\s+", "").toUpperCase(Locale.ROOT);
     }
 
     /** SHA-256 十六进制哈希，用于唯一性比对。 */

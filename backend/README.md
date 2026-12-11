@@ -264,7 +264,7 @@ DRAFT（草稿） → SUBMITTED（已提交） → APPROVED（已通过） → L
 | 方法 | 路径 | 说明 |
 |---|---|---|
 | GET | `/admin/import/students/template` | 学生导入模板（按当前账号可导入班级生成，「班级编码」列为下拉选择） |
-| POST | `/admin/import/students/preview` \| `/execute` | 前 20 行预览、部分成功入库 |
+| POST | `/admin/import/students/preview` \| `/execute` | 预览（导入范围、各班行数、全部非法行；样本前 20 行）、部分成功入库，任务记录 class_codes |
 | GET | `/admin/import/tasks` \| `/tasks/{id}/receipt` | 导入任务与错误回执 |
 | GET | `/academic/records/import/ranks/template` 等 | 成绩/证书导入模板、预览、执行、回执 |
 | GET/POST/PUT/DELETE | `/academic/records/{studentId}`、`/certificates`、`/events` | 学业成果维护与认定 |

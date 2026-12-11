@@ -18,6 +18,9 @@ public class ImportResultVO {
     /** SUCCESS / PARTIAL / FAILED */
     private String status;
 
+    /** 本次涉及到的班级编码，逗号分隔；用于任务列表与回查「这批学生进了哪些班」。 */
+    private String classCodes;
+
     /** 前 20 条失败明细。 */
     private List<ImportRowVO> errors;
 }

@@ -11,6 +11,9 @@ public class ImportTaskVO {
 
     private String fileName;
 
+    /** 本次涉及到的班级编码，逗号分隔；历史任务为 null。 */
+    private String classCodes;
+
     private int totalRows;
 
     private int successRows;

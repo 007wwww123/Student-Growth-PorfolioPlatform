@@ -23,6 +23,7 @@ import com.college.growth.common.result.ResultCode;
 import com.college.growth.common.security.IdCardCrypto;
 import com.college.growth.common.student.entity.StuStudent;
 import com.college.growth.common.student.mapper.StuStudentMapper;
+import com.college.growth.common.student.service.StudentIdCardChecker;
 import com.college.growth.common.util.TextUtils;
 import com.college.growth.importer.entity.SysImportTask;
 import com.college.growth.importer.mapper.SysImportTaskMapper;
@@ -30,6 +31,7 @@ import com.college.growth.importer.service.StudentImportParser;
 import com.college.growth.importer.service.StudentImportParser.ParseResult;
 import com.college.growth.importer.service.StudentImportParser.StudentRow;
 import com.college.growth.importer.service.StudentImportService;
+import com.college.growth.importer.vo.ImportClassSummaryVO;
 import com.college.growth.importer.vo.ImportPreviewVO;
 import com.college.growth.importer.vo.ImportResultVO;
 import com.college.growth.importer.vo.ImportRowVO;
@@ -38,11 +40,13 @@ import com.fasterxml.jackson.core.type.TypeReference;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import java.io.ByteArrayOutputStream;
 import java.math.BigDecimal;
+import java.sql.SQLException;
 import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.HashSet;
 import java.util.LinkedHashSet;
 import java.util.List;
+import java.util.Locale;
 import java.util.Map;
 import java.util.Set;
 import java.util.stream.Collectors;
@@ -58,6 +62,8 @@ import org.apache.poi.ss.util.CellRangeAddressList;
 import org.apache.poi.xssf.usermodel.XSSFWorkbook;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
+import org.springframework.dao.DataAccessException;
+import org.springframework.dao.DuplicateKeyException;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.PlatformTransactionManager;
 import org.springframework.transaction.support.TransactionTemplate;
@@ -67,7 +73,11 @@ import org.springframework.web.multipart.MultipartFile;
  * 学生批量导入实现。
  *
  * <p>部分成功策略：合法行入库，非法行进回执；每行一个事务，避免
- * 「学生写进去、账号没建出来」的半行数据。COU 只能导入本班；持系统管理位者可导入全部班级。</p>
+ * 「学生写进去、账号没建出来」的半行数据。</p>
+ *
+ * <p>可导入范围以「可查看范围」为界：辅导员只导本人带班，管理员（role=ADMIN）导全部启用班级。
+ * 系统管理位（sysAdmin）只加系统能力，不扩大业务数据范围，因此它不改变导入范围——
+ * 否则会出现「导入成功、打开却 403」的组合。</p>
  */
 @Service
 public class StudentImportServiceImpl implements StudentImportService {
@@ -87,9 +97,14 @@ public class StudentImportServiceImpl implements StudentImportService {
 
     private static final String STATUS_FAILED = "FAILED";
 
+    /** 预览返回的非法行上限：要能把越界错误看全，又不能把整份文件塞进响应。 */
+    private static final int PREVIEW_ERROR_LIMIT = 200;
+
     private final StudentImportParser parser;
 
     private final StuStudentMapper studentMapper;
+
+    private final StudentIdCardChecker idCardChecker;
 
     private final SysUserMapper userMapper;
 
@@ -112,6 +127,7 @@ public class StudentImportServiceImpl implements StudentImportService {
     private final TransactionTemplate transactionTemplate;
 
     public StudentImportServiceImpl(StudentImportParser parser, StuStudentMapper studentMapper,
+                                    StudentIdCardChecker idCardChecker,
                                     SysUserMapper userMapper, OrgClassMapper classMapper,
                                     ArcProfileMapper profileMapper, SysImportTaskMapper taskMapper,
                                     PasswordHasher passwordHasher, AuditLogService auditLogService,
@@ -120,6 +136,7 @@ public class StudentImportServiceImpl implements StudentImportService {
                                     ObjectMapper objectMapper, PlatformTransactionManager transactionManager) {
         this.parser = parser;
         this.studentMapper = studentMapper;
+        this.idCardChecker = idCardChecker;
         this.userMapper = userMapper;
         this.classMapper = classMapper;
         this.profileMapper = profileMapper;
@@ -159,8 +176,8 @@ public class StudentImportServiceImpl implements StudentImportService {
                     "1. 仅支持 .xlsx；表头列名与顺序不可调整。",
                     "2. 学号为 8-12 位数字；身份证号 18 位且校验位正确。",
                     "3. 班级编码是下拉选择，只能选当前账号可导入的班级；不要手工输入。",
-                    "4. 初始密码为身份证号后六位，首次登录后请及时修改。",
-                    "5. 合法行入库，非法行进入回执；同一文件内学号/身份证号不可重复。"));
+                    "4. 初始密码为身份证号后六位，首次登录必须修改；不改密无法使用其他功能。",
+                    "5. 合法行入库，非法行进入回执；同一文件内学号/身份证号不可重复，已在校学生不能重复导入。"));
             if (classes.isEmpty()) {
                 lines.add("6. 当前账号没有可导入的班级，请先在班级台账中绑定或启用班级后再下载模板。");
             } else {
@@ -180,7 +197,7 @@ public class StudentImportServiceImpl implements StudentImportService {
         }
     }
 
-    /** 当前账号可导入的班级：系统管理员为全部启用班级，辅导员仅本班。 */
+    /** 当前账号可导入的班级：管理员为全部启用班级，其余角色仅本人带班。 */
     private List<OrgClass> importableClasses() {
         CurrentUser user = UserContext.get();
         if (user == null) {
@@ -189,10 +206,33 @@ public class StudentImportServiceImpl implements StudentImportService {
         var query = Wrappers.<OrgClass>lambdaQuery()
                 .eq(OrgClass::getStatus, 1)
                 .orderByAsc(OrgClass::getClassCode);
-        if (!user.canManageSystem() && user.role() == UserRoleEnum.COU) {
+        if (!canImportAnyClass(user)) {
             query.eq(OrgClass::getCounselorUserId, user.userId());
         }
         return classMapper.selectList(query);
+    }
+
+    /**
+     * 是否可导入全部启用班级。
+     *
+     * <p>只认基础角色 ADMIN：数据范围由角色决定，系统管理位不参与（见 {@link CurrentUser} 类注释）。
+     * 这里刻意不用 {@code canManageSystem()}——那正是「持位辅导员跨班导入后必然 403」的成因。</p>
+     */
+    private static boolean canImportAnyClass(CurrentUser user) {
+        return user != null && user.role() == UserRoleEnum.ADMIN;
+    }
+
+    /** 该班级是否在导入范围内：管理员不限；辅导员仅本人带班；其他角色一律不行。 */
+    private static boolean inImportScope(CurrentUser user, OrgClass orgClass) {
+        if (user == null || orgClass == null) {
+            return false;
+        }
+        if (canImportAnyClass(user)) {
+            return true;
+        }
+        return user.role() == UserRoleEnum.COU
+                && orgClass.getCounselorUserId() != null
+                && orgClass.getCounselorUserId().equals(user.userId());
     }
 
     /** 把班级编码写入隐藏 sheet，并以命名区域挂到「班级编码」列 2..2001 行的下拉上。 */
@@ -227,6 +267,8 @@ public class StudentImportServiceImpl implements StudentImportService {
         ParseResult parsed = parser.parse(file);
         List<RowCheck> checks = validate(parsed.getRows());
         int valid = (int) checks.stream().filter(check -> check.errors.isEmpty()).count();
+        CurrentUser user = UserContext.get();
+        List<OrgClass> importable = importableClasses();
         ImportPreviewVO vo = new ImportPreviewVO();
         vo.setFileName(file.getOriginalFilename());
         vo.setHeaders(parsed.getHeaders());
@@ -235,8 +277,84 @@ public class StudentImportServiceImpl implements StudentImportService {
         vo.setTotalRows(checks.size());
         vo.setValidRows(valid);
         vo.setInvalidRows(checks.size() - valid);
+        vo.setAllClasses(canImportAnyClass(user));
+        vo.setScopeDescription(scopeDescription(user, importable));
+        vo.setClassSummary(classSummary(checks, user, importable));
         vo.setRows(checks.stream().limit(20).map(this::toVO).collect(Collectors.toList()));
+        // 非法行必须全量给到页面：只给前 20 行时，第 21 行以后的越界错误在预览里根本看不见。
+        List<ImportRowVO> invalid = checks.stream()
+                .filter(check -> !check.errors.isEmpty())
+                .map(this::toVO)
+                .collect(Collectors.toList());
+        vo.setErrors(invalid.stream().limit(PREVIEW_ERROR_LIMIT).collect(Collectors.toList()));
+        vo.setErrorsTruncated(invalid.size() > PREVIEW_ERROR_LIMIT);
         return vo;
+    }
+
+    /** 范围说明：管理员是全部班级，辅导员列出本班编码，其他角色直接说清不能导入。 */
+    private String scopeDescription(CurrentUser user, List<OrgClass> importable) {
+        if (canImportAnyClass(user)) {
+            return "全部启用班级";
+        }
+        if (user != null && user.role() == UserRoleEnum.COU) {
+            return importable.isEmpty()
+                    ? "尚未绑定班级"
+                    : "本班：" + importable.stream().map(OrgClass::getClassCode)
+                            .collect(Collectors.joining("、"));
+        }
+        return "当前角色不能导入学生";
+    }
+
+    /**
+     * 按班级汇总文件里的行数。
+     *
+     * <p>文件里的班级可能不在可导入范围内（正是要被拦下的情况），所以先按可导入班级回查，
+     * 再用一次批量查询补齐班级名与负责人，避免逐行查库。</p>
+     */
+    private List<ImportClassSummaryVO> classSummary(List<RowCheck> checks, CurrentUser user,
+                                                    List<OrgClass> importable) {
+        Map<String, OrgClass> byCode = new HashMap<>();
+        for (OrgClass item : importable) {
+            byCode.put(item.getClassCode(), item);
+        }
+        LinkedHashSet<String> codes = checks.stream().map(check -> check.row.getClassCode())
+                .filter(code -> !TextUtils.isBlank(code))
+                .collect(Collectors.toCollection(LinkedHashSet::new));
+        List<String> missing = codes.stream().filter(code -> !byCode.containsKey(code))
+                .collect(Collectors.toList());
+        if (!missing.isEmpty()) {
+            classMapper.selectList(Wrappers.<OrgClass>lambdaQuery()
+                            .in(OrgClass::getClassCode, missing))
+                    .forEach(item -> byCode.putIfAbsent(item.getClassCode(), item));
+        }
+        Map<Long, String> counselorNames = counselorNames(new ArrayList<>(byCode.values()));
+        List<ImportClassSummaryVO> summary = new ArrayList<>();
+        for (String code : codes) {
+            OrgClass orgClass = byCode.get(code);
+            ImportClassSummaryVO item = new ImportClassSummaryVO();
+            item.setClassCode(code);
+            item.setClassName(orgClass == null ? null : orgClass.getClassName());
+            item.setCounselorName(orgClass == null ? null : counselorNames.get(orgClass.getCounselorUserId()));
+            item.setRows((int) checks.stream()
+                    .filter(check -> code.equals(check.row.getClassCode())).count());
+            item.setValidRows((int) checks.stream()
+                    .filter(check -> code.equals(check.row.getClassCode()) && check.errors.isEmpty()).count());
+            item.setInScope(inImportScope(user, orgClass));
+            summary.add(item);
+        }
+        return summary;
+    }
+
+    /** 班级负责人姓名：一次 selectBatchIds 取回，避免每个班级一次查询。 */
+    private Map<Long, String> counselorNames(List<OrgClass> classes) {
+        Set<Long> ids = classes.stream().map(OrgClass::getCounselorUserId)
+                .filter(id -> id != null).collect(Collectors.toSet());
+        if (ids.isEmpty()) {
+            return Map.of();
+        }
+        return userMapper.selectBatchIds(ids).stream()
+                .collect(Collectors.toMap(SysUser::getId, item -> nullSafe(item.getDisplayName()),
+                        (left, right) -> left));
     }
 
     @Override
@@ -257,10 +375,16 @@ public class StudentImportServiceImpl implements StudentImportService {
                         insertRow(check.row, defsBySection));
                 success++;
             } catch (Exception ex) {
-                // 物化失败自带可辨识前缀，不能再被 rootMessage 拆成最底层原因；
-                // 否则回执里只剩 SQL 报错，会被误判成学号/身份证重复。
-                String reason = ex instanceof MaterializeFailure failure
-                        ? failure.getMessage() : rootMessage(ex);
+                // 回执要能分辨「唯一键冲突」和「写入异常」。唯一索引名只用于匹配，
+                // 绝不把 MySQL 原文拼进回执：它既看不懂，又会泄露表名/索引名。
+                String reason;
+                if (ex instanceof DuplicateKeyException duplicate) {
+                    reason = duplicateKeyMessage(duplicateKeyName(duplicate));
+                } else if (ex instanceof MaterializeFailure failure) {
+                    reason = failure.getMessage();
+                } else {
+                    reason = safeFailureMessage(ex);
+                }
                 check.errors.add("入库失败：" + reason);
                 failures.add(toVO(check));
                 log.warn("导入行失败 row={} studentNo={} reason={}",
@@ -268,9 +392,15 @@ public class StudentImportServiceImpl implements StudentImportService {
             }
         }
         int failed = checks.size() - success;
+        // 任务记下这批学生进了哪些班：跨班导入事后能按班级回查，也是「谁导的、进了哪」的唯一留痕。
+        String classCodes = checks.stream().map(check -> check.row.getClassCode())
+                .filter(code -> !TextUtils.isBlank(code))
+                .collect(Collectors.toCollection(LinkedHashSet::new))
+                .stream().collect(Collectors.joining(","));
         SysImportTask task = new SysImportTask();
         task.setTaskType(TASK_STUDENT);
         task.setFileName(file.getOriginalFilename());
+        task.setClassCodes(classCodes.isEmpty() ? null : classCodes);
         task.setTotalRows(checks.size());
         task.setSuccessRows(success);
         task.setFailedRows(failed);
@@ -289,6 +419,7 @@ public class StudentImportServiceImpl implements StudentImportService {
         result.setSuccessRows(success);
         result.setFailedRows(failed);
         result.setStatus(task.getStatus());
+        result.setClassCodes(task.getClassCodes());
         result.setErrors(failures.stream().limit(20).collect(Collectors.toList()));
         log.info("学生导入完成 file={} total={} success={} failed={} taskId={}",
                 file.getOriginalFilename(), checks.size(), success, failed, task.getId());
@@ -363,17 +494,11 @@ public class StudentImportServiceImpl implements StudentImportService {
                 : studentMapper.selectList(Wrappers.<StuStudent>lambdaQuery()
                         .in(StuStudent::getStudentNo, studentNos))
                 .stream().collect(Collectors.toMap(StuStudent::getStudentNo, item -> item, (a, b) -> a));
-        Set<String> existingIdCards = new HashSet<>();
         Set<String> idCards = rows.stream().map(StudentRow::getIdCard)
                 .filter(card -> !TextUtils.isBlank(card)).collect(Collectors.toSet());
-        if (!idCards.isEmpty()) {
-            for (StuStudent student : studentMapper.selectList(Wrappers.<StuStudent>lambdaQuery()
-                    .in(StuStudent::getIdCard, idCards))) {
-                if (!TextUtils.isBlank(student.getIdCard())) {
-                    existingIdCards.add(student.getIdCard());
-                }
-            }
-        }
+        // 明文列在迁移后恒为 NULL，查重必须走 id_card_hash，且要同时匹配
+        // 「原始值哈希」和「规范化哈希」两种历史口径。
+        Map<String, StuStudent> idCardConflicts = idCardChecker.findConflicts(idCards);
         Set<String> existingUsernames = studentNos.isEmpty() ? Set.of()
                 : userMapper.selectList(Wrappers.<SysUser>lambdaQuery()
                         .in(SysUser::getUsername, studentNos))
@@ -381,7 +506,8 @@ public class StudentImportServiceImpl implements StudentImportService {
 
         CurrentUser user = UserContext.get();
         Set<String> seenNos = new HashSet<>();
-        Set<String> seenIdCards = new HashSet<>();
+        // 规范化卡号 → 首次出现的行号，用于「文件内重复」时指明和哪一行撞了。
+        Map<String, Integer> firstRowOfCard = new HashMap<>();
         List<RowCheck> checks = new ArrayList<>();
         for (StudentRow row : rows) {
             RowCheck check = new RowCheck(row);
@@ -409,10 +535,15 @@ public class StudentImportServiceImpl implements StudentImportService {
                 check.errors.add("身份证号不能为空");
             } else if (!isValidIdCard(row.getIdCard())) {
                 check.errors.add("身份证号校验位不正确");
-            } else if (!seenIdCards.add(IdCardCrypto.hash(row.getIdCard()))) {
-                check.errors.add("身份证号在文件中重复");
-            } else if (existingIdCards.contains(IdCardCrypto.hash(row.getIdCard()))) {
-                check.errors.add("身份证号已存在");
+            } else {
+                String idCard = IdCardCrypto.normalize(row.getIdCard());
+                Integer firstRow = firstRowOfCard.putIfAbsent(idCard, row.getRowNo());
+                StuStudent conflict = firstRow == null ? idCardConflicts.get(idCard) : null;
+                if (firstRow != null) {
+                    check.errors.add("身份证号在文件中重复（与第 " + firstRow + " 行相同）");
+                } else if (conflict != null) {
+                    check.errors.add(describeIdCardConflict(conflict, user));
+                }
             }
             if (TextUtils.isBlank(row.getClassCode())) {
                 check.errors.add("班级编码不能为空");
@@ -420,9 +551,10 @@ public class StudentImportServiceImpl implements StudentImportService {
                 OrgClass orgClass = classes.get(row.getClassCode());
                 if (orgClass == null || orgClass.getStatus() == null || orgClass.getStatus() != 1) {
                     check.errors.add("班级不存在或已停用");
-                } else if (!user.canManageSystem() && user.role() == UserRoleEnum.COU
-                        && !user.userId().equals(orgClass.getCounselorUserId())) {
-                    check.errors.add("只能导入本班学生");
+                } else if (!inImportScope(user, orgClass)) {
+                    check.errors.add(user.role() == UserRoleEnum.COU
+                            ? "只能导入本班学生（" + nullSafe(orgClass.getClassCode()) + " 不是你负责的班级）"
+                            : "当前角色不能导入学生");
                 }
             }
             if (TextUtils.isBlank(row.getEnrollmentYear())) {
@@ -479,6 +611,8 @@ public class StudentImportServiceImpl implements StudentImportService {
 
     private void insertRow(StudentRow row, Map<String, List<ArcFieldDef>> defsBySection) {
         long studentId = IdWorker.getId();
+        // 加密、哈希、初始密码都从规范化卡号派生：同一个人的身份证只允许有一种写法。
+        String idCard = IdCardCrypto.normalize(row.getIdCard());
         StuStudent student = new StuStudent();
         student.setId(studentId);
         student.setStudentNo(row.getStudentNo());
@@ -486,8 +620,8 @@ public class StudentImportServiceImpl implements StudentImportService {
         student.setGender(row.getGender());
         student.setNation(TextUtils.isBlank(row.getNation()) ? null : row.getNation());
         student.setIdCard(null);
-        student.setIdCardCipher(IdCardCrypto.encrypt(row.getIdCard()));
-        student.setIdCardHash(IdCardCrypto.hash(row.getIdCard()));
+        student.setIdCardCipher(IdCardCrypto.encrypt(idCard));
+        student.setIdCardHash(IdCardCrypto.hash(idCard));
         student.setNativePlace(TextUtils.isBlank(row.getNativePlace()) ? null : row.getNativePlace());
         student.setClassCode(row.getClassCode());
         student.setEnrollmentYear(Integer.parseInt(row.getEnrollmentYear()));
@@ -501,9 +635,12 @@ public class StudentImportServiceImpl implements StudentImportService {
         user.setDisplayName(row.getName());
         user.setRole(UserRoleEnum.STU.name());
         user.setStudentId(studentId);
-        user.setPasswordHash(passwordHasher.hash(row.getIdCard().substring(row.getIdCard().length() - 6)));
+        user.setPasswordHash(passwordHasher.hash(idCard.substring(idCard.length() - 6)));
         user.setStatus(1);
         user.setTempGrant(0);
+        // 初始密码是身份证后六位，属于可推导的口令：必须首次登录改密，
+        // 否则「知道学号就能算出密码」，与开通账号/重置密码的口径也不一致。
+        user.setMustChangePassword(1);
         userMapper.insert(user);
 
         int materialized = 0;
@@ -527,7 +664,7 @@ public class StudentImportServiceImpl implements StudentImportService {
             } catch (RuntimeException ex) {
                 // 回执里必须能分清「主数据/完成度写不进去」和「学号重复」：
                 // 都只显示最底层原因时，排查会被误导成数据重复。
-                throw new MaterializeFailure("基础字段物化失败：" + rootMessage(ex), ex);
+                throw new MaterializeFailure("基础字段物化失败：" + safeFailureMessage(ex), ex);
             }
         }
         auditLogService.record(AuditLogService.BIZ_IMPORT, AuditLogService.TARGET_STUDENT,
@@ -555,6 +692,7 @@ public class StudentImportServiceImpl implements StudentImportService {
         ImportTaskVO vo = new ImportTaskVO();
         vo.setId(task.getId());
         vo.setFileName(task.getFileName());
+        vo.setClassCodes(task.getClassCodes());
         vo.setTotalRows(task.getTotalRows() == null ? 0 : task.getTotalRows());
         vo.setSuccessRows(task.getSuccessRows() == null ? 0 : task.getSuccessRows());
         vo.setFailedRows(task.getFailedRows() == null ? 0 : task.getFailedRows());
@@ -562,6 +700,61 @@ public class StudentImportServiceImpl implements StudentImportService {
         vo.setOperatorId(task.getOperatorId());
         vo.setCreatedAt(task.getCreatedAt());
         return vo;
+    }
+
+    /** 身份证重复的提示：能看学号的人给学号，辅导员只给「去核对」的动作指引。 */
+    private String describeIdCardConflict(StuStudent student, CurrentUser user) {
+        if (user != null && user.canManageSystem()) {
+            return "身份证号已存在（学号 " + nullSafe(student.getStudentNo()) + "）";
+        }
+        return "身份证号已存在学生档案，请核对学生是否已在校或已在其他班级建档";
+    }
+
+    /** 从 DuplicateKeyException 里识别撞了哪个唯一索引；结果只用于选文案，不进回执。 */
+    private String duplicateKeyName(DuplicateKeyException ex) {
+        Throwable specific = ex.getMostSpecificCause();
+        String message = specific == null ? null : specific.getMessage();
+        if (message == null) {
+            message = rootMessage(ex);
+        }
+        String lower = message == null ? "" : message.toLowerCase(Locale.ROOT);
+        if (lower.contains("uk_stu_id_card_hash")) {
+            return "ID_CARD";
+        }
+        if (lower.contains("uk_stu_student_no")) {
+            return "STUDENT_NO";
+        }
+        if (lower.contains("uk_sys_user_username")) {
+            return "USERNAME";
+        }
+        return "OTHER";
+    }
+
+    private String duplicateKeyMessage(String key) {
+        return switch (key) {
+            case "ID_CARD" -> "身份证号已存在学生档案（可能被并发导入占用），请核对学生是否已在校";
+            case "STUDENT_NO", "USERNAME" -> "学号已存在，不能重复导入";
+            default -> "与已有学生数据冲突，请核对学号和身份证号";
+        };
+    }
+
+    /**
+     * 回执里能出现的异常文案。
+     *
+     * <p>数据库异常一律折叠成一句可操作的话：SQL 原文会泄露表名/索引名，且对学生、
+     * 辅导员没有任何指导意义。非数据库异常保留根因（截断 120 字），便于现场排查。</p>
+     */
+    private String safeFailureMessage(Throwable ex) {
+        Throwable root = ex;
+        while (root.getCause() != null) {
+            root = root.getCause();
+        }
+        if (ex instanceof DataAccessException || root instanceof DataAccessException
+                || root instanceof SQLException) {
+            return "数据写入失败，请稍后重试或联系管理员";
+        }
+        String message = root.getMessage() == null ? root.getClass().getSimpleName() : root.getMessage();
+        return message.length() > 120 ? message.substring(0, 120) + "…" : message;
     }
 
     private String rootMessage(Throwable ex) {

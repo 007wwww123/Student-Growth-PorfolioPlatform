@@ -19,6 +19,9 @@ public class SysImportTask {
 
     private String fileName;
 
+    /** 本次涉及到的班级编码，逗号分隔；迁移前的历史任务为 null。 */
+    private String classCodes;
+
     private Integer totalRows;
 
     private Integer successRows;

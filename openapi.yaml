@@ -2826,7 +2826,7 @@ paths:
       tags: [系统管理]
       operationId: downloadStudentImportTemplate
       summary: 下载学生导入模板（xlsx）
-      description: 按当前登录账号生成：辅导员的「班级编码」下拉仅含本人绑定且启用的班级，系统管理位账号含全部启用班级；下拉为输入引导，预览/执行仍校验班级存在、启用与归属。
+      description: 按当前登录账号生成：ADMIN 角色的「班级编码」下拉含全部启用班级；辅导员只含本人绑定且启用的班级，持系统管理位（sys_admin）也不例外。下拉为输入引导，预览/执行仍校验班级存在、启用以及在可导入范围内。
       responses:
         '200':
           description: xlsx 文件
@@ -2840,7 +2840,8 @@ paths:
     post:
       tags: [系统管理]
       operationId: previewStudentImport
-      summary: 学生导入预览（前 20 行 + 校验结果）
+      summary: 学生导入预览（导入范围 + 各班行数 + 全部非法行）
+      description: 返回 allClasses（是否可导入全部班级）、scopeDescription（范围说明）、classSummary（文件内各班行数与是否在范围内）、rows（前 20 行样本）与 errors（全部非法行，最多 200 行，errorsTruncated 标记是否截断）。可导入班级以可查看班级为界：ADMIN 全部启用班级，辅导员仅本人带班。
       requestBody:
         required: true
         content:
@@ -2867,6 +2868,7 @@ paths:
       tags: [系统管理]
       operationId: executeStudentImport
       summary: 执行学生导入（部分成功，失败行进入回执）
+      description: 合法行入库并为学生账号置 must_change_password=1（首次登录必须改密）；非法行不阻断其余行，进入错误回执。返回 classCodes（本批涉及班级，逗号分隔）并写入导入任务。
       requestBody:
         required: true
         content:
@@ -2890,7 +2892,7 @@ paths:
     get:
       tags: [系统管理]
       operationId: listImportTasks
-      summary: 最近 20 条导入任务
+      summary: 最近 20 条导入任务（含涉及班级 classCodes）
       responses:
         '200':
           description: 任务列表

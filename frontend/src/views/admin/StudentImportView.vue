@@ -15,8 +15,9 @@ import PageHeader from '@/components/PageHeader.vue'
 /**
  * 学生批量导入。
  *
- * <p>模板 → 上传预览（前 20 行 + 错误原因）→ 确认导入 → 回执下载。
- * 服务端逐行校验、部分成功；辅导员只能导入本班。</p>
+ * <p>模板 → 上传预览（范围 + 各班行数 + 全部错误）→ 确认导入 → 回执下载。
+ * 服务端逐行校验、部分成功；可导入班级以可查看班级为界：管理员全部班级，
+ * 辅导员只有本班（持系统管理位也一样）。</p>
  */
 const file = ref<File | null>(null)
 const preview = ref<ImportPreview | null>(null)
@@ -59,6 +60,14 @@ async function doPreview(): Promise<void> {
 
 async function doExecute(): Promise<void> {
   if (!file.value) return
+  const snapshot = preview.value
+  if (snapshot && snapshot.invalidRows > 0) {
+    // 部分成功是既定行为：非法行不入库，合法行照常导入，所以只做二次确认而不阻断
+    const ok = window.confirm(
+      `有 ${snapshot.invalidRows} 行不合法、不会入库；其余 ${snapshot.validRows} 行仍会导入。是否继续？`,
+    )
+    if (!ok) return
+  }
   loading.value = true
   error.value = null
   try {
@@ -89,7 +98,7 @@ onMounted(loadTasks)
   <section class="admin">
     <PageHeader
       title="学生导入"
-      desc="上传 .xlsx 模板，先预览校验结果，再确认导入；合法行入库，非法行生成回执。模板按当前账号可导入的班级生成，班级编码列为下拉选择。"
+      desc="上传 .xlsx 模板，先预览校验结果，再确认导入；合法行入库，非法行生成回执。可导入班级不超过可查看班级：管理员可跨班，辅导员只有本班。导入的学生首次登录必须改密。"
     >
       <template #aside>
         <button
@@ -113,6 +122,29 @@ onMounted(loadTasks)
       <p class="muted">表头顺序：学号、姓名、性别、民族、身份证号、籍贯、班级编码、入学年份；班级编码列可下拉选择本班；最多 2000 行。</p>
 
       <div v-if="preview" class="preview">
+        <p class="scope">
+          导入范围：<strong>{{ preview.scopeDescription }}</strong>
+          <span v-if="preview.allClasses" class="muted">（管理员可跨班导入；导入后查看该生仍需临时授权）</span>
+          <span v-else class="muted">（可导入班级以获得授权的班级为界，系统管理位不扩大范围）</span>
+        </p>
+
+        <table v-if="preview.classSummary.length > 0">
+          <thead><tr><th>班级编码</th><th>班级</th><th>负责人</th><th>行数</th><th>合法</th><th>范围</th></tr></thead>
+          <tbody>
+            <tr v-for="item in preview.classSummary" :key="item.classCode" :class="{ 'row--bad': !item.inScope }">
+              <td>{{ item.classCode }}</td>
+              <td>{{ item.className || '—' }}</td>
+              <td>{{ item.counselorName || '—' }}</td>
+              <td>{{ item.rows }}</td>
+              <td>{{ item.validRows }}</td>
+              <td>{{ item.inScope ? '可导入' : '超出范围' }}</td>
+            </tr>
+          </tbody>
+        </table>
+        <p v-if="preview.classSummary.some((item) => !item.inScope)" class="banner banner--error">
+          标红的班级不在你的导入范围内，这些行会被拦下；如需跨班，请联系管理员导入。
+        </p>
+
         <p>
           共 <strong>{{ preview.totalRows }}</strong> 行，合法 <strong>{{ preview.validRows }}</strong> 行，
           非法 <strong>{{ preview.invalidRows }}</strong> 行。以下为前 20 行：
@@ -129,8 +161,26 @@ onMounted(loadTasks)
             </tr>
           </tbody>
         </table>
+        <div v-if="preview.errors.length > 0" class="errors">
+          <h3>
+            未通过校验的行（共 {{ preview.errors.length }} 行{{ preview.errorsTruncated ? '，仅显示前 200 行' : '' }}）
+          </h3>
+          <table>
+            <thead><tr><th>行号</th><th>学号</th><th>姓名</th><th>错误原因</th></tr></thead>
+            <tbody>
+              <tr v-for="row in preview.errors" :key="row.rowNo" class="row--bad">
+                <td>{{ row.rowNo }}</td>
+                <td>{{ row.studentNo || '—' }}</td>
+                <td>{{ row.name || '—' }}</td>
+                <td>{{ row.errors.join('；') }}</td>
+              </tr>
+            </tbody>
+          </table>
+        </div>
+
+        <p class="muted">导入的学生初始密码为身份证号后六位，首次登录必须修改密码，不改密无法使用其他功能。</p>
         <button class="btn" :disabled="loading" @click="doExecute">
-          {{ loading ? '导入中…' : `确认导入（${preview.validRows} 行合法）` }}
+          {{ loading ? '导入中…' : `确认导入（${preview.validRows} 行合法${preview.invalidRows > 0 ? `，${preview.invalidRows} 行将失败` : ''}）` }}
         </button>
       </div>
     </section>
@@ -140,6 +190,7 @@ onMounted(loadTasks)
       <p>
         任务 #{{ result.taskId }}：共 {{ result.totalRows }} 行，成功 {{ result.successRows }} 行，
         失败 {{ result.failedRows }} 行（{{ statusLabel(result.status) }}）。
+        <span v-if="result.classCodes">涉及班级：{{ result.classCodes }}。</span>
         <button class="btn btn--small btn--ghost" @click="downloadExcel(`/admin/import/tasks/${result.taskId}/receipt`, `student-import-receipt-${result.taskId}.xlsx`)">
           下载回执
         </button>
@@ -160,11 +211,12 @@ onMounted(loadTasks)
     <section class="card">
       <h2>3. 导入记录</h2>
       <table>
-        <thead><tr><th>任务</th><th>文件</th><th>总数</th><th>成功</th><th>失败</th><th>状态</th><th>时间</th><th>回执</th></tr></thead>
+        <thead><tr><th>任务</th><th>文件</th><th>班级</th><th>总数</th><th>成功</th><th>失败</th><th>状态</th><th>时间</th><th>回执</th></tr></thead>
         <tbody>
           <tr v-for="task in tasks" :key="task.id">
             <td>#{{ task.id }}</td>
             <td>{{ task.fileName || '—' }}</td>
+            <td>{{ task.classCodes || '—' }}</td>
             <td>{{ task.totalRows }}</td>
             <td>{{ task.successRows }}</td>
             <td>{{ task.failedRows }}</td>
@@ -176,7 +228,7 @@ onMounted(loadTasks)
               </button>
             </td>
           </tr>
-          <tr v-if="tasks.length === 0"><td colspan="8" class="empty">暂无导入记录</td></tr>
+          <tr v-if="tasks.length === 0"><td colspan="9" class="empty">暂无导入记录</td></tr>
         </tbody>
       </table>
     </section>
@@ -212,6 +264,18 @@ onMounted(loadTasks)
 }
 .preview {
   margin-top: 12px;
+}
+.scope {
+  margin: 0 0 10px;
+  font-size: 13px;
+}
+.errors {
+  margin-bottom: 12px;
+}
+.errors h3 {
+  margin: 0 0 8px;
+  font-size: 14px;
+  color: var(--color-danger);
 }
 table {
   width: 100%;
